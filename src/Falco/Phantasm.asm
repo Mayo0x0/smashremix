@@ -27,7 +27,7 @@ scope Phantasm {
         
         _update_buffer:
         lbu     t1, 0x000D(a2)              // t1 = player port
-        li      t2, button_press_buffer     // ~
+        li      t2, K76RecoveredState.falco_button_press_buffer // ~
         addu    t3, t2, t1                  // t3 = px button_press_buffer address
         lbu     t1, 0x01BE(a2)              // t1 = button_pressed
         lbu     t2, 0x0000(t3)              // t2 = button_press_buffer
@@ -102,7 +102,7 @@ scope Phantasm {
         
         _update_buffer:
         lbu     t1, 0x000D(a2)              // t1 = player port
-        li      t2, button_press_buffer     // ~
+        li      t2, K76RecoveredState.falco_button_press_buffer // ~
         addu    t3, t2, t1                  // t3 = px button_press_buffer address
         lbu     t1, 0x01BE(a2)              // t1 = button_pressed
         lbu     t2, 0x0000(t3)              // t2 = button_press_buffer

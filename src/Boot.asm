@@ -166,7 +166,7 @@ scope Boot {
         nop
     }
 
-    string_version:; String.insert("Smash Remix v2.0.1")
+    string_version:; String.insert("Smash Remix 2.4.0")
 
     // @ Description
     // Use larger logo black backsplash
@@ -241,5 +241,6 @@ scope Boot {
     }
 
 }
+
 
 } // __BOOT__

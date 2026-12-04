@@ -1732,7 +1732,7 @@ scope Item {
     // Allows us to add a custom item as soon as player begins match
     scope match_begin_with_item_: {
         OS.patch_start(0x8D9F4,0x801121F4)
-        jal       match_begin_with_item_
+        jal       AllGunsInterop.match_begin_dispatch_
         nop
         OS.patch_end()
 
@@ -1752,9 +1752,10 @@ scope Item {
 
         sw      t0, 0x000C(sp)                      // save player struct to stack
         lbu     t2, 0x000D(t0)                      // t2 = port
-        sll     t2, t2, 0x0002                      // t2 = offset to port
-        addu    t1, t1, t2                          // t1 = address of start with item_id
+        j K76PrivateFighterHistory.private_hud_and_results_dispatch_
+        sll t2, t2, 2
         lw      a1, 0x0000(t1)                      // a1 = table index
+        starting_item_check_selection:
         beqz    a1, _next                           // if no item, skip this port
         lw      a0, 0x0004(t0)                      // a0 = player object
         beqz    a0, _next                           // if no player object, skip this port
@@ -1952,7 +1953,7 @@ scope Item {
         addiu   sp, sp, -0x0030                     // allocate stack space
         sw      ra, 0x0004(sp)                      // save registers
 
-        li      t1, taunt_spawn_item
+        li      t1, K76RecoveredState.taunt_spawn_item
         sw      t1, 0x0008(sp)                      // save start_with_item address to stack
         addiu   t0, v0, 0x0000
 

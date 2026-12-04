@@ -90,524 +90,510 @@ scope Command {
 
     // @ Description
     // General purpose. Runs when a character changes actions.
-    scope change_action_: {
-        sw  s1, 0x0018(sp)                  // original line 1
-        sw  s0, 0x0014(sp)                  // original line 2
-        OS.save_registers()                 // full register save
-
-        scope _reset_translation_multiplier: {
-            lw      a0, 0x0010(sp)          // ~
-            lw      t3, 0x0084(a0)          // t3 = player struct
-            li      t0, translation_multiplier_.multiplier_table
-            lbu     t1, 0x000D(t3)          // t1 = player port
-            sll     t1, t1, 0x2             // ~
-            addu    t0, t0, t1              // t0 = multiplier_table + (port * 4)
-            lui     t2, 0x3F80              // t2 = 1.0
-            sw      t2, 0x0000(t0)          // reset translation multiplier to 1.0
-        }
-
-        scope _reset_env_color: {
-            li      t0, CharEnvColor.moveset_table
-            lw      t3, 0x0084(a0)          // t3 = player struct
-            lbu     t1, 0x000D(t3)          // t1 = port
-            sll     t1, t1, 0x0002          // t1 = offset to env color override value
-            addu    t0, t0, t1              // t0 = address of env color override value
-            sw      r0, 0x0000(t0)          // reset env color override
-        }
-
-        scope _reset_training_action_frame_count: {
-            li      t0, Global.current_screen
-            lbu     t0, 0x0000(t0)          // t0 = screen_id
-            ori     t1, r0, 0x0036          // t1 = training mode screen id
-            bne     t0, t1, _end            // skip if screen_id != training mode
-            nop
-            li      t0, Training.action_control_object
-            lw      t0, 0x0000(t0)          // t0 = action control object
-            beqz    t0, _end                // skip if no control object (first frame)
-            lw      t3, 0x0084(a0)          // t3 = player struct
-            lbu     t1, 0x000D(t3)          // t1 = port
-            sll     t1, t1, 0x0002          // t1 = offset
-            addu    t0, t0, t1              // t0 = action control object, offset for port
-            addiu   t3, r0, -0x0001         // t3 = -1
-            sh      t3, 0x0030(t0)          // clear previous action, which will trigger a frame count reset
-
-            _end:
-        }
-
-        scope _respawn_with_item: {
-            jal     Item.respawn_with_item_
-            nop
-        }
-
-        OS.restore_registers()              // full register load
-        j   _change_action_return           // return
+    // Existing K76 native command handlers, collision records, and action reset.
+    change_action_and_reset_:
+    change_action_: // existing native command entry
+        sw s1, 0x18(sp)
+        sw s0, 0x14(sp)
+        addiu sp, sp, -0x70
+        sw at, 0x4(sp)
+        sw v0, 0x8(sp)
+        sw v1, 0xc(sp)
+        sw a0, 0x10(sp)
+        sw a1, 0x14(sp)
+        sw a2, 0x18(sp)
+        sw a3, 0x1c(sp)
+        sw t0, 0x20(sp)
+        sw t1, 0x24(sp)
+        sw t2, 0x28(sp)
+        sw t3, 0x2c(sp)
+        sw t4, 0x30(sp)
+        sw t5, 0x34(sp)
+        sw t6, 0x38(sp)
+        sw t7, 0x3c(sp)
+        sw t8, 0x40(sp)
+        sw t9, 0x44(sp)
+        sw s0, 0x48(sp)
+        sw s1, 0x4c(sp)
+        sw s2, 0x50(sp)
+        sw s3, 0x54(sp)
+        sw s4, 0x58(sp)
+        sw s5, 0x5c(sp)
+        sw s6, 0x60(sp)
+        sw s7, 0x64(sp)
+        sw s8, 0x68(sp)
+        sw ra, 0x6c(sp)
+        include "Unified/Gameplay/FalconRemix/Runtime/CommandActionObserver.asm"
+        lw a0, 0x10(sp)
+        lw t3, 0x84(a0)
+        lui t0, (K76RecoveredState.command_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.command_multiplier & 0xFFFF)
+        lbu t1, 0xd(t3)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lui t2, 0x3f80
+        sw t2, 0x0(t0)
+        lui t0, (K76RecoveredState.env_moveset >> 16)
+        ori t0, t0, (K76RecoveredState.env_moveset & 0xFFFF)
+        lw t3, 0x84(a0)
+        lbu t1, 0xd(t3)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        sw r0, 0x0(t0)
+        lui t0, ((Global.current_screen) >> 16)
+        ori t0, t0, (Global.current_screen & 0xFFFF)
+        lbu t0, 0x0(t0)
+        ori t1, r0, 0x36
+        bne t0, t1, change_action_restore_item_and_registers
         nop
+        lui t0, (Training.action_control_object >> 16)
+        ori t0, t0, (Training.action_control_object & 0xFFFF)
+        lw t0, 0x0(t0)
+        beqz t0, change_action_restore_item_and_registers
+        lw t3, 0x84(a0)
+        lbu t1, 0xd(t3)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        addiu t3, r0, -0x1
+        sh t3, 0x30(t0)
+    change_action_restore_item_and_registers:
+        jal Item.respawn_with_item_
+        nop
+        lw at, 0x4(sp)
+        lw v0, 0x8(sp)
+        lw v1, 0xc(sp)
+        lw a0, 0x10(sp)
+        lw a1, 0x14(sp)
+        lw a2, 0x18(sp)
+        lw a3, 0x1c(sp)
+        lw t0, 0x20(sp)
+        lw t1, 0x24(sp)
+        lw t2, 0x28(sp)
+        lw t3, 0x2c(sp)
+        lw t4, 0x30(sp)
+        lw t5, 0x34(sp)
+        lw t6, 0x38(sp)
+        lw t7, 0x3c(sp)
+        lw t8, 0x40(sp)
+        lw t9, 0x44(sp)
+        lw s0, 0x48(sp)
+        lw s1, 0x4c(sp)
+        lw s2, 0x50(sp)
+        lw s3, 0x54(sp)
+        lw s4, 0x58(sp)
+        lw s5, 0x5c(sp)
+        lw s6, 0x60(sp)
+        lw s7, 0x64(sp)
+        lw s8, 0x68(sp)
+    end_hitbox_: // existing native command entry
+        lw ra, 0x6c(sp)
+        addiu sp, sp, 0x70
+        j Command._change_action_return
+        nop
+    if pc() - change_action_and_reset_ != 0x188 {
+        error "change_action_and_reset_ recovered size changed"
     }
 
-    // @ Description
-    // patch which expands the existing end hitbox function to include resetting the directional override and FGM override
-    scope end_hitbox_: {
-        OS.patch_start(0x63D2C, 0x800E852C)
-        j       end_hitbox_
+    // Reset the existing collision and per-port ownership state after the character-specific helper.
+    reset_fighter_collision_state_:
+        lw v0, 0x84(a0)
+        addiu sp, sp, -0x20
+        sw t0, 0x4(sp)
+        sw t1, 0x8(sp)
+        sw a0, 0xc(sp)
+        sw v1, 0x10(sp)
+        sw ra, 0x14(sp)
+        jal K76FalconRemix.kick_remix_enabled_
+        or a0, v0, r0
+        bnez v1, reset_collision_restore_frame
         nop
-        _return:
-        OS.patch_end()
-
-        // v0 = player struct
-        addiu   sp, sp,-0x0010          // allocate stack space
-        sw      t0, 0x0004(sp)          // store t0
-        sw      t1, 0x0008(sp)          // store t1
-
-        li      t0, hitbox_direction_.apply_direction_.hitbox_dir_table
-        lbu     t1, 0x000D(v0)          // t1 = player port
-        sll     t1, t1, 0x2             // ~
-        addu    t0, t0, t1              // t0 = hitbox_dir_table + (port * 4))
-        lw      t0, 0x0000(t0)          // t0 = px_hitbox_dir
-        sw      r0, 0x0000(t0)          // ~
-        sw      r0, 0x0004(t0)          // ~
-        sw      r0, 0x0008(t0)          // ~
-        sw      r0, 0x000C(t0)          // disable directional override for all hitboxes
-
-        li      t0, set_hitbox_fgm_.apply_fgm_.hitbox_fgm_table
-        addu    t0, t0, t1              // t0 = hitbox_fgm_table + (port * 4))
-        lw      t0, 0x0000(t0)          // t0 = px_hitbox_fgm
-        addiu   t1, r0, -0x0001         // t1 = -1 (0xFFFFFFFF)
-        sw      t1, 0x0000(t0)          // disable fgm override for hitboxes 1 and 2
-        sw      t1, 0x0004(t0)          // disable fgm override for hitboxes 3 and 4
-
-        lw      t0, 0x0004(sp)          // ~
-        lw      t1, 0x0008(sp)          // load t0, t1
-        sw      r0, 0x04E0(v0)          // original line 1 (disable hitbox 4)
-        sw      r0, 0x0294(v0)          // original line 2 (disable hitbox 1)
-        addiu   sp, sp, 0x0010          // deallocate stack space
-        j       _return                 // return
+        lui t0, (CommandCollisionState.port_record_table >> 16)
+        ori t0, t0, (CommandCollisionState.port_record_table & 0xFFFF)
+        j K76PrivateFighterHistory.private_collision_reset_gate
+        lbu t1, 0xd(v0)
+        collision_index_resume:
+        addu t0, t0, t1
+        lw t0, 0x0(t0)
+        collision_store_resume:
+        sw r0, 0x0(t0)
+        sw r0, 0x4(t0)
+        sw r0, 0x8(t0)
+        sw r0, 0xc(t0)
+        j K76PrivateFighterHistory.private_hitbox_create_gate
         nop
+    create_hitbox_: // existing native command entry
+        addu t0, t0, t1
+        lw t0, 0x0(t0)
+        hitbox_create_resume:
+        addiu t1, r0, -0x1
+        sw t1, 0x0(t0)
+        sw t1, 0x4(t0)
+        lbu t0, 0x18c(v0)
+        andi t0, t0, 0xff7f
+        sw r0, 0x358(v0)
+        sw r0, 0x41c(v0)
+        sw r0, 0x4e0(v0)
+        sw r0, 0x294(v0)
+        sb t0, 0x18c(v0)
+    reset_collision_restore_frame:
+        lw ra, 0x14(sp)
+        lw v1, 0x10(sp)
+        lw a0, 0xc(sp)
+        lw t1, 0x8(sp)
+        lw t0, 0x4(sp)
+        jr ra
+        addiu sp, sp, 0x20
+    if pc() - reset_fighter_collision_state_ != 0xA8 {
+        error "reset_fighter_collision_state_ recovered size changed"
     }
 
-    // @ Description
-    // patch which expands the existing create hitbox function to include resetting the directional override and FGM override
-    scope create_hitbox_: {
-        OS.patch_start(0x5A9F0, 0x800DF1F0)
-        j       create_hitbox_
+    // Existing hitbox and texture dispatch paths.
+    create_hitbox_and_texture_hooks_:
+        addiu sp, sp, -0x10
+        sw t0, 0x4(sp)
+        sw t1, 0x8(sp)
+        lui t0, (CommandCollisionState.port_record_table >> 16)
+        ori t0, t0, (CommandCollisionState.port_record_table & 0xFFFF)
+        j K76PrivateFighterHistory.private_hitbox_index_gate
+        lbu t1, 0xd(s1)
+        addu t0, t0, t1
+        lw t0, 0x0(t0)
+        hitbox_index_resume:
+        sll t1, a1, 0x2
+        addu t0, t0, t1
+        sw r0, 0x0(t0)
+        lui t0, (K76RecoveredState.hitbox_fgm_table >> 16)
+        ori t0, t0, (K76RecoveredState.hitbox_fgm_table & 0xFFFF)
+        j K76PrivateFighterHistory.private_texture_index_gate
+        lbu t1, 0xd(s1)
+        addu t0, t0, t1
+        lw t0, 0x0(t0)
+        texture_index_resume:
+        sll t1, a1, 0x1
+        addu t0, t0, t1
+        addiu t1, r0, -0x1
+        sh t1, 0x0(t0)
+        lw t0, 0x4(sp)
+        lw t1, 0x8(sp)
+        addiu sp, sp, 0x10
+        multu a1, t3
+        mflo t6
+        j Global.native_entry.command.texture_index_resume
         nop
-        _return:
-        OS.patch_end()
-
-        // s1 = player struct
-        // a1 = hitbox id
-        addiu   sp, sp,-0x0010          // allocate stack space
-        sw      t0, 0x0004(sp)          // store t0
-        sw      t1, 0x0008(sp)          // store t1
-        li      t0, hitbox_direction_.apply_direction_.hitbox_dir_table
-        lbu     t1, 0x000D(s1)          // t1 = player port
-        sll     t1, t1, 0x2             // ~
-        addu    t0, t0, t1              // t0 = hitbox_dir_table + (port * 4))
-        lw      t0, 0x0000(t0)          // t0 = px_hitbox_dir
-        sll     t1, a1, 0x2             // ~
-        addu    t0, t0, t1              // t0 = px_hitbox_dir + (hitbox id * 4)
-        sw      r0, 0x0000(t0)          // reset directional override for current hitbox
-
-        li      t0, set_hitbox_fgm_.apply_fgm_.hitbox_fgm_table
-        lbu     t1, 0x000D(s1)          // t1 = player port
-        sll     t1, t1, 0x2             // ~
-        addu    t0, t0, t1              // t0 = hitbox_fgm_table + (port * 4))
-        lw      t0, 0x0000(t0)          // t0 = px_hitbox_fgm
-        sll     t1, a1, 0x1             // ~
-        addu    t0, t0, t1              // t0 = px_hitbox_fgm + (hitbox id * 2)
-        addiu   t1, r0, -0x0001         // t1 = -1 (0xFFFFFFFF)
-        sh      t1, 0x0000(t0)          // reset FGM override for current hitbox
-
-        lw      t0, 0x0004(sp)          // ~
-        lw      t1, 0x0008(sp)          // load t0, t1
-        addiu   sp, sp, 0x0010          // deallocate stack space
-        multu   a1, t3                  // original line 1
-        mflo    t6                      // original line 2
-        j       _return                 // return
+    texture_form_fix_: // existing native command entry
+        lw v0, 0x84(a0)
+        sll t8, a1, 0x2
+        lw t6, 0x8(v0)
+        ori t9, r0, 0xd
+        beq t6, t9, texture_form_return
         nop
+        j Global.native_entry.command.texture_form_resume
+        nop
+    texture_form_return:
+        jr ra
+        nop
+    if pc() - create_hitbox_and_texture_hooks_ != 0x9C {
+        error "create_hitbox_and_texture_hooks_ recovered size changed"
     }
 
-    // @ Description
-    // patch which causes the "Set Texture Form" command to not take effect for Metal Mario
-    scope texture_form_fix_: {
-        OS.patch_start(0x64E2C, 0x800E962C)
-        j       texture_form_fix_
+    // Existing finite-state, armor and hitbox-state command handlers.
+    command_fsm_and_state_helpers_:
+    fsm_: // existing native command entry
+        addiu sp, sp, -0x8
+        sw ra, 0x4(sp)
+        lbu t0, 0x1(v0)
+        beqz t0, fsm_load_sound_command_and_return
+        lw a0, 0x4(s2)
+        lw t0, 0x74(a0)
+        addiu a0, t0, -0x64
+        lw t1, 0x78(t0)
+        lui t2, 0x3f80
+        ori t2, t2, 0x0
+        bne t1, t2, fsm_load_sound_command_and_return
         nop
-        _texture_form_fix_return:
-        OS.patch_end()
-
-        lw      v0, 0x0084(a0)              // original line 1 (v0 = player struct)
-        sll     t8, a1, 0x2                 // original line 2
-        lw      t6, 0x0008(v0)              // t6 = character id
-        ori     t9, r0, Character.id.METAL  // t9 = id.METAL
-        beq     t6, t9, _metal              // branch if id = METAL
+        addiu t1, t2, 0x1
+        sw t1, 0x78(t0)
+    fsm_load_sound_command_and_return:
+        lhu a1, 0x2(v0)
+        jal Global.native.animation_fsm_
+        sll a1, a1, 0x10
+        lw ra, 0x4(sp)
+        addiu sp, sp, 0x8
+        ori t8, r0, 0x4
+        jr ra
         nop
-        j       _texture_form_fix_return    // return normally
+    armour_: // existing native command entry
+        lhu t0, 0x2(v0)
+        sll t0, t0, 0x10
+        sw t0, 0x7e8(s2)
+        ori t8, r0, 0x4
+        jr ra
         nop
-
-        _metal:
-        jr      ra                          // end subroutine early
+    include "Unified/Gameplay/FalconRemix/Runtime/ArmorCommand.asm"
+    y_velocity_: // existing native command entry
+        lhu t0, 0x2(v0)
+        sll t0, t0, 0x10
+        sw t0, 0x4c(s2)
+        ori t8, r0, 0x4
+        jr ra
         nop
+    fast_fall_: // existing native command entry
+        lbu t0, 0x3(v0)
+        bnez t0, fast_fall_set_fighter_flag
+        lbu t0, 0x18d(s2)
+        andi t1, t0, 0x7
+        b fast_fall_return_command_size
+        sb t1, 0x18d(s2)
+    fast_fall_set_fighter_flag:
+        ori t1, t0, 0x8
+        sb t1, 0x18d(s2)
+    fast_fall_return_command_size:
+        jr ra
+        ori t8, r0, 0x4
+    play_sfx_random_: // existing native command entry
+        addiu sp, sp, -0x20
+        lw t0, 0x190(s2)
+        sll t0, t0, 0x4
+        bltz t0, random_sfx_restore_frame
+        sw ra, 0x8(sp)
+        sw v0, 0xc(sp)
+        jal Global.get_random_int_
+        ori a0, r0, 0x64
+        daddu t0, r0, v0
+        lw v0, 0xc(sp)
+        lbu t1, 0x1(v0)
+        sltu t0, t0, t1
+        beqz t0, random_sfx_restore_frame
+        nop
+        jal Global.get_random_int_
+        lbu a0, 0x3(v0)
+        sll t0, v0, 0x1
+        lw v0, 0xc(sp)
+        lw t1, 0x4(v0)
+        addu t1, t1, t0
+        lhu t7, 0x0(t1)
+        lbu t0, 0x2(v0)
+        ori t1, r0, 0x1
+        beq t0, t1, random_sfx_call_voice_routine
+        nop
+        jal Global.native.play_fgm_
+        or a0, r0, t7
+        b random_sfx_restore_frame
+        nop
+    random_sfx_call_voice_routine:
+        or a0, r0, s2
+        jal Global.native_entry.fighter.play_voice_effect
+        or a1, r0, t7
+    random_sfx_restore_frame:
+        lw ra, 0x8(sp)
+        addiu sp, sp, 0x20
+        jr ra
+        ori t8, r0, 0x8
+    L_voice_sfx: // existing native command entry
+        addiu sp, sp, -0x20
+        sw ra, 0x8(sp)
+        sw v0, 0xc(sp)
+        lw v0, 0xc(sp)
+        lh t7, 0x2(v0)
+        lh t0, 0x1ba(s2)
+        lh t1, 0x1bc(s2)
+        and t1, t1, t0
+        beqz t1, voice_sfx_play_and_return
+        nop
+        lh t7, 0x6(v0)
+    voice_sfx_play_and_return:
+        or a0, r0, s2
+        jal Global.native_entry.fighter.play_voice_effect
+        or a1, r0, t7
+        lw ra, 0x8(sp)
+        addiu sp, sp, 0x20
+        jr ra
+        ori t8, r0, 0x8
+    set_kinetic_: // existing native command entry
+        lbu t0, 0x3(v0)
+        bnez t0, set_kinetic_airborne_fields
+        nop
+        sb r0, 0x148(s2)
+        sw r0, 0x14c(s2)
+        b set_kinetic_return
+        nop
+    set_kinetic_airborne_fields:
+        ori t0, r0, 0x1
+        sb t0, 0x148(s2)
+        sw t0, 0x14c(s2)
+    set_kinetic_return:
+        jr ra
+        nop
+    switch_direction_: // existing native command entry
+        lw t0, 0x44(s2)
+        addiu t1, r0, -0x2
+        xor t0, t0, t1
+        sw t0, 0x44(s2)
+        jr ra
+        nop
+    hitbox_direction_: // existing native command entry
+        j K76PrivateFighterHistory.private_hitbox_callback_gate
+        nop
+        lbu t1, 0xd(s2)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lw t0, 0x0(t0)
+        hitbox_direction_resume:
+        lbu t1, 0x3(v0)
+        lbu t2, 0x2(v0)
+        sll t2, t2, 0x2
+        addu t0, t0, t2
+        sw t1, 0x0(t0)
+        ori t8, r0, 0x4
+        jr ra
+        nop
+    if pc() - command_fsm_and_state_helpers_ != 0x26C {
+        error "command_fsm_and_state_helpers_ recovered size changed"
     }
 
-    // CUSTOM COMMANDS
-    // s2 = player struct
-    // v0 = command offset
-    // T8 MUST BE SET TO COMMAND LENGTH BEFORE RETURNING
-
-    // @ Description
-    // sets the frame speed multiplier to a given value
-    // supports setting/not setting the command execution speed separately
-    // CCYYXXXX
-    // CC = command byte
-    // YY = moveset data execution speed flag
-    // XXXX0000 = fsm value
-    // 0x00 = set execution speed, 0x01 = don't set execution speed
-    scope fsm_: {
-        constant COMMAND_LENGTH(0x4)
-        addiu   sp, sp,-0x0008              // allocate stack space
-        sw      ra, 0x0004(sp)              // store ra
-        lbu     t0, 0x0001(v0)              // t0 = execution speed flag
-        beq     t0, r0, _apply              // apply fsm normally if flag = 0
-        lw      a0, 0x0004(s2)              // a0 = secondary player struct
-
-        // The fsm function usually loads the bone struct head at 0x0074(a0). This is the only use
-        // of a0 in the fsm function, so it's safe to skip writing to the first bone struct(which
-        // contains the frame speed multiplier for moveset command execution speed) by replacing a0
-        lw      t0, 0x0074(a0)              // t0 = first bone struct
-        addiu   a0, t0,-0x0064              // 0x0074(a0) = pointer to second bone struct
-        // The change action function determines whether the FSM should be reset by checking if
-        // the frame speed multiplier in the first bone struct is not equal to 0x3F800000 (1.0)
-        // Therefore, if this command is called with set execution speed disabled and the FSM
-        // in the first bone struct = 1.0, it will be adjusted to 0x3F800001 so that the FSM
-        // will be correctly returned to normal when the action ends.
-        lw      t1, 0x0078(t0)              // t1 = execution frame speed multiplier
-        li      t2, 0x3F800000              // t2 = 1.0
-        bne     t1, t2, _apply              // skip if execution fsm != 1.0
+    // Original hitbox direction and related per-fighter command application.
+    apply_hitbox_direction_:
+    apply_hitbox_direction_entry_: // existing native command entry
+        addiu sp, sp, -0x70
+        sw at, 0x4(sp)
+        sw v0, 0x8(sp)
+        sw v1, 0xc(sp)
+        sw a0, 0x10(sp)
+        sw a1, 0x14(sp)
+        sw a2, 0x18(sp)
+        sw a3, 0x1c(sp)
+        sw t0, 0x20(sp)
+        sw t1, 0x24(sp)
+        sw t2, 0x28(sp)
+        sw t3, 0x2c(sp)
+        sw t4, 0x30(sp)
+        sw t5, 0x34(sp)
+        sw t6, 0x38(sp)
+        sw t7, 0x3c(sp)
+        sw t8, 0x40(sp)
+        sw t9, 0x44(sp)
+        sw s0, 0x48(sp)
+        sw s1, 0x4c(sp)
+        sw s2, 0x50(sp)
+        sw s3, 0x54(sp)
+        sw s4, 0x58(sp)
+        sw s5, 0x5c(sp)
+        sw s6, 0x60(sp)
+        sw s7, 0x64(sp)
+        sw s8, 0x68(sp)
+        sw ra, 0x6c(sp)
+        include "Unified/Gameplay/FalconRemix/Runtime/CommandContactObserver.asm"
+        lw at, 0x4(sp)
+        lw v0, 0x8(sp)
+        lw v1, 0xc(sp)
+        lw a0, 0x10(sp)
+        lw a1, 0x14(sp)
+        lw a2, 0x18(sp)
+        lw a3, 0x1c(sp)
+        lw t0, 0x20(sp)
+        lw t1, 0x24(sp)
+        lw t2, 0x28(sp)
+        lw t3, 0x2c(sp)
+        lw t4, 0x30(sp)
+        lw t5, 0x34(sp)
+        lw t6, 0x38(sp)
+        lw t7, 0x3c(sp)
+        lw t8, 0x40(sp)
+        lw t9, 0x44(sp)
+        lw s0, 0x48(sp)
+        lw s1, 0x4c(sp)
+        lw s2, 0x50(sp)
+        lw s3, 0x54(sp)
+        lw s4, 0x58(sp)
+        lw s5, 0x5c(sp)
+        lw s6, 0x60(sp)
+        lw s7, 0x64(sp)
+        lw s8, 0x68(sp)
+        lw ra, 0x6c(sp)
+        addiu sp, sp, 0x70
+        lui at, (CommandCollisionState.port_record_table >> 16)
+        ori at, at, (CommandCollisionState.port_record_table & 0xFFFF)
+        lbu a0, 0xd(s1)
+        sll a0, a0, 0x2
+        addu at, at, a0
+        j K76PrivateFighterHistory.private_hitbox_application_gate
+        subu a0, s0, s1
+        hitbox_compute_record_index:
+        addiu a0, a0, -0x294
+        ori t8, r0, 0xc4
+        divu a0, t8
+        mflo a0
+        sll a0, a0, 0x2
+        addu at, at, a0
+        lw a0, 0x0(at)
+        beqz a0, command_resume_native_action_load
         nop
-        addiu   t1, t2, 0x0001              // ~
-        sw      t1, 0x0078(t0)              // store updated execution speed fsm (0x3F800001)
-
-        _apply:
-        lhu     a1, 0x0002(v0)              // load fsm parameter value
-        jal     0x8000BB04                  // fsm subroutine
-        sll     a1, a1, 0x0010              // shift fsm value 2 bytes left
-        lw      ra, 0x0004(sp)              // load ra
-        addiu   sp, sp, 0x0008              // deallocate stack space
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-        jr      ra                          // return
+        lw at, 0x44(s1)
+        ori t8, r0, 0x2
+        beql a0, t8, command_resume_native_action_load
+        sw at, 0x7fc(s5)
+        ori t8, r0, 0x1
+        bne a0, t8, command_resume_native_action_load
         nop
+        addiu t8, r0, -0x2
+        xor at, at, t8
+        sw at, 0x7fc(s5)
+    command_resume_native_action_load:
+        lw t8, 0x18(s2)
+        addiu at, r0, -0x401
+        j Global.native_entry.command.hitbox_action_load_resume
+        nop
+    collision_port_table:
+        dw collision_port_1, collision_port_2, collision_port_3, collision_port_4
+    collision_port_1:
+        fill 16, 0
+    collision_port_2:
+        fill 16, 0
+    collision_port_3:
+        fill 16, 0
+    collision_port_4:
+        fill 16, 0
+    translation_multiplier_: // existing native command entry
+        lui t2, (K76RecoveredState.command_multiplier >> 16)
+        ori t2, t2, (K76RecoveredState.command_multiplier & 0xFFFF)
+        lbu t1, 0xd(s2)
+        sll t1, t1, 0x2
+        addu t2, t2, t1
+        lhu t0, 0x2(v0)
+        sll t0, t0, 0x10
+        sw t0, 0x0(t2)
+        ori t8, r0, 0x4
+        jr ra
+        nop
+    if pc() - apply_hitbox_direction_ != 0x1E8 {
+        error "apply_hitbox_direction_ recovered size changed"
     }
 
-    // @ Description
-    // sets the character's armour value to a given value
-    // armour is a floating point value which is subtracted from the knockback value on hit
-    // CC00XXXX
-    // XXXX0000 = armour value
-    scope armour_: {
-        constant COMMAND_LENGTH(0x4)
-        lhu     t0, 0x0002(v0)              // t0 = armour parameter value
-        sll     t0, t0, 0x0010              // shift armour value 2 bytes left
-        sw      t0, 0x07E8(s2)              // store armour value
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-        jr      ra                          // return
+    OS.patch_start(0x63D2C, 0x800E852C)
+        sw r0, 0x04E0(v0)
+        sw r0, 0x0294(v0)
+    OS.patch_end()
+    OS.patch_start(0x5A9F0, 0x800DF1F0)
+        j create_hitbox_and_texture_hooks_
         nop
-    }
-
-    // @ Description
-    // sets the character's aerial y velocity to a given value
-    // CC00XXXX
-    // XXXX0000 = y velocity value
-    scope y_velocity_: {
-        constant COMMAND_LENGTH(0x4)
-        lhu     t0, 0x0002(v0)              // t0 = y velocity parameter value
-        sll     t0, t0, 0x0010              // shift y velocity  value 2 bytes left
-        sw      t0, 0x004C(s2)              // store y velocity  value
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-        jr      ra                          // return
+    OS.patch_end()
+    OS.patch_start(0x64E2C, 0x800E962C)
+        j texture_form_fix_
         nop
-    }
-
-    // @ Description
-    // enables/disables fast fall flag
-    // CC0000XX
-    // 0x00 = no fast fall
-    // 0x01 = fast fall
-    scope fast_fall_: {
-        constant COMMAND_LENGTH(0x4)
-        lbu     t0, 0x0003(v0)              // t0 = parameter value
-        bnez    t0, _ff                     // if !0, enable fast fall flag
-        lbu     t0, 0x018D(s2)              // t0 = bit field (first bit is fast fall flag)
-        _no_ff:
-        andi    t1, t0, 0x0007              // t1 = bit field & 0111 (disable flag)
-        b       _end                        // end
-        sb      t1, 0x018D(s2)              // disable fast fall flag
-        _ff:
-        ori     t1, t0, 0x0008              // t1 = bit field | 1000 (enable flag)
-        sb      t1, 0x018D(s2)              // enable fast fall flag
-        _end:
-        jr      ra                          // return
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-    }
-
-    // @ Description
-    // Plays a random FGM from an array of halfwords containing FGM ids, where 0xFFFF = no sound
-    // CCXXYYZZ
-    // AAAAAAAA
-    // XX = chance of sound being played (/100)
-    // YY = sfx type (0x00 = sfx, 0x01 = voice fx)
-    // ZZ = array size
-    // AAAAAAAA = array pointer
-    scope play_sfx_random_: {
-        constant SFX(0x0)
-        constant VFX(0x1)
-        constant COMMAND_LENGTH(0x8)
-
-        addiu   sp, sp,-0x0020              // allocate stack space
-
-        // Check if SFX should be played for this character
-        lw      t0, 0x0190(s2)              // t0 = bit field
-        sll     t0, t0, 0x0004              // t0 = negative if should not be played
-        bltz    t0, _end
-        sw      ra, 0x0008(sp)              // store ra
-
-        sw      v0, 0x000C(sp)              // store v0
-
-        // first, determine whether or not to play an fgm
-        jal     Global.get_random_int_      // v0 = (0, 99)
-        lli     a0, 0100                    // ~
-        move    t0, v0                      // t0 = (0, 99)
-        lw      v0, 0x000C(sp)              // v0 = command address
-        lbu     t1, 0x0001(v0)              // t1 = chance_fgm
-        sltu    t0, t0, t1                  // if t0 > t1...
-        beqz    t0, _end                    // ...then skip
+    OS.patch_end()
+    OS.patch_start(0x5FC6C, 0x800E446C)
+        j apply_hitbox_direction_entry_
         nop
-
-        // next, get the FGM id from the array
-        jal     Global.get_random_int_      // v0 = (0, array_size - 1)
-        lbu     a0, 0x0003(v0)              // a0 = array_size
-        sll     t0, v0, 0x1                 // t0 = offset (return * 0x2)
-        lw      v0, 0x000C(sp)              // v0 = command address
-        lw      t1, 0x0004(v0)              // t1 = array pointer
-        addu    t1, t1, t0                  // t1 = array pointer + offset
-        lhu     t7, 0x0000(t1)              // t7 = FGM id
-
-        // determine what sfx type to use.
-        lbu     t0, 0x0002(v0)              // t0 = sfx type
-        lli     t1, VFX                     // t1 = VFX
-        beq     t0, t1, _voice_fx           // branch if type = VFX
+    OS.patch_end()
+    OS.patch_start(0x63D18, 0x800E8518)
+        j reset_fighter_collision_state_
         nop
+    OS.patch_end()
 
-        _default_sfx:
-        jal     0x800269C0                  // play FGM
-        or      a0, r0, t7                  // a0 = FGM id
-        b       _end                        // nop
-        nop
-
-        _voice_fx:
-        or      a0, r0, s2                  // a0 = player struct
-        jal     0x800E80F0                  // play voice fx
-        or      a1, r0, t7                  // a1 = FGM id
-
-        _end:
-        lw      ra, 0x0008(sp)              // load ra
-        addiu   sp, sp, 0x0020              // deallocate stack space
-        jr      ra                          // return
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-    }
-
-    // @ Description
-    // Plays a special sfx if the player is holding L
-    // CC00AAAA
-    // 0000BBBB
-    // AAAA = original sfx
-    // BBBB = alternate sfx if L is down
-    scope L_voice_sfx: {
-        constant COMMAND_LENGTH(0x8)
-        addiu   sp, sp,-0x20              // allocate stack space
-        sw      ra, 0x0008(sp)              // store ra
-        sw      v0, 0x000C(sp)              // store v0
-
-        lw      v0, 0x000C(sp)              // v0 = command address
-        lh      t7, 0x0002(v0)              // t7 = fgm
-        // check if L down
-        lh      t0, 0x01BA(s2)              // t0 = taunt button mask
-        lh      t1, 0x01BC(s2)              // t1 = buttons held
-        and     t1, t1, t0                  // t1 != 0 if taunt held
-        beqz    t1, _voice_fx
-        nop
-        lh      t7, 0x0006(v0)              // t7 = alt fgm
-
-        _voice_fx:
-        or      a0, r0, s2                  // a0 = player struct
-        jal     0x800E80F0                  // play voice fx
-        or      a1, r0, t7                  // a1 = FGM id
-
-        _end:
-        lw      ra, 0x0008(sp)              // load ra
-        addiu   sp, sp, 0x20                // deallocate stack space
-        jr      ra                          // return
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-    }
-
-    // @ Description
-    // sets the character's kinetic (aerial/grounded) state
-    // CC0000XX
-    // 0x00 = on ground
-    // 0x01 = in air
-    scope set_kinetic_: {
-        constant COMMAND_LENGTH(0x4)
-        lbu     t0, 0x0003(v0)              // t0 = parameter value
-        bnez    t0, _aerial                 // if !0, set kinetic state to aerial
-        nop
-        _grounded:
-        sb      r0, 0x0148(s2)              // set jump value to 0
-        sw      r0, 0x014C(s2)              // set kinetic state to 0(grounded)
-        b       _end                        // end
-        nop
-        _aerial:
-        ori     t0, r0, 0x0001              // t0 = 0x0001
-        sb      t0, 0x0148(s2)              // set jump value to 1
-        sw      t0, 0x014C(s2)              // set kinetic state to 1(aerial)
-        _end:
-        jr      ra                          // return
-        nop
-    }
-
-    // @ Description
-    // reverses the character's facing direction
-    // CC000000
-    scope switch_direction_: {
-        constant COMMAND_LENGTH(0x4)
-        lw      t0, 0x0044(s2)              // t0 = DIRECTION
-        addiu   t1, r0,-0x0002              // t1 = bitmask (FFFFFFFE)
-        // direction is stored as a signed 32 bit int, represented by either 1 or -1
-        // so flipping all but the bottom bit will reverse the direction
-        xor     t0, t0, t1                  // t1 = DIRECTION ^ FFFFFFFE
-        sw      t0, 0x0044(s2)              // store updated direction
-        jr      ra                          // return
-        nop
-    }
-
-    // @ Description
-    // forces a hitbox to knock opponents in a fixed direction
-    // CC00XXYY
-    // CC = command byte
-    // XX = hitbox id (0-3 = hitbox 1-4)
-    // YY = direction
-    // 0x00 = don't override
-    // 0x01 = force forward (no reverse hit)
-    // 0x02 = force backward (reverse hit only)
-    scope hitbox_direction_: {
-        constant COMMAND_LENGTH(0x4)
-        constant FORCE_FORWARD(0x1)
-        constant FORCE_BACKWARD(0x2)
-        li      t0, apply_direction_.hitbox_dir_table
-        lbu     t1, 0x000D(s2)              // t1 = player port
-        sll     t1, t1, 0x2                 // ~
-        addu    t0, t0, t1                  // a0 = hitbox_dir_table + (port * 4))
-        lw      t0, 0x0000(t0)              // t0 = px_hitbox_dir
-        lbu     t1, 0x0003(v0)              // t1 = direction
-        lbu     t2, 0x0002(v0)              // t2 = hitbox id
-        sll     t2, t2, 0x2                 // ~
-        addu    t0, t0, t2                  // t2 = hitbox_dir
-        sw      t1, 0x0000(t0)              // store directional override
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-        jr      ra                          // return
-        nop
-
-        // @ Description
-        // overrides the direction an opponent is launched when colliding with a hitbox if the
-        // hitbox direction parameter is set
-        scope apply_direction_: {
-            // s0 = hitbox struct
-            // s1 = attacking player struct
-            // s5 = hit player struct
-            // 0x0044(s1) = attacker direction
-            // 0x07FC(s5) = hit direction
-            li      at, hitbox_dir_table    // at = hitbox_dir_table
-            lbu     a0, 0x000D(s1)          // a0 = player port
-            sll     a0, a0, 0x2             // ~
-            addu    at, at, a0              // at = hitbox_dir_table + (port * 4)
-            lw      at, 0x0000(at)          // at = px_hitbox_dir
-
-            _get_hitbox_id:
-            subu    a0, s0, s1              // a0 = hitbox struct offset
-            subiu   a0, a0, HITBOX_STRUCT_BASE// a0 = hitbox struct offset - HITBOX_STRUCT_BASE
-            ori     t8, r0, HITBOX_STRUCT_SIZE// t8 = HITBOX_STRUCT_SIZE
-            divu    a0, t8                  // ~
-            mflo    a0                      // a0 = hitbox id
-            // hitbox id = ((hitbox struct address - player struct address) - HITBOX_STRUCT_BASE) / HITBOX_STRUCT_SIZE
-
-            _get_direction:
-            sll     a0, a0, 0x2             // ~
-            addu    at, at, a0              // at = px_hitbox_dir + (hitbox id * 4)
-            lw      a0, 0x0000(at)          // a0 = hitbox direction
-            beq     a0, r0, _end            // skip if hitbox direction = 0 (don't override)
-            nop
-            lw      at, 0x0044(s1)          // at = direction
-            ori     t8, r0, FORCE_BACKWARD  // t8 = FORCE_BACKWARD
-            beql    a0, t8, _end            // end and force reverse hit if hitbox direction = FORCE_BACKWARD
-            sw      at, 0x07FC(s5)          // store direction (reverse hit)
-            ori     t8, r0, FORCE_FORWARD   // t8 = FORCE_FORWARD
-            bne     a0, t8, _end            // skip if hitbox direction != FORCE_FORWARD
-            nop
-            addiu   t8, r0,-0x0002          // t8 = bitmask (0xFFFFFFFE)
-            xor     at, at, t8              // at = direction (flipped)
-            sw      at, 0x07FC(s5)          // store direction (forward hit)
-
-            _end:
-            lw      t8, 0x0018(s2)          // original line 1
-            addiu   at, r0, 0xFBFF          // original line 2
-            j       _apply_direction_return // return
-            nop
-
-            hitbox_dir_table:
-            dw p1_hitbox_dir
-            dw p2_hitbox_dir
-            dw p3_hitbox_dir
-            dw p4_hitbox_dir
-
-            p1_hitbox_dir:
-            dw 0; dw 0; dw 0; dw 0          // hitbox 1/2/3/4
-            p2_hitbox_dir:
-            dw 0; dw 0; dw 0; dw 0          // hitbox 1/2/3/4
-            p3_hitbox_dir:
-            dw 0; dw 0; dw 0; dw 0          // hitbox 1/2/3/4
-            p4_hitbox_dir:
-            dw 0; dw 0; dw 0; dw 0          // hitbox 1/2/3/4
-
-            pushvar origin, base
-            // apply_direction_ hook
-            origin  0x5FC6C
-            base    0x800E446C
-            j       apply_direction_
-            nop
-            _apply_direction_return:
-            pullvar base, origin
-        }
-    }
-
-    // @ Description
-    // Sets a multiplier for animations which use topjoint translation (dash attacks, rolls, etc.)
-    // Traditionally, this value is fixed as the character's size multiplier, but with this command
-    // it can be set to any value.
-    // CC00XXXX
-    // XXXX0000 = multiplier
-    scope translation_multiplier_: {
-		constant POISON_MULT(0x3fcc)
+    scope translation_multiplier_ {
+        constant POISON_MULT(0x3fcc)
         constant SUPER_MULT(0x3f19)
         constant COMMAND_LENGTH(0x4)
-        li      t2, multiplier_table        // t2 = multiplier_table
-        lbu     t1, 0x000D(s2)              // t1 = player port
-        sll     t1, t1, 0x2                 // ~
-        addu    t2, t2, t1                  // t2 = multiplier_table + (port * 4)
-        lhu     t0, 0x0002(v0)              // t0 = translation multiplier parameter value
-        sll     t0, t0, 0x0010              // shift multiplier value 2 bytes left
-        sw      t0, 0x0000(t2)              // store translation multiplier value
-        ori     t8, r0, COMMAND_LENGTH      // set command length
-        jr      ra                          // return
-        nop
-
         scope apply_ground_z_: {
             OS.patch_start(0x5442C, 0x800D8C2C)
             j       apply_ground_z_
@@ -619,7 +605,7 @@ scope Command {
             addiu   sp, sp,-0x0020          // allocate stack space
             sw      t0, 0x0014(sp)          // ~
             sw      t1, 0x0018(sp)          // store t0, t1
-            li      t0, multiplier_table    // t0 = multiplier_table
+            li      t0, K76RecoveredState.command_multiplier // t0 = multiplier_table
             lbu     t1, 0x000D(v0)          // t1 = player port
             sll     t1, t1, 0x2             // ~
             addu    t0, t0, t1              // t0 = multiplier_table + (port * 4)
@@ -629,7 +615,7 @@ scope Command {
             lwc1    f4, 0x0000(t0)          // f4 = translation multiplier
             mul.s   f10, f10, f4            // apply translation multiplier
 
-			li      t0, Size.multiplier_table    // t0 = size.multiplier_table
+			li      t0, K76RecoveredState.size_multiplier // t0 = size.multiplier_table
             lbu     t1, 0x000D(v0)          // t1 = port
             sll     t1, t1, 0x0002          // t1 = index = port * 4
             addu    t0, t0, t1              // t0 = &multiplier_table[index]
@@ -671,7 +657,7 @@ scope Command {
             addiu   sp, sp,-0x0020          // allocate stack space
             sw      t0, 0x0014(sp)          // ~
             sw      t1, 0x0018(sp)          // store t0, t1
-            li      t0, multiplier_table    // t0 = multiplier_table
+            li      t0, K76RecoveredState.command_multiplier // t0 = multiplier_table
             lbu     t1, 0x000D(v0)          // t1 = player port
             sll     t1, t1, 0x2             // ~
             addu    t0, t0, t1              // t0 = multiplier_table + (port * 4)
@@ -681,7 +667,7 @@ scope Command {
             lwc1    f16, 0x0000(t0)         // f16 = translation multiplier
             mul.s   f18, f18, f16           // apply translation multiplier
 
-			li      t0, Size.multiplier_table    // t0 = size.multiplier_table
+			li      t0, K76RecoveredState.size_multiplier // t0 = size.multiplier_table
             lbu     t1, 0x000D(v0)          // t1 = port
             sll     t1, t1, 0x0002          // t1 = index = port * 4
             addu    t0, t0, t1              // t0 = &multiplier_table[index]
@@ -723,7 +709,7 @@ scope Command {
             addiu   sp, sp,-0x0020          // allocate stack space
             sw      t0, 0x0014(sp)          // ~
             sw      t1, 0x0018(sp)          // store t0, t1
-            li      t0, multiplier_table    // t0 = multiplier_table
+            li      t0, K76RecoveredState.command_multiplier // t0 = multiplier_table
             lbu     t1, 0x000D(a0)          // t1 = player port
             sll     t1, t1, 0x2             // ~
             addu    t0, t0, t1              // t0 = multiplier_table + (port * 4)
@@ -733,7 +719,7 @@ scope Command {
             lwc1    f18, 0x0000(t0)         // f18 = translation multiplier
             mul.s   f4, f4, f18             // apply translation multiplier
 
-			li      t0, Size.multiplier_table    // t0 = size.multiplier_table
+			li      t0, K76RecoveredState.size_multiplier // t0 = size.multiplier_table
             lbu     t1, 0x000D(a0)          // t1 = port
             sll     t1, t1, 0x0002          // t1 = index = port * 4
             addu    t0, t0, t1              // t0 = &multiplier_table[index]
@@ -775,7 +761,7 @@ scope Command {
             addiu   sp, sp,-0x0020          // allocate stack space
             sw      t0, 0x0014(sp)          // ~
             sw      t1, 0x0018(sp)          // store t0, t1
-            li      t0, multiplier_table    // t0 = multiplier_table
+            li      t0, K76RecoveredState.command_multiplier // t0 = multiplier_table
             lbu     t1, 0x000D(a0)          // t1 = player port
             sll     t1, t1, 0x2             // ~
             addu    t0, t0, t1              // t0 = multiplier_table + (port * 4)
@@ -786,7 +772,7 @@ scope Command {
             mul.s   f18, f18, f16           // apply translation multiplier
 
 
-			li      t0, Size.multiplier_table    // t0 = size.multiplier_table
+			li      t0, K76RecoveredState.size_multiplier // t0 = size.multiplier_table
             lbu     t1, 0x000D(a0)          // t1 = port
             sll     t1, t1, 0x0002          // t1 = index = port * 4
             addu    t0, t0, t1              // t0 = &multiplier_table[index]
@@ -828,7 +814,7 @@ scope Command {
             addiu   sp, sp,-0x0020          // allocate stack space
             sw      t0, 0x0014(sp)          // ~
             sw      t1, 0x0018(sp)          // store t0, t1
-            li      t0, multiplier_table    // t0 = multiplier_table
+            li      t0, K76RecoveredState.command_multiplier // t0 = multiplier_table
             lbu     t1, 0x000D(a0)          // t1 = player port
             sll     t1, t1, 0x2             // ~
             addu    t0, t0, t1              // t0 = multiplier_table + (port * 4)
@@ -838,7 +824,7 @@ scope Command {
             lwc1    f10, 0x0000(t0)         // f10 = translation multiplier
             mul.s   f18, f18, f10           // apply translation multiplier
 
-			li      t0, Size.multiplier_table    // t0 = size.multiplier_table
+			li      t0, K76RecoveredState.size_multiplier // t0 = size.multiplier_table
             lbu     t1, 0x000D(a0)          // t1 = port
             sll     t1, t1, 0x0002          // t1 = index = port * 4
             addu    t0, t0, t1              // t0 = &multiplier_table[index]
@@ -888,7 +874,7 @@ scope Command {
     // ZZZZ = fgm_id, enable highest bit to play both sounds instead of override
     scope set_hitbox_fgm_: {
         constant COMMAND_LENGTH(0x4)
-        li      t0, apply_fgm_.hitbox_fgm_table
+        li      t0, K76RecoveredState.hitbox_fgm_table
         lbu     t1, 0x000D(s2)              // t1 = player port
         sll     t1, t1, 0x2                 // ~
         addu    t0, t0, t1                  // a0 = hitbox_fgm_table + (port * 4))
@@ -927,7 +913,8 @@ scope Command {
             // a3 = attacking player struct
             // t7 = hitbox struct
             addiu   sp, sp,-0x0038          // allocate stack space
-            li      t0, hitbox_fgm_table    // t0 = hitbox_fgm_table
+            j K76PrivateFighterHistory.private_hitbox_direction_gate
+            nop
             lbu     t1, 0x000D(a3)          // t1 = player port
             sll     t1, t1, 0x2             // ~
             addu    t0, t0, t1              // t0 = hitbox_fgm_table + (port * 4)
@@ -1011,7 +998,7 @@ scope Command {
     // XXXXXXXX = EnvColor
     scope set_env_color_: {
         constant COMMAND_LENGTH(0x8)
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(s2)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value
@@ -1065,7 +1052,7 @@ scope Command {
     dw      OS.NULL                         // 0xDD
     dw      OS.NULL                         // 0xDE
     dw      OS.NULL                         // 0xDF
-    dw      OS.NULL                         // 0xE0
+    dw falcon_armor_command_ // K76 command E0 handler
     dw      OS.NULL                         // 0xE1
     dw      OS.NULL                         // 0xE2
     dw      OS.NULL                         // 0xE3
@@ -1115,7 +1102,7 @@ scope Command {
     dw      OS.NULL                         // 0xDD
     dw      OS.NULL                         // 0xDE
     dw      OS.NULL                         // 0xDF
-    dw      OS.NULL                         // 0xE0
+    dw falcon_armor_command_ // K76 command E0 handler
     dw      OS.NULL                         // 0xE1
     dw      OS.NULL                         // 0xE2
     dw      OS.NULL                         // 0xE3
@@ -1173,3 +1160,9 @@ scope Command {
     pullvar base, origin
 }
 
+
+// K76 command collision-state extension. Placement remains transitional.
+scope CommandCollisionState {
+    constant PORT_1(Command.collision_port_1)
+    constant STRIDE(0x10)
+}

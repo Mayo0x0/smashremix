@@ -574,4 +574,10 @@ scope Teams {
     OS.patch_end()
 }
 
+
 } // __TEAMS__
+
+// K76 native Results placement scale.
+OS.patch_start(0x001546DC, 0x801538DC)
+lui at, 0x4170
+OS.patch_end()

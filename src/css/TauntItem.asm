@@ -48,8 +48,8 @@ dw StartWith.string_random
 // @ Arguments
 // a0 - port of human player
 scope clear_settings_for_1p_: {
-    addiu   sp, sp, -0x0010                 // allocate stack space
-    sw      t0, 0x0004(sp)                  // ~
+    j K76NativeMatchHistory.clear_port_record_b_
+    nop
     sw      t1, 0x0008(sp)                  // ~
 
     li      t0, VALUE_ARRAY_POINTER         // t0 = address

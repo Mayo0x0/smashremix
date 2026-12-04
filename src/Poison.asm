@@ -1,5 +1,6 @@
 // @ Description
 // Apply poison effects
+
 scope Poison {
 
     poisoned_players:
@@ -85,10 +86,12 @@ scope Poison {
         sw      t7, 0x0024(sp)          // store registers
         sw      t8, 0x0028(sp)          // store registers
 
-        li      t5, poisoned_players
+        j K76PrivateFighterHistory.private_port_input_lookup_
+        lbu t8, 0xD(a2)
         lbu     t8, 0x000D(a2)          // load port
         sll     t7, t8, 4               // offset to port
         addu    t5, t5, t7              // t5 = players entry in table
+        poison_update_duration:
         lw      t7, 0x0000(t5)          // t7 = players poison duration
         beqz    t7, _exit_0
         addiu   t7, t7, -1              // t7 = players poison duration
@@ -107,7 +110,7 @@ scope Poison {
         sw      t4, 0x001C(sp)          // store registers
 
         bnez    t7, _poison_continue
-        li      at, GFXRoutine.port_override.override_table
+        li      at, CharEnvColor.gfx_port_override_storage
         // if here, then poison counter == 0
         sll     t2, t8, 0x0002              // t2 = offset to player entry
         addu    t0, at, t2                  // t0 = address of players gfx routine
@@ -136,7 +139,7 @@ scope Poison {
         nop
         // if here, player is respawning
         sw      r0, 0x0000(t5)           // set poison duration to 0
-        li      at, GFXRoutine.port_override.override_table
+        li      at, CharEnvColor.gfx_port_override_storage
         sll     t2, t8, 2
         addu    t2, at, t2
         b       _exit_1                 // exit poison
@@ -161,19 +164,21 @@ scope Poison {
         bne     t2, at, _continue
         lw      t2, 0x002C(a2)           // t2 = current hp
         
-        lb      t4, 0x000D(a2)          // t5 = player port
-        sll     at, t4, 0x3             // calculate offset
-        subu    at, at, t4
-        sll     at, at, 0x2
-        addu    at, at, t4
-        sll     at, at, 0x2
-        li      t4, Global.match_info   // ~ 0x800A50E8
-        lw      t4, 0x0000(t4)          // t4 = match_info
+        lbu t4, 0xD(a2)
+        sltiu at, t4, 4
+        beqz at, Poison.poison_hook.poison_apply_stamina_limit
+        nop
+        addiu at, r0, 0x74
+        multu t4, at
+        mflo at
+        lui t4, ((Global.match_info + 0x8000) >> 16)
+        lw t4, Global.match_info & 0xFFFF(t4)
         addu    at, at, t4              // stock address for that port
         lb      at, 0x002B(at)          // load stock amount
         bltz    at, _exit_1             // skip if the player is already defeated
         nop
         
+        poison_apply_stamina_limit:
         li      at, Stamina.TOTAL_HP    // load total hitpoints address
         lw      at, 0x0000(at)          // load total hitpoints amount
         slt     t3, at, t7              // if total hitpoints are less than total percent set t7
@@ -248,7 +253,7 @@ scope Poison {
         _continue:
         sw      t7, 0x002C(a2)           // save HP value
         sw      a2, 0x001C(sp)           // store player struct
-        li      at, GFXRoutine.port_override.override_table
+        li      at, CharEnvColor.gfx_port_override_storage
         sll     t2, t8, 2
         addu    t2, at, t2
         lw      at, 0x0000(t2)           // get current GFX override value
@@ -299,9 +304,24 @@ scope Poison {
         sw      r0, 0x0020(at)  // ~
         sw      r0, 0x0030(at)  // ~
         jr      ra
-        sw      r0, 0x001C(at)
+        sw r0, 0x2F4(at)
     }
 
 
 
 }
+
+
+// K76 native healing / poison stat indexing. Original engine retains its continuation.
+OS.patch_start(0x5D054, 0x800E1854)
+lbu t6, 0xD(a2)
+sltiu at, t6, 4
+beqz at, 0x800E1884
+lw t1, 0x20(sp)
+lw t4, 0x2C(a2)
+addiu t7, r0, 0x74
+multu t6, t7
+mflo t7
+lui t5, ((Global.match_info + 0x8000) >> 16)
+lw t5, Global.match_info & 0xFFFF(t5)
+OS.patch_end()

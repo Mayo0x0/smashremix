@@ -60,8 +60,10 @@ scope pickup_franklin_badge: {
 
     OS.save_registers()
     // check if player already has a franklin badge
-    li      t0, players_with_franklin_badge
+    j K76PrivateFighterHistory.private_bridge_franklin_pickup_dispatch
+    nop
     lbu     t1, 0x000D(a0)              // t1 = port
+    franklin_pickup_read_native_badge:
     sll     t2, t1, 0x0002              // t2 = offset to player entry
     addu    t0, t0, t2                  // t0 = address of players badge
     lw      t3, 0x0000(t0)              // get current value
@@ -69,7 +71,7 @@ scope pickup_franklin_badge: {
     sw      t0, 0x0020(sp)              // save address of players badge
 
     // setup badge
-    li      at, GFXRoutine.port_override.override_table // load override table for gfx routines
+    li      at, CharEnvColor.gfx_port_override_storage // load override table for gfx routines
     addu    t2, at, t2                  // get address of player entry in gfx override table
     addiu   t7, r0, GFX_ROUTINE
     sw      t7, 0x0000(t2)              // save f badge gfx routine in override table
@@ -191,7 +193,9 @@ scope handle_active_franklin_badge_: {
 
     // remove player gfx, based on star
     _destroy_branch_1:
-    li      at, GFXRoutine.port_override.override_table
+    j K76PrivateFighterHistory.private_ai_tech_lookup_and_reset_
+    lbu t1, 0xD(a1)
+    franklin_destroy_read_native_gfx_entry:
     lbu     t1, 0x000D(a1)              // t1 = port
     sll     t2, t1, 0x0002              // t2 = offset to player entry
     addu    t0, at, t2                  // t0 = address of players gfx routine
@@ -289,7 +293,9 @@ scope keep_on_action_change_: {
     OS.patch_end()
 
     // Check if this player has a franklin badge
-    li      t5, players_with_franklin_badge
+    j K76PrivateFighterHistory.private_bridge_franklin_controller_check
+    nop
+    franklin_controller_read_native_badge:
     sll     t7, t7, 0x0002              // t7 = offset to player entry
     addu    t5, t5, t7                  // t5 = address of players badge
     lw      t7, 0x0000(t5)              // get current value
@@ -317,7 +323,7 @@ scope clear_active_franklin_badges_: {
     sw      r0, 0x0000(t8)              // clear ptrs
     sw      r0, 0x0004(t8)              // ~
     sw      r0, 0x0008(t8)              // ~
-    jr      ra
+    j K76PrivateFighterHistory.private_ai_tech_reset
     sw      r0, 0x000C(t8)              // ~
 }
 
@@ -343,10 +349,13 @@ scope grant_projectile_immunity_: {
     lw      v0, 0x0050(t1)
 
     _check_franklin_badge:
-    li      at, players_with_franklin_badge
+    j K76PrivateFighterHistory.private_bridge_franklin_projectile_dispatch
+    nop
+    franklin_projectile_read_native_badge:
     sll     t2, t2, 0x0002              // t2 = offset to player entry
     addu    at, at, t2                  // at = address of players badge
     lw      t2, 0x0000(at)              // t2 = current badge ptr
+    franklin_projectile_check_badge:
     bnez    t2, _projectile_immune      // grant immunity if wearing a Franklin Badge
     or      s1, s7, r0                  // og line 2
 
@@ -391,10 +400,13 @@ scope grant_item_immunity_: {
     nop
 
     _check_franklin_badge:
-    li      at, players_with_franklin_badge
+    j K76PrivateFighterHistory.private_bridge_franklin_item_dispatch
+    nop
+    franklin_item_read_native_badge:
     sll     t7, t7, 0x0002              // t7 = offset to player entry
     addu    at, at, t7                  // at = address of players badge
     lw      t7, 0x0000(at)              // t7 = current badge ptr
+    franklin_item_check_badge:
     beqzl   t7, _check_collision        // no immunity if not wearing a Franklin Badge
     or      s1, s7, r0                  // og line 2
 

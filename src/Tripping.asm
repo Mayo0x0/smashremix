@@ -5,6 +5,7 @@ print "included Tripping.asm\n"
 
 // @ Description
 // Tripping stuff
+
 scope Tripping {
 
     // @ Description
@@ -37,7 +38,7 @@ scope Tripping {
         sw      ra, 0x000C(sp)              // save registers
 
         lbu     a2, 0x000D(v0)              // a2 = player index (0 - 3)
-        li      a0, player_trip_flag
+        li      a0, ChargeSmashAttacks.player_trip_flags
         addu    a0, a0, a2                  // a0 = address of trip flag for this player
         sb      r0, 0x0000(a0)              // clear trip flag (just in case)
 
@@ -88,7 +89,7 @@ scope Tripping {
         nop
 
         lbu     v0, 0x000D(v0)              // v0 = player index (0 - 3)
-        li      a0, player_trip_flag
+        li      a0, ChargeSmashAttacks.player_trip_flags
         addu    a0, a0, v0                  // a0 = address of trip flag for this player
         addiu   v0, r0, 0x0001
         sb      v0, 0x0000(a0)              // v0 = update trip flag (true)
@@ -121,7 +122,7 @@ scope Tripping {
         sw      r0, 0x0B18(s0)              // original line 1
 
         lbu     a2, 0x000D(s0)              // a2 = player index (0 - 3)
-        li      t1, tripping.player_trip_flag
+        li      t1, ChargeSmashAttacks.player_trip_flags
         addu    t1, t1, a2                  // t1 = address of trip flag for this player
 
         lbu     a2, 0x0000(t1)              // a2 = trip flag
@@ -147,7 +148,7 @@ scope Tripping {
         sw      r0, 0x0B18(v0)              // original line 1
 
         lbu     t6, 0x000D(v0)              // t6 = player index (0 - 3)
-        li      t8, tripping.player_trip_flag
+        li      t8, ChargeSmashAttacks.player_trip_flags
         addu    t8, t8, t6                  // t8 = address of trip flag for this player
         lbu     t6, 0x0000(t8)              // t6 = trip flag
         beqzl   t6, _return                 // clear hitstun only if not currently tripping on the ground
@@ -182,7 +183,7 @@ scope Tripping {
 
         _continue:
         lbu     v0, 0x000D(a2)              // v0 = player index (0 - 3)
-        li      t6, tripping.player_trip_flag
+        li      t6, ChargeSmashAttacks.player_trip_flags
         addu    t6, t6, v0                  // t6 = address of trip flag for this player
         lbu     v0, 0x0000(t6)              // v0 = trip flag
         beqz    v0, _return                 // return if not tripping
@@ -254,5 +255,6 @@ scope Tripping {
     }
 
 }
+
 
 } // __TRIPPING__

@@ -7,14 +7,15 @@ include "Global.asm"
 include "Toggles.asm"
 include "OS.asm"
 
+// The K76 implementation follows GameEnd in its resident layout.
 scope Handicap {
     // @ Description
     // Holds the handicap override values for p1 - p4
-    override_table:
-    dw  0   // P1
+    constant override_table(GameEnd.is_salty_runback) // existing shared P1 word
     dw  0   // P2
     dw  0   // P3
     dw  0   // P4
+    dw  0   // K76 private P5
 
     // @ Description
     // This allows us to override CPU handicap values.
@@ -44,5 +45,6 @@ scope Handicap {
     }
 
 }
+
 
 } // __HANDICAP__

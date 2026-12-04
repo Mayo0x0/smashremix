@@ -283,7 +283,7 @@ scope SheikUSP {
         lbu     at, 0x018D(s0)              // at = bit field
         ori     at, at, 0x0001              // enable bitflag for invisibility
         sb      at, 0x018D(s0)              // update bit field
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(s0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value
@@ -407,7 +407,7 @@ scope SheikUSP {
         lbu     at, 0x018D(a0)              // at = bit field
         ori     at, at, 0x0001              // enable bitflag for invisibility
         sb      at, 0x018D(a0)              // update bit field
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(a0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value
@@ -449,7 +449,7 @@ scope SheikUSP {
         lbu     at, 0x018D(a0)              // at = bit field
         ori     at, at, 0x0001              // enable bitflag for invisibility
         sb      at, 0x018D(a0)              // update bit field
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(a0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value
@@ -2105,7 +2105,7 @@ scope SheikDSP {
 
         _update_buffer:
         lbu     t1, 0x000D(a2)              // t1 = player port
-        li      t2, button_press_buffer     // ~
+        li      t2, K76RecoveredState.sheik_button_press_buffer // ~
         addu    t3, t2, t1                  // t3 = px button_press_buffer address
         lbu     t1, 0x01BE(a2)              // t1 = button_pressed
         lbu     t2, 0x0000(t3)              // t2 = button_press_buffer
@@ -2560,7 +2560,7 @@ scope SheikDSP {
 
         _update_buffer:
         lbu     t1, 0x000D(a2)              // t1 = player port
-        li      t2, button_press_buffer     // ~
+        li      t2, K76RecoveredState.sheik_button_press_buffer // ~
         addu    t3, t2, t1                  // t3 = px button_press_buffer address
         lbu     t1, 0x01BE(a2)              // t1 = button_pressed
         lbu     t2, 0x0000(t3)              // t2 = button_press_buffer

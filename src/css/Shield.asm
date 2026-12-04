@@ -65,7 +65,7 @@ scope clear_settings_for_1p_: {
     sw      t0, 0x0004(sp)                  // ~
     sw      t1, 0x0008(sp)                  // ~
 
-	li      t0, Shield.state_table          // t0 = shield state of 1p address
+	li      t0, K76RecoveredState.shield_css_state // t0 = shield state of 1p address
 	bnezl   a0, pc() + 8                    // don't disable if p1 is human
 	sw      r0, 0x0000(t0)                  // default shield 1p
 	lli     t1, 0x0001                      // t1 = 1 (p2)

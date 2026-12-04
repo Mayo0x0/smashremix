@@ -35,7 +35,7 @@ string_dark:; String.insert("Dark")
 // a1 - port index
 // a2 - new value
 scope onchange_handler: {
-    li      t0, CharEnvColor.override_table
+    li      t0, K76RecoveredState.env_override
     sll     t1, a1, 0x0002                  // t1 = offset to override value
     addu    t0, t0, t1                      // t0 = address of override value
 
@@ -67,7 +67,7 @@ scope clear_settings_for_1p_: {
     sw      t0, 0x0004(sp)                  // ~
     sw      t1, 0x0008(sp)                  // ~
 
-    li      t0, CharEnvColor.state_table    // t0 = env color state of 1p address
+    li      t0, K76RecoveredState.env_css_state // t0 = env color state of 1p address
     bnezl   a0, pc() + 8                    // don't clear if p1 is human
     sw      r0, 0x0000(t0)                  // clear env color state 1p
     lli     t1, 0x0001                      // t1 = 1 (p2)
@@ -81,7 +81,7 @@ scope clear_settings_for_1p_: {
     sw      r0, 0x000C(t0)                  // clear env color state 4p
 
     // I'm being lazy, but I don't care
-    li      t0, CharEnvColor.override_table // t0 = override value of 1p address
+    li      t0, K76RecoveredState.env_override // t0 = override value of 1p address
     bnezl   a0, pc() + 8                    // don't clear if p1 is human
     sw      r0, 0x0000(t0)                  // clear override value 1p
     lli     t1, 0x0001                      // t1 = 1 (p2)

@@ -1,6 +1,7 @@
 // LedgeTrump.asm
 // Removes the ability to ledge hog other players, the trumped player will fall off the ledge
 // by halofactory
+
 scope LedgeTrump {
 
     // check right ledge = 800DB590
@@ -90,7 +91,7 @@ scope LedgeTrump {
         OS.patch_end()
 
         sw      t3, 0x0064(s1)          // og line 2
-        li      s1, VsStats.ledge_grab_tracker
+        li      s1, K76RecoveredState.stats_ledge_grab
         lbu     v0, 0x000D(v0)          // v0 = player index (0 - 3)
         sll     v0, v0, 0x0002          // v0 = player index * 4
         addu    s1, s1, v0              // s1 = address of ledge grab count for this player

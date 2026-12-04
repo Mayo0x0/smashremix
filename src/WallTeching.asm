@@ -15,12 +15,13 @@ scope WallTeching {
         beqz    at, _end
         lw      t6, 0x0160(s0)          // t6 = frames since z pressed
         slti    t6, t6, 0x0014          // t6 = 0 if frames since z pressed > 0x14(20)
-        beq     t6, r0, _fail           // end if frames sinze z pressed > 20
-        nop
+        beq     t6, r0, _fail           // end if frames since z pressed > 20
+        lw      t4, 0x0044(s0)          // existing K76 wall-facing reversal
 
         // if we're here, start a wall tech
-        mfc1    t5, f6                  // ~
-        sw      t5, 0x0B18(s0)          // original logic
+        subu    t4, r0, t4
+        sw      t4, 0x0044(s0)
+        swc1    f6, 0x0B18(s0)
         sw      r0, 0x0054(s0)          // ~
         sw      r0, 0x0058(s0)          // ~
         lw      a0, 0x0048(sp)          // a0 = player object
@@ -32,11 +33,11 @@ scope WallTeching {
         li      at, 0x800D94E8
         sw      at, 0x09D4(s0)          // update main routine
         sw      r0, 0x09E0(s0)          // remove movement routine
-        li      at, 0x800DE99C
+        addiu   at, at, 0x54B4          // 0x800DE99C, relative to previous routine
         sw      at, 0x09E4(s0)          // update collision pointer
         sw      r0, 0x09DC(s0)          // remove interrupt routine
 
-        li      at, VsStats.tech_success_tracker
+        li      at, K76RecoveredState.stats_tech_success
         lbu     t6, 0x000D(s0)          // t6 = player index (0 - 3)
         sll     t6, t6, 0x0002          // t6 = player index * 4
         addu    at, at, t6              // at = address of successful techs for this player
@@ -46,7 +47,7 @@ scope WallTeching {
         sw      t6, 0x0000(at)          // store updated tech count
 
         _fail:
-        li      at, VsStats.tech_miss_tracker
+        li      at, K76RecoveredState.stats_tech_miss
         lbu     t6, 0x000D(s0)          // t6 = player index (0 - 3)
         sll     t6, t6, 0x0002          // t6 = player index * 4
         addu    at, at, t6              // at = address of missed techs for this player
@@ -69,7 +70,7 @@ scope WallTeching {
         _return:
         OS.patch_end()
 
-        li      at, VsStats.tech_success_tracker
+        li      at, K76RecoveredState.stats_tech_success
         lbu     t8, 0x000D(t7)          // t8 = player index (0 - 3)
         sll     t8, t8, 0x0002          // t8 = player index * 4
         addu    at, at, t8              // at = address of successful techs for this player
@@ -91,7 +92,7 @@ scope WallTeching {
         _return:
         OS.patch_end()
 
-        li      at, VsStats.tech_success_tracker
+        li      at, K76RecoveredState.stats_tech_success
         lbu     t8, 0x000D(t7)          // t8 = player index (0 - 3)
         sll     t8, t8, 0x0002          // t8 = player index * 4
         addu    at, at, t8              // at = address of successful techs for this player

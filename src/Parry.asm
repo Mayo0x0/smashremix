@@ -152,12 +152,14 @@ scope Parry {
         sw      t3, 0x0014(sp)              // save registers
 
         lbu     t1, 0x000D(s7)              // t1 = attacker port
-        li      t2, is_hit_parry            // ~
+        parry_increment_attacker_counter:
+        li      t2, K76RecoveredState.parry_hit_flags // ~
         addu    t3, t2, t1                  // t3 = px is_hit_parry address
         lbu     t1, 0x0000(t3)              // t2 = is_hit_parry
         addi    t1, 0x1                     // is_hit_parry += 1
         sb      t1, 0x0000(t3)              // update is_hit_parry
 
+        parry_restore_hit_counter_registers:
         lw      t1, 0x001C(sp)              // ~
         lw      t2, 0x0010(sp)              // ~
         lw      t3, 0x0014(sp)              // restore registers
@@ -636,7 +638,8 @@ scope Parry {
         // v0 = hitlag
 
         lbu     t1, 0x000D(s0)              // t1 = attacker port
-        li      t2, is_hit_parry            // ~
+        parry_read_attacker_hit_counter:
+        li      t2, K76RecoveredState.parry_hit_flags // ~
         addu    t3, t2, t1                  // t3 = px is_hit_parry address
         lbu     t1, 0x0000(t3)              // t2 = is_hit_parry
 

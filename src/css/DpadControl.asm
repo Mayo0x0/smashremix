@@ -58,21 +58,23 @@ scope set_shield_mask_: {
     OS.patch_end()
 
     li      t3, dpad_controls_table // t3 = dpad controls table
-    lb      t8, 0x000D(s5)          // t8 = player port
+    j       K76PrivateFighterHistory.virtual_zl_owner_dispatch_ // native/private owner selection
     sll     t8, t8, 0x0002          // t8 = offset
+    dpad_read_port_setting:
     addu    t3, t3, t8              // t3 = address of dpad_controls_table
     lw      t8, 0x0000(t3)          // t8 = players value in table
 
+    dpad_check_enabled:
     beqzl   t8, _end                // if not using Dpad Controls, then use default mask
     lli     t3, Joypad.Z            // t3 = Joypad.Z
 
     // my code runs first.. so i need an alternative approach (actually just reordered them)
     // check if using custom 'Taunt Btn', and leave Z mapped as Shield if so (otherwise map Z as Taunt)
-    li      t8, Joypad.taunt_mask_per_port
+    li      t8, K76RecoveredState.taunt_mask
     lbu     t3, 0x000D(s5)          // t3 = port
     sll     t3, t3, 0x0002          // t3 = offset
     addu    t8, t8, t3              // t8 = address of taunt mask index
-    lw      t8, 0x0000(t8)          // t8 = taunt mask index
+    or t8, r0, r0
 
     addiu   a2, r0, 0x0009          // a2 = 9 ('Z')
     beql    t8, a2, pc() + 8        // if 9, then it's an automatic 'Z' taunt button and purely cosmetic, so treat it as default

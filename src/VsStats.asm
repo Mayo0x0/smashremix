@@ -209,8 +209,8 @@ scope VsStats {
     // a0 - player object
     scope increment_special_tracker: {
         constant USP(0x00)
-        constant NSP(0x10)
-        constant DSP(0x20)
+        constant NSP(0x14)
+        constant DSP(0x28)
 
         // Aerial USP
         OS.patch_start(0xCB9C8, 0x80150F88)
@@ -252,7 +252,7 @@ scope VsStats {
         sw      ra, 0x0014(sp)              // store ra
         sw      t0, 0x0010(sp)              // store t0
 
-        li      t0, VsStats.usp_tracker     // t0 = starting address of special counters
+        li      t0, K76RecoveredState.stats_up_special // t0 = starting address of special counters
         addu    at, t0, at                  // at = offset for special to update
         lw      t0, 0x0084(a0)              // t0 = player struct
         lbu     t0, 0x000D(t0)              // t0 = player index (0 - 3)
@@ -352,7 +352,7 @@ scope VsStats {
     // t6 - ignore port - don't do anything when this port is not active
     // t7 - group
     scope draw_line_: {
-        li      t0, stats_struct_p1         // t0 = stats_struct_p1 address
+        li      t0, K76RecoveredState.stats_p1 // t0 = stats_struct_p1 address
         bltz    t6, _begin                  // if no ignore port (-1) then don't test for active port
         lli     t8, STATS_STRUCT_SIZE
         multu   t6, t8                      // otherwise, figure out the offset
@@ -502,23 +502,23 @@ scope VsStats {
 
 
         // stat tracker percentages:
-        li      a0, z_cancel_success_tracker             // a0 = address of z_cancel_success_tracker
-        li      a1, z_cancel_miss_tracker                // a1 = address of z_cancel_miss_tracker
+        li      a0, K76RecoveredState.stats_z_cancel_success             // a0 = address of z_cancel_success_tracker
+        li      a1, K76RecoveredState.stats_z_cancel_miss                // a1 = address of z_cancel_miss_tracker
         jal     calculate_tracker_percentage_            // get pecentage for stat tracker
         lli     a2, {port} - 1                           // a2 = port (0-3)
 
         sll     a2, a2, 0x0002                           // a2 = port index * 4
-        li      t0, z_cancel_percent_tracker             // t0 = address of z_cancel_percent_tracker
+        li      t0, K76RecoveredState.stats_z_cancel_percent             // t0 = address of z_cancel_percent_tracker
         addu    t0, t0, a2                               // t0 = address of z_cancel_percent_tracker for port
         sw      v0, 0x0000(t0)                           // store percentage
 
-        li      a0, tech_success_tracker                 // a0 = address of tech_success_tracker
-        li      a1, tech_miss_tracker                    // a1 = address of tech_miss_tracker
+        li      a0, K76RecoveredState.stats_tech_success                 // a0 = address of tech_success_tracker
+        li      a1, K76RecoveredState.stats_tech_miss                    // a1 = address of tech_miss_tracker
         jal     calculate_tracker_percentage_            // get pecentage for stat tracker
         lli     a2, {port} - 1                           // a2 = port (0-3)
 
         sll     a2, a2, 0x0002                           // a2 = port index * 4
-        li      t0, tech_percent_tracker                 // t0 = address of tech_percent_tracker
+        li      t0, K76RecoveredState.stats_tech_percent                 // t0 = address of tech_percent_tracker
         addu    t0, t0, a2                               // t0 = address of tech_percent_tracker for port
         sw      v0, 0x0000(t0)                           // store percentage
     }
@@ -544,7 +544,7 @@ scope VsStats {
         sw      ra, 0x0004(sp)              // save registers
         sw      r0, 0x0008(sp)              // ~
 
-        li      t0, stats_struct_p1         // t0 = stats_struct_p1 address
+        li      t0, K76RecoveredState.stats_p1 // t0 = stats_struct_p1 address
         sw      t0, 0x000C(sp)              // save struct address
 
         lli     t1, 158                     // t1 = start X
@@ -921,10 +921,10 @@ scope VsStats {
         li      t1, current_page            // t1 = current_page address
         sb      r0, 0x0000(t1)              // set current_page to 0 (always show first page on entry)
 
-        li      t1, stats_struct_p1         // t1 = stats_struct_p1 address
-        li      t2, stats_struct_p2         // t2 = stats_struct_p2 address
-        li      t3, stats_struct_p3         // t3 = stats_struct_p3 address
-        li      t4, stats_struct_p4         // t4 = stats_struct_p4 address
+        li      t1, K76RecoveredState.stats_p1 // t1 = stats_struct_p1 address
+        li      t2, K76RecoveredState.stats_p2 // t2 = stats_struct_p2 address
+        li      t3, K76RecoveredState.stats_p3 // t3 = stats_struct_p3 address
+        li      t4, K76RecoveredState.stats_p4 // t4 = stats_struct_p4 address
 
         collect_stats(1, 0x0004)            // collect stats for port 1
         collect_stats(2, 0x0008)            // collect stats for port 2
@@ -975,13 +975,13 @@ scope VsStats {
         addiu   a2, a2, -1                  // adjust y for better underline
         draw_underline(75, 0)
         draw_header(damage_dealt_to, 0)
-        draw_row(p1, 8, stats_struct_p1, 0x0004, 0x0020, 0, 0, 0)
-        draw_row(p2, 8, stats_struct_p1, 0x0008, 0x0020, 1, 1, 0)
-        draw_row(p3, 8, stats_struct_p1, 0x000C, 0x0020, 2, 2, 0)
-        draw_row(p4, 8, stats_struct_p1, 0x0010, 0x0020, 3, 3, 0)
-        draw_row(total_damage_given, 0, stats_struct_p1, 0x0018, 0x0020, -1, -1, 0)
-        draw_row(total_damage_taken, 0, stats_struct_p1, 0x0014, 0x0020, -1, -1, 0)
-        draw_row(highest_damage, 0, stats_struct_p1, 0x001C, 0x0020, -1, -1, 0)
+        draw_row(p1, 8, K76RecoveredState.stats_p1, 0x0004, 0x0020, 0, 0, 0)
+        draw_row(p2, 8, K76RecoveredState.stats_p1, 0x0008, 0x0020, 1, 1, 0)
+        draw_row(p3, 8, K76RecoveredState.stats_p1, 0x000C, 0x0020, 2, 2, 0)
+        draw_row(p4, 8, K76RecoveredState.stats_p1, 0x0010, 0x0020, 3, 3, 0)
+        draw_row(total_damage_given, 0, K76RecoveredState.stats_p1, 0x0018, 0x0020, -1, -1, 0)
+        draw_row(total_damage_taken, 0, K76RecoveredState.stats_p1, 0x0014, 0x0020, -1, -1, 0)
+        draw_row(highest_damage, 0, K76RecoveredState.stats_p1, 0x001C, 0x0020, -1, -1, 0)
 
         b       _combo_stats_on_check
         nop
@@ -1013,31 +1013,31 @@ scope VsStats {
         draw_header(z_cancel_stats, 1)
         addiu   a2, a2, -1                  // adjust y for better underline
         draw_underline(80, 1)
-        draw_row(stat_percent, 0, VsStats.z_cancel_percent_tracker, 0x0000, 0x0004, -1, -1, 1)
-        draw_row(stat_success, 8, VsStats.z_cancel_success_tracker, 0x0000, 0x0004, -1, -1, 1)
-        draw_row(stat_missed, 8, VsStats.z_cancel_miss_tracker, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(stat_percent, 0, K76RecoveredState.stats_z_cancel_percent, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(stat_success, 8, K76RecoveredState.stats_z_cancel_success, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(stat_missed, 8, K76RecoveredState.stats_z_cancel_miss, 0x0000, 0x0004, -1, -1, 1)
 
         addiu   a2, a2, 5                   // adjust y for cleaner spacing
         draw_header(tech_stats, 1)
         addiu   a2, a2, -1                  // adjust y for better underline
         draw_underline(58, 1)
-        draw_row(stat_percent, 0, VsStats.tech_percent_tracker, 0x0000, 0x0004, -1, -1, 1)
-        draw_row(stat_success, 8, VsStats.tech_success_tracker, 0x0000, 0x0004, -1, -1, 1)
-        draw_row(stat_missed, 8, VsStats.tech_miss_tracker, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(stat_percent, 0, K76RecoveredState.stats_tech_percent, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(stat_success, 8, K76RecoveredState.stats_tech_success, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(stat_missed, 8, K76RecoveredState.stats_tech_miss, 0x0000, 0x0004, -1, -1, 1)
 
         addiu   a2, a2, 5                   // adjust y for cleaner spacing
         draw_header(ledge_stats, 1)
         addiu   a2, a2, -1                  // adjust y for better underline
         draw_underline(65, 1)
-        draw_row(times_grabbed, 0, VsStats.ledge_grab_tracker, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(times_grabbed, 0, K76RecoveredState.stats_ledge_grab, 0x0000, 0x0004, -1, -1, 1)
 
         addiu   a2, a2, 5                   // adjust y for cleaner spacing
         draw_header(special_move_stats, 1)
         addiu   a2, a2, -1                  // adjust y for better underline
         draw_underline(105, 1)
-        draw_row(up_special, 0, VsStats.usp_tracker, 0x0000, 0x0004, -1, -1, 1)
-        draw_row(neutral_special, 0, VsStats.nsp_tracker, 0x0000, 0x0004, -1, -1, 1)
-        draw_row(down_special, 0, VsStats.dsp_tracker, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(up_special, 0, K76RecoveredState.stats_up_special, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(neutral_special, 0, K76RecoveredState.stats_neutral_special, 0x0000, 0x0004, -1, -1, 1)
+        draw_row(down_special, 0, K76RecoveredState.stats_down_special, 0x0000, 0x0004, -1, -1, 1)
 
         _end:
         lli     a0, 0x0E                    // a0 = group of menu stats
@@ -1069,68 +1069,170 @@ scope VsStats {
     // @ Description
     // Collects stats during a match (called by Render.asm)
     scope run_collect_: {
-        addiu   sp, sp, -0x0010             // allocate stack space
-        sw      ra, 0x0004(sp)              // save ra
-
-        li      t0, player_count            // t0 = number of players
-        lbu     t1, 0x0000(t0)              // t1 = player_count
-        bnez    t1, _collect                // if (player_count > 0) skip setup
+        addiu sp, sp, -0x10
+        sw ra, 0x4(sp)
+        lui t0, (VsStats.player_count >> 16)
+        ori t0, t0, (VsStats.player_count & 0xFFFF)
+        lbu t1, 0x0(t0)
+        bnez t1, stats_update_p1_character
         nop
-
-        // Sets up the stats structs. This is only run once per match.
-        _setup:
-        // Reset variables from previous match
-        initialize_stats_struct(1)
-        initialize_stats_struct(2)
-        initialize_stats_struct(3)
-        initialize_stats_struct(4)
-
-        li      t2, stat_trackers           // t2 = address of first tracker
-        lli     t4, 0                       // t4 = current loop
-
-        _initialize_stat_trackers_loop:
-        lli     t3, NUM_TRACKERS - 1        // t3 = max tracker count
-        sltu    t3, t3, t4                  // t3 = 1 if current loop > max tracker count
-        bnezl   t3, _initialize_stat_trackers_end
-        nop                                 // if all trackers cleared, end loop
-
-        sw      r0, 0x0000(t2)              // clear p1
-        sw      r0, 0x0004(t2)              // clear p2
-        sw      r0, 0x0008(t2)              // clear p3
-        sw      r0, 0x000C(t2)              // clear p4
-
-        addiu   t4, t4, 1                   // current loop++
-        b       _initialize_stat_trackers_loop
-        addiu   t2, t2, 0x0010              // offset t2 to next tracker
-
-        _initialize_stat_trackers_end:
-        li      t2, toggle_match_stats      // t2 = toggle_match_stats
-        lli     t3, OS.FALSE                // ~
-        sb      t3, 0x0000(t2)              // toggle match stats = false
-
-        _p1:
-        port_check(1, _p2)                  // check port 1
-
-        _p2:
-        port_check(2, _p3)                  // check port 2
-
-        _p3:
-        port_check(3, _p4)                  // check port 3
-
-        _p4:
-        port_check(4, _collect)             // check port 4
-
-        _collect:
-        collect_stats_midmatch(1)           // collect midmatch stats for p1
-        collect_stats_midmatch(2)           // collect midmatch stats for p2
-        collect_stats_midmatch(3)           // collect midmatch stats for p3
-        collect_stats_midmatch(4)           // collect midmatch stats for p4
-
-        _end:
-        lw      ra, 0x0004(sp)              // restore ra
-        jr      ra
-        addiu   sp, sp, 0x0010              // deallocate stack space
+        lui t2, (K76RecoveredState.stats_p1 >> 16)
+        ori t2, t2, (K76RecoveredState.stats_p1 & 0xFFFF)
+        addiu t3, r0, 0x5a
+    stats_clear_words_loop:
+        sw r0, 0x0(t2)
+        addiu t2, t2, 0x4
+        addiu t3, t3, -0x1
+        bnez t3, stats_clear_words_loop
+        nop
+        j stats_reset_toggle_and_p1_count
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+    stats_reset_toggle_and_p1_count:
+        lui t2, (VsStats.toggle_match_stats >> 16)
+        ori t2, t2, (VsStats.toggle_match_stats & 0xFFFF)
+        ori t3, r0, 0x0
+        sb t3, 0x0(t2)
+        lui t2, (0x800A4D28 >> 16)
+        ori t2, t2, (0x800A4D28 & 0xFFFF)
+        lbu t3, 0x2(t2)
+        sltiu t4, t3, 0x2
+        lui t5, (K76RecoveredState.stats_p1 >> 16)
+        ori t5, t5, (K76RecoveredState.stats_p1 & 0xFFFF)
+        sw t4, 0x0(t5)
+        beqz t4, stats_accumulate_p2_count
+        nop
+        addu t1, t1, t4
+        sb t1, 0x0(t0)
+    stats_accumulate_p2_count:
+        lui t2, ((Global.vs.p2) >> 16)
+        ori t2, t2, (Global.vs.p2 & 0xFFFF)
+        lbu t3, 0x2(t2)
+        sltiu t4, t3, 0x2
+        lui t5, (K76RecoveredState.stats_p2 >> 16)
+        ori t5, t5, (K76RecoveredState.stats_p2 & 0xFFFF)
+        sw t4, 0x0(t5)
+        beqz t4, stats_accumulate_p3_count
+        nop
+        addu t1, t1, t4
+        sb t1, 0x0(t0)
+    stats_accumulate_p3_count:
+        lui t2, ((Global.vs.p3) >> 16)
+        ori t2, t2, (Global.vs.p3 & 0xFFFF)
+        lbu t3, 0x2(t2)
+        sltiu t4, t3, 0x2
+        lui t5, (K76RecoveredState.stats_p3 >> 16)
+        ori t5, t5, (K76RecoveredState.stats_p3 & 0xFFFF)
+        sw t4, 0x0(t5)
+        beqz t4, stats_accumulate_p4_count
+        nop
+        addu t1, t1, t4
+        sb t1, 0x0(t0)
+    stats_accumulate_p4_count:
+        lui t2, ((Global.vs.p4) >> 16)
+        ori t2, t2, (Global.vs.p4 & 0xFFFF)
+        lbu t3, 0x2(t2)
+        sltiu t4, t3, 0x2
+        lui t5, (K76RecoveredState.stats_p4 >> 16)
+        ori t5, t5, (K76RecoveredState.stats_p4 & 0xFFFF)
+        sw t4, 0x0(t5)
+        beqz t4, stats_update_p1_character
+        nop
+        addu t1, t1, t4
+        sb t1, 0x0(t0)
+    stats_update_p1_character:
+        lui t0, (K76RecoveredState.stats_p1 >> 16)
+        ori t0, t0, (K76RecoveredState.stats_p1 & 0xFFFF)
+        lw t1, 0x1c(t0)
+        lui t2, (0x800A4D28 >> 16)
+        ori t2, t2, (0x800A4D28 & 0xFFFF)
+        lw t3, 0x4c(t2)
+        sltu t4, t1, t3
+        beqz t4, stats_update_p2_character
+        nop
+        sw t3, 0x1c(t0)
+    stats_update_p2_character:
+        lui t0, (K76RecoveredState.stats_p2 >> 16)
+        ori t0, t0, (K76RecoveredState.stats_p2 & 0xFFFF)
+        lw t1, 0x1c(t0)
+        lui t2, ((Global.vs.p2) >> 16)
+        ori t2, t2, (Global.vs.p2 & 0xFFFF)
+        lw t3, 0x4c(t2)
+        sltu t4, t1, t3
+        beqz t4, stats_update_p3_character
+        nop
+        sw t3, 0x1c(t0)
+    stats_update_p3_character:
+        lui t0, (K76RecoveredState.stats_p3 >> 16)
+        ori t0, t0, (K76RecoveredState.stats_p3 & 0xFFFF)
+        lw t1, 0x1c(t0)
+        lui t2, ((Global.vs.p3) >> 16)
+        ori t2, t2, (Global.vs.p3 & 0xFFFF)
+        lw t3, 0x4c(t2)
+        sltu t4, t1, t3
+        beqz t4, stats_update_p4_character
+        nop
+        sw t3, 0x1c(t0)
+    stats_update_p4_character:
+        lui t0, (K76RecoveredState.stats_p4 >> 16)
+        ori t0, t0, (K76RecoveredState.stats_p4 & 0xFFFF)
+        lw t1, 0x1c(t0)
+        lui t2, ((Global.vs.p4) >> 16)
+        ori t2, t2, (Global.vs.p4 & 0xFFFF)
+        lw t3, 0x4c(t2)
+        sltu t4, t1, t3
+        beqz t4, stats_restore_frame
+        nop
+        sw t3, 0x1c(t0)
+    stats_restore_frame:
+        lw ra, 0x4(sp)
+        jr ra
+        addiu sp, sp, 0x10
     }
 }
+
 
 } // __VSSTATS__

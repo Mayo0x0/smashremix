@@ -94,13 +94,13 @@ scope pickup_stopwatch: {
     sb      t6, 0x0000(a0)             // set flag
 
     _random_engine_speed:
-    li      a0, backfire_bg_object     // a0 = address of backfire_bg_object
+    li      a0, K76RecoveredState.stopwatch_backfire_bg_object // a0 = address of backfire_bg_object
     lw      a0, 0x0000(a0)             // a0 = rectangle reference
     bnez    a0, _drew_rectangle        // skip if already being drawn
     nop
     // based on Render.draw_rectangle() macro
     Render.draw_rectangle(0x0, 0xD, 10, 10, 300, 220, 0x00000000, OS.TRUE)
-    li      a0, backfire_bg_object
+    li      a0, K76RecoveredState.stopwatch_backfire_bg_object
     sw      v0, 0x0000(a0)             // save rectangle reference
 
     _drew_rectangle:
@@ -117,13 +117,13 @@ scope pickup_stopwatch: {
 
     _set_bg_color:
     // set BG color depending on the speed
-    li      t0, backfire_bg_colors  // t0 = address of backfire_bg_colors
+    li      t0, K76RecoveredState.stopwatch_backfire_bg_colors // t0 = address of backfire_bg_colors
     sltiu   t6, t6, 7               // t6 = 1 if fast, 0 if slow
     // addiu   t6, t6, -1              // t6 = offset in table
     sll     t6, t6, 0x0002          // ~
     addu    t0, t0, t6              // t0 = address of color entry in table
     lw      t0, 0x0000(t0)          // load color from table
-    li      t6, backfire_bg_object  // t6 = address of backfire_bg_object
+    li      t6, K76RecoveredState.stopwatch_backfire_bg_object // t6 = address of backfire_bg_object
     lw      t6, 0x0000(t6)          // t6 = rectangle reference
     sw      t0, 0x0040(t6)          // set color of backfire_bg_object
 
@@ -315,7 +315,7 @@ scope clock_out_: {
     lbu     t3, 0x000D(t2)                      // t3 = port
     sll     t3, t3, 0x0002                      // t3 = port offset in table
 
-    li      t9, GFXRoutine.port_override.override_table // load override table for gfx routines
+    li      t9, CharEnvColor.gfx_port_override_storage // load override table for gfx routines
     addu    t4, t9, t3                          // get address of player entry in gfx override table
     addiu   t1, r0, GFX_ROUTINE_FAST
     sw      t1, 0x0000(t4)                      // save watch gfx routine in override table
@@ -357,7 +357,7 @@ scope clock_out_: {
     lbu     t3, 0x000D(t2)                      // t3 = port
     sll     t3, t3, 0x0002                      // t3 = port offset in table
 
-    li      t9, GFXRoutine.port_override.override_table // load override table for gfx routines
+    li      t9, CharEnvColor.gfx_port_override_storage // load override table for gfx routines
     addu    t4, t9, t3                          // get address of player entry in gfx override table
     addiu   t1, r0, GFX_ROUTINE
     sw      t1, 0x0000(t4)                      // save watch gfx routine in override table
@@ -474,7 +474,7 @@ scope handle_active_stopwatch_: {
 
         sh      r0, 0x0006(t0)      // clear speed type flag
         _remove_gfx_routine:
-        li      t8, GFXRoutine.port_override.override_table
+        li      t8, CharEnvColor.gfx_port_override_storage
         lw      at, 0x1C(sp)        // at = player struct
         lbu     t3, 0x000D(at)      // t3 = port
         sll     t0, t3, 0x0002      // t0 = offset to player entry
@@ -567,7 +567,7 @@ scope handle_active_stopwatch_: {
     nop
 
     // bg color saturation shift
-    li      a0, backfire_bg_object  // a0 = address of backfire_bg_object
+    li      a0, K76RecoveredState.stopwatch_backfire_bg_object // a0 = address of backfire_bg_object
     lw      a0, 0x0000(a0)          // a0 = rectangle reference
     // sltiu   t8, v0, 0xCC            // t8 = 1 if division would result in lower than 0x33
     // bnez    t8, _update_bg_alpha    // branch if it has gone below range
@@ -606,7 +606,7 @@ scope handle_active_stopwatch_: {
     li      t8, watch_speed_flag    // t8 = watch_speed_flag
     sb      r0, 0x0000(t8)          // clear flag
     // if backfire timer is 0, make BG rectangle transparent
-    li      t8, backfire_bg_object  // t8 = address of backfire_bg_object
+    li      t8, K76RecoveredState.stopwatch_backfire_bg_object // t8 = address of backfire_bg_object
     lw      t8, 0x0000(t8)          // t8 = rectangle reference
     sw      r0, 0x0040(t8)          // set color of backfire_bg_object
     li      t8, watch_end_FGM_playing
@@ -634,19 +634,19 @@ scope handle_active_stopwatch_: {
     sw      r0, 0x0000(at)              // remove player from array
 
     li      t0, clocked_out_players_
-    sw      r0, 0x0000(t8)              // clear table
-    sw      r0, 0x0004(t8)              // ~
-    sw      r0, 0x0008(t8)              // ~
-    sw      r0, 0x000C(t8)              // ~
-    sw      r0, 0x0010(t8)              // ~
-    sw      r0, 0x0014(t8)              // ~
-    sw      r0, 0x0018(t8)              // ~
-    sw      r0, 0x001C(t8)              // ~
+    sd      r0, 0x0000(t0)
+    sd      r0, 0x0008(t0)
+    sd      r0, 0x0010(t0)
+    sd      r0, 0x0018(t0)
+    sd      r0, 0x0020(t0)
+    nop
+    nop
+    nop
 
     jal     Render.DESTROY_OBJECT_
     lw      a0, 0x0020(sp)              // argument = routine handler
 
-    li      t3, backfire_bg_object     // t3 = address of backfire_bg_object
+    li      t3, K76RecoveredState.stopwatch_backfire_bg_object // t3 = address of backfire_bg_object
     lw      a0, 0x0000(t3)             // a0 = rectangle to destroy
     jal     Render.DESTROY_OBJECT_
     sw      r0, 0x0000(t3)             // clear rectangle reference
@@ -1072,15 +1072,15 @@ scope clear_active_stopwatch_: {
     li      t8, engine_speed_timer      // t8 = thing to clear
     sw      r0, 0x0000(t8)              // ~
     li      t8, clocked_out_players_    // t8 = table to clear
-    sw      r0, 0x0000(t8)              // clear table
-    sw      r0, 0x0004(t8)              // ~
-    sw      r0, 0x0008(t8)              // ~
-    sw      r0, 0x000C(t8)              // ~
-    sw      r0, 0x0010(t8)              // ~
-    sw      r0, 0x0014(t8)              // ~
-    sw      r0, 0x0018(t8)              // ~
-    sw      r0, 0x001C(t8)              // ~
-    li      t8, backfire_bg_object      // t8 = object to clear
+    sd      r0, 0x0000(t8)
+    sd      r0, 0x0008(t8)
+    sd      r0, 0x0010(t8)
+    sd      r0, 0x0018(t8)
+    sd      r0, 0x0020(t8)
+    nop
+    nop
+    nop
+    li      t8, K76RecoveredState.stopwatch_backfire_bg_object // t8 = object to clear
     sw      r0, 0x0000(t8)              // ~
     li      t8, watch_speed_flag        // t8 = flag to clear
     sb      r0, 0x0000(t8)              // ~
@@ -1153,7 +1153,7 @@ backfire_bg_object:
 dw   0
 // Color table for BG, corresponding with speed
 backfire_bg_colors:
-dw   0x0066AA77          // slow down (blue)
+dw   0                   // K76 slowdown background color
 dw   0xA1333399          // speed up  (red)
 
 // We randomly select an entry from this table (with weighted odds, 1/20)

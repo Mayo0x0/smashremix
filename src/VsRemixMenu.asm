@@ -25,6 +25,10 @@ scope VsRemixMenu {
     vs_mode_flag:
     dw mode.DEFAULT;
 
+    // Existing K76 flag distinguishing Tag Tug from ordinary Tag Team.
+    tag_tug_flag:
+    dw OS.FALSE
+
     // @ Description
     // The game mode setting as set on VS Mode menu before entering CSS
     global_game_mode:
@@ -94,25 +98,32 @@ scope VsRemixMenu {
     dw 0;           db 0x10, mode.TAG_TEAM,     0x1, 0x0; dh 0x4305, 0x4292; dw 0x00007D38 // Tag Team
     dw 0;           db 0x10, mode.KOTH,         0x1, 0x0; dh 0x42AA, 0x42E0; dw 0x000084B8 // King of the Hill
     dw 0;           db 0x10, mode.SMASHKETBALL, 0x1, 0x0; dh 0x428E, 0x4317; dw 0x00008C38 // Smashketball
-    dw 0;           db 0x10, mode.TUG_OF_WAR,   0x1, 0x0; dh 0x4260, 0x433E; dw 0x000093B8 // Tug of War
+    dw 0;           db 0x09, mode.DEFAULT,      0x2, 0x0; dh 0x4260, 0x433E; dw 0x000093B8 // Tug of War
     constant PAGE_2_MAX(0x4)
+
+    // K76 third page: Tug of War and Tag Tug share the page.
+    tug_menu_button_table:
+    dw 0; db 0x10, mode.TUG_OF_WAR, 0x2, 0; dh 0x4314, 0x4208; dw 0x000093B8
+    tag_tug_button_record:
+    dw 0; db 0x10, mode.TAG_TEAM, 0x2, 0; dh 0x4313, 0x4292; dw 0x00009B38
+
 
     // @ Description
     // The following patches enable a new button on the VS Game Mode menu (on page 1)
     scope add_button_: {
         // Adjust max index from 3 to 4 when pressing up
         OS.patch_start(0x124828, 0x80133E78)
-        jal     add_button_._wrap_fix_up
+        jal     K76RemixMenuDispatch.vs_menu_count_dispatch_ // K76 recovered call target
         lw      v0, 0x0000(v1)              // original line 1 - v0 = cursor index
         OS.patch_end()
         // Adjust max index from 3 to 4 when pressing down
         OS.patch_start(0x124990, 0x80133FE0)
-        jal     add_button_._wrap_fix_down
+        jal     K76RemixMenuDispatch.menu_secondary_row_count // K76 recovered call target
         lw      v0, 0x4948(v0)              // original line 1 - v0 = cursor index
         OS.patch_end()
         // Adjust scroll wrap pause time index check from 3 to 4 when pressing down
         OS.patch_start(0x12495C, 0x80133FAC)
-        jal     add_button_._wrap_fix_down_timer
+        jal     K76RemixMenuDispatch.menu_last_row_index // K76 recovered call target
         lw      v0, 0x4948(v0)              // original line 1 - v0 = cursor index
         OS.patch_end()
 
@@ -129,17 +140,75 @@ scope VsRemixMenu {
         addiu   v1, v1, 0x4980              // original line 2
 
         _wrap_fix_up:
+        OS.read_word(page_flag, t8)
+        lli     t7, 1
+        lli     t9, 2
+        beq     t8, t9, _up_return
+        nop
+        lli     t7, 4
+        _up_return:
         jr      ra
-        addiu   t7, r0, 0x0004              // t7 = 4 = max button index
+        nop
 
         _wrap_fix_down:
+        OS.read_word(page_flag, t8)
+        lli     at, 1
+        lli     t9, 2
+        beq     t8, t9, _down_return
+        nop
+        lli     at, 4
+        _down_return:
         jr      ra
-        addiu   at, r0, 0x0004              // at = 4 = max button index
+        nop
 
         _wrap_fix_down_timer:
+        OS.read_word(page_flag, t8)
+        lli     at, 0
+        lli     t9, 2
+        beq     t8, t9, _timer_return
+        nop
+        lli     at, 3
+        _timer_return:
         jr      ra
-        addiu   at, r0, 0x0003              // at = 4 = max button index
+        nop
     }
+
+    // Select the native menu-record table for the current page.
+    scope select_button_table_: {
+        OS.read_word(page_flag, t7)
+        beqz    t7, _page_one
+        lli     t8, 1
+        beq     t7, t8, _page_two
+        nop
+        li      at, tug_menu_button_table
+        jr      ra
+        nop
+        _page_two:
+        li      at, remix_menu_button_table
+        jr      ra
+        nop
+        _page_one:
+        li      at, menu_button_table
+        jr      ra
+        nop
+    }
+
+    // Store mode selection and distinguish the Tag Tug record by identity.
+    scope select_mode_from_record_: {
+        li      v0, vs_mode_flag
+        sw      a0, 0(v0)
+        li      t0, tag_tug_flag
+        sw      r0, 0(t0)
+        li      t1, tag_tug_button_record
+        bne     at, t1, _return
+        nop
+        lli     t2, 1
+        sw      t2, 0(t0)
+        _return:
+        jr      ra
+        nop
+    }
+
 
     // @ Description
     // Overwrite button creation routine starting at 0x80132154 and ending at 0x80132238, as well as 0x80132EBC - 0x80132FD8.
@@ -162,11 +231,13 @@ scope VsRemixMenu {
             sw      a0, 0x0020(sp)              // save index in menu_button_table
 
             sll     t6, a0, 0x0004              // t6 = offset in menu_button_table
-            li      at, menu_button_table
-            li      a0, page_flag
-            lw      a0, 0x0000(a0)              // a0 = page_flag
-            bnezl   a0, pc() + 8                // if page_flag = 0, use remix modes button table
-            addiu   at, remix_menu_button_table - menu_button_table
+            jal     K76RemixMenuDispatch.vs_menu_descriptor_and_title_dispatch_
+            nop
+            nop
+            nop
+            nop
+            nop
+            nop
             addu    at, at, t6                  // at = menu_button_table entry
             sw      at, 0x0018(sp)              // save menu_button_table entry address in stack
 
@@ -218,7 +289,8 @@ scope VsRemixMenu {
             jal     Render.DISPLAY_INIT_        // initialize display object
             lui     a3, 0x8000                  // a3 = display order
 
-            li      at, button_positions        // at = button_positions
+            jal     K76RemixMenuDispatch.menu_title_select
+            nop
             lw      t6, 0x0020(sp)              // t6 = index in button_positions
             sll     t6, t6, 0x0002              // t6 = offset inbutton_positions
             addu    at, at, t6                  // at = address in button_positions
@@ -269,7 +341,7 @@ scope VsRemixMenu {
     //  Renders the menu buttons
     scope render_menu_buttons_: {
         OS.patch_start(0x1250A0, 0x801346F0)
-        j       render_menu_buttons_
+        j       K76RemixMenuDispatch.vs_menu_mode_setup_dispatch_
         nop
         _return:
         jal     create_menu_button_
@@ -285,16 +357,26 @@ scope VsRemixMenu {
         _finish:
         OS.patch_end()
 
+        OS.read_word(page_flag, t0)
+        lli     t1, 2
+        beq     t0, t1, _tug_page
+        nop
         jal     create_menu_button_
-        lli     a0, 0x0000                  // a0 = 0 (VS Start/12cb)
+        lli     a0, 0
         jal     create_menu_button_
-        lli     a0, 0x0001                  // a0 = 1 (Rule/?)
+        lli     a0, 1
         jal     create_menu_button_
-        lli     a0, 0x0002                  // a0 = 2 (Time Stock/?)
+        lli     a0, 2
         jal     create_menu_button_
-        lli     a0, 0x0003                  // a0 = 3 (VS Options/?)
-
+        lli     a0, 3
         j       _return
+        nop
+        _tug_page:
+        jal     create_menu_button_
+        lli     a0, 0
+        jal     create_menu_button_
+        lli     a0, 1
+        j       _finish
         nop
     }
 
@@ -311,13 +393,22 @@ scope VsRemixMenu {
         OS.patch_end()
 
         li      t5, page_flag
-        lw      t0, 0x0000(t5)                  // t0 = page_flag
-        sll     t0, t0, 0x0001                  // t0 = 2 if page 2, 0 is page 1
-        addu    t6, t0, t6                      // t6 = main menu if coming from page 1, VS Mode menu if coming from page 2
-        sw      r0, 0x0000(t5)                  // set to page 1
-        lbu     t5, 0x0000(v0)                  // original line 1
+        lw      t0, 0(t5)
+        beqz    t0, _exit
+        lli     t1, 2
+        addiu   t6, t6, 2
+        beq     t0, t1, _third_page
+        nop
+        sw      r0, 0(t5)
+        b       _exit
+        nop
+        _third_page:
+        lli     t0, 1
+        sw      t0, 0(t5)
+        _exit:
+        lbu     t5, 0(v0)
         jr      ra
-        sb      t6, 0x0000(v0)                  // original line 3 - set screen_id
+        sb      t6, 0(v0)
     }
 
     // @ Description
@@ -358,8 +449,9 @@ scope VsRemixMenu {
 
     lw      at, 0x0018(sp)                  // at = menu_button_table entry
     lbu     a0, 0x0005(at)                  // a0 = value to set vs_mode_flag to
-    li      v0, vs_mode_flag
-    sw      a0, 0x0000(v0)                  // update vs_mode_flag
+    jal     K76RemixMenuDispatch.menu_mode_write_adapter_
+    nop
+    nop
     lbu     t1, 0x0006(at)                  // t1 = value to set page_flag to
     li      v0, page_flag
     sw      t1, 0x0000(v0)                  // update page_flag
@@ -679,7 +771,7 @@ scope VsRemixMenu {
         nop
 
         _end:
-        jal     0x8013A664                  // original line 1 - mnBattleSaveMatchInfo()
+        jal K76TagPortState.tag_reset_closed_port_state_
         nop                                 // original line 2
         lw      ra, 0x0004(sp)              // restore registers
         jr      ra
@@ -696,79 +788,146 @@ scope VsRemixMenu {
 
     // @ Description
     // Allows us to control start conditions
-    scope control_match_start_: {
+    // Compatibility labels and native engine hooks for the single K76 VS implementation.
+    constant control_match_start_(K76VsMode.control_match_start_)
+    scope control_match_start_ {
+        constant _smashketball(K76VsMode.control_match_start_ + 0x28)
+    }
+    scope control_match_start_ {
+        constant _squad_strike(K76VsMode.control_match_start_ + 0x38)
+    }
+    scope control_match_start_ {
+        constant _end(K76VsMode.control_match_start_ + 0x40)
+    }
+    constant check_match_end_(K76VsMode.check_match_end_)
+    scope check_match_end_ {
+        constant _normal(K76VsMode.versus_match_end_native_path)
+    }
+    scope check_match_end_ {
+        constant _koth(K76VsMode.versus_match_end_koth_path)
+    }
+    scope check_match_end_ {
+        constant _smashketball(K76VsMode.versus_match_end_smashketball_path)
+    }
+    constant page_2_no_arrows_(K76VsMode.page_two_navigation_)
+    scope page_2_no_arrows_ {
+        constant _up_check(K76VsMode.page_two_navigation_)
+    }
+    scope page_2_no_arrows_ {
+        constant _down_check(K76VsMode.page_two_navigation_ + 0x18)
+    }
+    scope page_2_no_arrows_ {
+        constant _lr_check(K76VsMode.page_two_navigation_ + 0x30)
+    }
+    scope page_2_no_arrows_ {
+        constant _normal(K76VsMode.versus_page_navigation_native_return)
+    }
+    constant set_cursor_index_(K76VsMode.menu_cursor_and_mode_guards_)
+    scope set_cursor_index_ {
+        constant _check_page(K76VsMode.versus_cursor_check_menu_page)
+    }
+    scope set_cursor_index_ {
+        constant _custom(K76VsMode.versus_cursor_set_custom_row)
+    }
+    scope set_cursor_index_ {
+        constant _finish(K76VsMode.versus_cursor_set_custom_row + 0x4)
+    }
+    constant disable_mode_toggle_(K76VsMode.versus_cursor_check_secondary_page + 0xC)
+    scope disable_mode_toggle_ {
+        constant _normal(K76VsMode.versus_cursor_check_secondary_page + 0x20)
+    }
+    scope disable_mode_toggle_ {
+        constant _end(K76VsMode.versus_cursor_set_native_row)
+    }
+    constant update_announcer_on_toggle_(K76VsMode.results_layout_and_mode_rows_)
+    constant add_row_to_results_(K76VsMode.results_layout_and_mode_rows_)
+    scope add_row_to_results_ {
+        constant _delay_place(K76VsMode.results_layout_and_mode_rows_)
+    }
+    scope add_row_to_results_ {
+        constant _do_delay_place(K76VsMode.versus_results_check_delay_place)
+    }
+    scope add_row_to_results_ {
+        constant _normal(K76VsMode.versus_results_native_place_check)
+    }
+    scope add_row_to_results_ {
+        constant _j_8013634C(K76VsMode.versus_results_resume_place_layout)
+    }
+    scope add_row_to_results_ {
+        constant _move_place(K76VsMode.versus_results_resume_place_layout + 0x8)
+    }
+    scope add_row_to_results_ {
+        constant _draw_alt_texture(K76VsMode.versus_results_draw_place_texture + 0x10)
+    }
+    scope add_row_to_results_ {
+        constant _check_smashketball_alt_texture(K76VsMode.versus_results_check_alt_texture)
+    }
+    scope add_row_to_results_ {
+        constant _end_draw_alt_texture(K76VsMode.versus_results_return_alt_texture)
+    }
+    scope add_row_to_results_ {
+        constant _draw_times(K76VsMode.versus_results_return_alt_texture + 0x8)
+    }
+    scope add_row_to_results_ {
+        constant _loop(K76VsMode.versus_results_iterate_time_rows)
+    }
+    scope add_row_to_results_ {
+        constant _next(K76VsMode.versus_results_advance_time_row)
+    }
+    scope add_row_to_results_ {
+        constant _end_draw_times(K76VsMode.versus_results_finish_time_rows)
+    }
+    scope add_row_to_results_ {
+        constant _draw_goals(K76VsMode.versus_results_finish_time_rows + 0x8)
+    }
+    scope add_row_to_results_ {
+        constant _end_draw_goals(K76VsMode.versus_results_finish_time_rows + 0x38)
+    }
+    scope add_row_to_results_ {
+        constant _show_seconds_tens_digit_(K76VsMode.versus_results_finish_time_rows + 0x40)
+    }
+    scope add_row_to_results_ {
+        constant _normal_check(K76VsMode.versus_results_advance_active_slot + 0x10)
+    }
+    scope add_row_to_results_ {
+        constant _j_80134C18(K76VsMode.versus_results_advance_active_slot + 0x20)
+    }
+    scope add_row_to_results_ {
+        constant _change_teams_routine(K76VsMode.versus_results_advance_active_slot + 0x28)
+    }
+    scope add_row_to_results_ {
+        constant _set_routine(K76VsMode.versus_results_resume_native_routine)
+    }
+    scope add_row_to_results_ {
+        constant _end_change_teams_routine(K76VsMode.versus_results_resume_native_routine + 0x4)
+    }
+    scope add_row_to_results_ {
+        constant _no_contest_new_row(K76VsMode.results_seconds_adapter_ + 0x4)
+    }
+    scope add_row_to_results_ {
+        constant _do_add_no_contest_new_row(K76VsMode.results_seconds_adapter_ + 0x24)
+    }
+    scope add_row_to_results_ {
+        constant _end_no_contest_new_row(K76VsMode.results_teams_adapter_ + 0xC)
+    }
+    scope add_row_to_results_ {
+        constant new_row(K76VsMode.results_teams_adapter_ + 0x14)
+    }
+    scope control_match_start_ {
         OS.patch_start(0x1388D4, 0x8013A654)
         j       control_match_start_
         addiu   sp, sp, 0x0020              // original line 1
         _return:
         OS.patch_end()
-
-        addiu   sp, sp, -0x0010             // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
-
-        beqz    v1, _end                    // if not ready with normal checks, then skip
-        lli     t3, VsRemixMenu.mode.TAG_TEAM
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        beq     t0, t3, _squad_strike       // if Tag Team, prevent start with empty slots
-        lli     t3, VsRemixMenu.mode.SMASHKETBALL
-        bne     t0, t3, _end
-        nop
-
-        _smashketball:
-        jal     Smashketball.css.prevent_start_unless_two_teams_
-        nop
-        b       _end
-        nop
-
-        _squad_strike:
-        jal     TagTeam.css.prevent_start_with_empty_slots_
-        nop
-
-        _end:
-        lw      ra, 0x0004(sp)              // restore registers
-        addiu   sp, sp, 0x0010              // deallocate stack space
-        j       _return
-        or      v0, v1, r0                  // original line 2
     }
-
-    // @ Description
-    // Provides a way to change game end conditions
-    scope check_match_end_: {
+    scope check_match_end_ {
         OS.patch_start(0x8E980, 0x80113180)
         j       check_match_end_
         lbu     t2, 0x0006(a0)              // original line 1 - t2 = Global.vs.time
         _return:
         OS.patch_end()
-
-        OS.read_word(VsRemixMenu.vs_mode_flag, at) // at = vs_mode_flag
-        lli     t3, VsRemixMenu.mode.KOTH
-        beq     at, t3, _koth               // if KOTH, do KOTH check
-        lli     t3, VsRemixMenu.mode.SMASHKETBALL
-        beq     at, t3, _smashketball       // if Smashketball, do Smashketball check
-        nop
-
-        _normal:
-        lbu     t2, 0x0006(a0)              // original line 1 - t2 = Global.vs.time
-        j       _return
-        addiu   at, r0, 0x0064              // original line 2 - at = infinity
-
-        _koth:
-        jal     KingOfTheHill.check_match_end_
-        nop
-        b       _normal
-        nop
-
-        _smashketball:
-        jal     Smashketball.check_match_end_
-        nop
-        b       _normal
-        nop
     }
-
-    // @ Description
-    // Skip Rule/TimeStock arrow stuff on page 2
-    scope page_2_no_arrows_: {
-        // up check
+    scope page_2_no_arrows_ {
         OS.patch_start(0x124874, 0x80133EC4)
         addiu   t2, r0, 0x0001              // original line 3
         lui     at, 0x8013                  // original line 4
@@ -776,7 +935,8 @@ scope VsRemixMenu {
         jal     page_2_no_arrows_._up_check
         lui     v0, 0x8013                  // original line 1
         OS.patch_end()
-        // down check
+    }
+    scope page_2_no_arrows_ {
         OS.patch_start(0x1249E8, 0x80134038)
         addiu   t9, r0, 0x0002              // original line 3
         lui     at, 0x8013                  // original line 4
@@ -784,106 +944,27 @@ scope VsRemixMenu {
         jal     page_2_no_arrows_._down_check
         lui     v0, 0x8013                  // original line 1
         OS.patch_end()
-        // l/r check
+    }
+    scope page_2_no_arrows_ {
         OS.patch_start(0x124A44, 0x80134094)
         jal     page_2_no_arrows_._lr_check
         lui     v0, 0x8013                  // original line 1
         OS.patch_end()
-
-        _up_check:
-        OS.read_word(page_flag, t2)         // t2 = page_flag
-        beqz    t2, _normal                 // if first page, return normally
-        nop
-
-        j       0x80133F20                  // otherwise, skip
-        nop
-
-        _down_check:
-        OS.read_word(page_flag, t2)         // t2 = page_flag
-        beqz    t2, _normal                 // if first page, return normally
-        nop
-
-        j       0x801345B8                  // otherwise, skip (also skips l/r checks)
-        lw      ra, 0x0014(sp)              // restore ra
-
-        _lr_check:
-        OS.read_word(page_flag, t2)         // t2 = page_flag
-        beqz    t2, _normal                 // if first page, return normally
-        nop
-
-        j       0x801345B8                  // otherwise, skip
-        lw      ra, 0x0014(sp)              // restore ra
-
-        _normal:
-        jr      ra
-        lw      v0, 0x4948(v0)              // original line 2 - v0 = cursor index
     }
-
-    // @ Description
-    // Set cursor index correctly when returning from CSS.
-    scope set_cursor_index_: {
+    scope set_cursor_index_ {
         OS.patch_start(0x124064, 0x801336B4)
         j       set_cursor_index_
         lui     v1, 0x800A                      // original line 2
         _return:
         OS.patch_end()
-
-        // ensure pointers are correct for other CSS screens
-        li      t0, CharacterSelect.id_table_pointer
-        li      t1, CharacterSelect.id_table
-        sw      t1, 0x0000(t0)
-
-        li      t0, CharacterSelect.portrait_id_table_pointer
-        li      t1, CharacterSelect.portrait_id_table
-        sw      t1, 0x0000(t0)
-
-        li      t0, CharacterSelect.portrait_offset_table_pointer
-        li      t1, CharacterSelect.portrait_offset_table
-        sw      t1, 0x0000(t0)
-
-        li      t0, CharacterSelect.portrait_x_position_pointer
-        li      t1, CharacterSelect.portrait_x_position
-        sw      t1, 0x0000(t0)
-
-        lli     at, 0x0009                      // at = VS Mode screen ID
-        beq     t6, at, _check_page             // if coming from the same screen, check page
-        nop
-        OS.read_word(vs_mode_flag, at)          // at = vs_mode_flag
-        bnez    at, _custom                     // if returning from a custom mode, handle differently
-        nop                                     // otherwise, continue with original logic
-        j       _return
-        addiu   at, r0, 0x000A                  // original line 1
-
-        _check_page:
-        OS.read_word(page_flag, at)             // at = page_flag
-        beqzl   at, _finish                     // if on page 1, then set cursor to Remix Modes
-        lli     t7, PAGE_1_MAX                  // t7 = Remix Modes index
-        j       _return                         // otherwise, continue with original logic
-        nop
-
-        _custom:
-        addiu   t7, at, -0x0001                 // t7 = button index
-
-        _finish:
-        lui     at, 0x8013
-        sw      t7, 0x4948(at)                  // set cursor index
-        j       0x801336DC                      // return to rest of routine
-        addiu   v1, v1, 0x4D08                  // original line 4
     }
-
-    // @ Description
-    // This changes the options for time on the CSS depending on mode
     scope change_time_options {
-        // Number of options in the picker
         constant ARRAY_LENGTH(13)
-
-        // Change default options to 1/2/3/5/8/10/12/15/20/30/60/99/∞
-        // This is possible in place because the game duplicates the vanilla array
         OS.patch_start(0x139BBC, 0x8013B93C)
         dw 1, 2, 3, 5, 8, 10, 12, 15, 20, 30, 60, 99, 0x64
         OS.patch_end()
-
-        // mnBattleGetNextTimerValue()
+    }
+    scope change_time_options {
         scope get_next_value {
             OS.patch_start(0x138D80, 0x8013AB00)
             // a0 = current value
@@ -929,8 +1010,8 @@ scope VsRemixMenu {
             nop
             OS.patch_end()
         }
-
-        // mnBattleGetPrevTimerValue()
+    }
+    scope change_time_options {
         scope get_prev_value {
             OS.patch_start(0x138E5C, 0x8013ABDC)
             // a0 = current value
@@ -977,33 +1058,14 @@ scope VsRemixMenu {
             OS.patch_end()
         }
     }
-
-    // @ Description
-    // Disables Free-for-all/Team Battle toggling
-    scope disable_mode_toggle_: {
+    scope disable_mode_toggle_ {
         OS.patch_start(0x1334F0, 0x80135270)
-        j       disable_mode_toggle_
+        j K76VsMode.disable_mode_toggle_resume_
         nop
         _return:
         OS.patch_end()
-
-        OS.read_word(vs_mode_flag, at)      // at = vs_mode_flag
-        lli     v0, mode.TWELVE_CB
-        beq     at, v0, _end                // if 12cb, don't allow toggling
-        lui     at, 0x41A0                  // original line 2
-
-        _normal:
-        j       _return
-        lw      v0, 0x0074(a0)              // original line 1
-
-        _end:
-        jr      ra
-        or      v0, r0, r0                  // return 0 for v0 to signal no click
     }
-
-    // @ Description
-    // Modify the announcer clip when toggling FFA/Team Battle
-    scope update_announcer_on_toggle_: {
+    scope update_announcer_on_toggle_ {
         OS.patch_start(0x13363C, 0x801353BC)
         OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
         bnez    t0, _skip_announcer         // if Tag Team, KOTH, Smashketball or Tug of War, skip announcer call
@@ -1015,315 +1077,457 @@ scope VsRemixMenu {
         _skip_announcer:
         OS.patch_end()
     }
-
-    // @ Description
-    // Adds Time to the results screen for KOTH
-    // Adds Score to the results screen for Smasketball
-    scope add_row_to_results_: {
-        // delay drawing place until after new row
+    scope add_row_to_results_ {
         OS.patch_start(0x1554D8, 0x80136338)
         j       add_row_to_results_._delay_place
         lw      ra, 0x0014(sp)              // original line 2
         _return_delay_place:
         OS.patch_end()
-        // push down place line to make room for new row
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x1554E0, 0x80136340)
         j       add_row_to_results_._move_place
         addiu   a0, r0, 0x007C              // original line 2 - a0 = y
         _return_move_place:
         OS.patch_end()
-        // instead of drawing "KOs", draw alt texture
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x154878, 0x801356D8)
         jal     add_row_to_results_._draw_alt_texture
         sdc1    f20, 0x0038(sp)             // original line 2
         OS.patch_end()
-        // instead of drawing kos, draw times
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x154930, 0x80135790)
         jal     add_row_to_results_._draw_times
         sb      a0, 0x002A(t5)              // original line 1
         OS.patch_end()
-        // instead of drawing kos, draw goals
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x15481C, 0x8013567C)
         j       add_row_to_results_._draw_goals
         lli     t1, VsRemixMenu.mode.SMASHKETBALL
         _return_draw_goals:
         OS.patch_end()
-        // allows results screen to show tens if 0 for seconds display
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x153D80, 0x80134BE0)
-        jal     add_row_to_results_._show_seconds_tens_digit_
+        jal K76VsMode.results_seconds_adapter_
         lw      t3, 0x0028(sp)
         OS.patch_end()
-        // ensures Teams uses the FFA routine we modify (it's the same in vanilla!)
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x1558AC, 0x8013670C)
-        jal     add_row_to_results_._change_teams_routine
+        jal K76VsMode.results_teams_adapter_
         lui     t1, 0x8014                  // original line 1
         OS.patch_end()
-        // add new row to no contest screen results screen
+    }
+    scope add_row_to_results_ {
         OS.patch_start(0x1556E0, 0x80136540)
         addiu   sp, sp, -0x0018             // original line 3
         sw      ra, 0x0014(sp)              // original line 5
         lui     v0, 0x8014                  // original line 1
-        j       add_row_to_results_._no_contest_new_row
+        j K76VsMode.results_no_contest_adapter_
         lw      v0, 0x9B78(v0)              // original line 4
         _return_no_contest_new_row:
         OS.patch_end()
+    }
+}
 
-        _delay_place:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.KOTH
-        beq     t0, t1, _do_delay_place     // if KOTH, do delay
-        lli     t1, VsRemixMenu.mode.SMASHKETBALL
-        bne     t0, t1, _normal             // if not Smashketball, do normal check
+// The verified resident implementation follows the native setup table directly.
+// Exact K76 instruction-level source recovery. Temporary layout anchors.
+// Named entry points and documented state references are recovered from actual K76 callers.
+// Branch labels describe the observed control flow; native field meanings may still need review.
+// Fixed expansion-memory owners and duplicated native emissions still need reconciliation.
+scope K76VsMode {
+    constant NATIVE_MATCH_PORTS(0x800A4D28)
+    constant NATIVE_HUD_RECORD(0x80131748)
+
+    include "SinglePlayer/MasterHandVersusLifecycle.asm"
+
+    // Dispatch mode-specific end-of-match callbacks.
+    check_match_end_:
+        lui at, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw at, VsRemixMenu.vs_mode_flag & 0xFFFF(at)
+        ori t3, r0, 0x3
+        beq at, t3, versus_match_end_koth_path
+        ori t3, r0, 0x4
+        beq at, t3, versus_match_end_smashketball_path
         nop
-
-        _do_delay_place:
-        // Check if we should display new row yet
-        bne     v0, at, _normal             // if not time for new row, skip
-        addiu   at, at, 20                  // at = frames elapsed (place row delayed)
-
-        li      t0, new_row
-        lli     t1, OS.TRUE                 // t1 = TRUE
-        sw      t1, 0x0000(t0)              // set helper to true
-
-        // Display new row
-        jal     0x8013569C                  // create new row by hijacking create KOs row routine
-        lli     a0, 124                     // a0 = y
-
-        li      t0, new_row
-        sw      r0, 0x0000(t0)              // set helper to false
-
-        _normal:
-        bne     v0, at, _j_8013634C         // original line 1, modified
+    versus_match_end_native_path:
+        lbu t2, 0x6(a0)
+        j VsRemixMenu.check_match_end_._return
+        addiu at, r0, 0x64
+    versus_match_end_koth_path:
+        jal KingOfTheHill.check_match_end_
         nop
-
-        j       _return_delay_place
+        b versus_match_end_native_path
         nop
-
-        _j_8013634C:
-        j       0x8013634C                 // jump instead of branch
+    versus_match_end_smashketball_path:
+        jal Smashketball.check_match_end_
         nop
-
-        _move_place:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.KOTH
-        beql    t0, t1, pc() + 8            // if KOTH, push down
-        addiu   a0, a0, 16                  // a0 = y
-        lli     t1, VsRemixMenu.mode.SMASHKETBALL
-        beql    t0, t1, pc() + 8            // if Smashketball, push down
-        addiu   a0, a0, 16                  // a0 = y
-
-        jal     0x80136100                  // Draw Place line
+        b versus_match_end_native_path
         nop
-
-        j       _return_move_place
-        nop
-
-        _draw_alt_texture:
-        OS.read_word(VsRemixMenu.vs_mode_flag, a0) // a0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.KOTH
-        bne     a0, t1, _check_smashketball_alt_texture // if not KOTH, skip
-        OS.read_word(new_row, t1)           // t1 = 1 if we're drawing new row
-        bnezl   t1, _end_draw_alt_texture   // if drawing time row, use different offset
-        lli     t0, 0xE648                  // t0 = "Times" image offset
-
-        _check_smashketball_alt_texture:
-        lli     t1, VsRemixMenu.mode.SMASHKETBALL
-        bne     a0, t1, _end_draw_alt_texture // if not Smashketball, skip
-        OS.read_word(new_row, t1)           // t1 = 1 if we're drawing new row
-        bnezl   t1, _end_draw_alt_texture   // if drawing time row, use different offset
-        lli     t0, 0xE9E0                  // t0 = "FGs" image offset
-
-        _end_draw_alt_texture:
-        jr      ra
-        addu    t1, t9, t0                  // original line 1
-
-        _draw_times:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.KOTH
-        bne     t0, t1, _end_draw_times     // if not KOTH, skip
-        OS.read_word(new_row, t1)           // t1 = 1 if we're drawing time row
-        beqz    t1, _end_draw_times         // if not drawing time row, skip
-        lli     t0, 0x0000                  // t0 = port
-
-        // draw time values
-        _loop:
-        sw      t6, 0x0030(sp)              // save t6 to free stack space
-        lw      t6, 0x9BD0(t6)              // gMNResultsIsPresent[i]
-        beqz    t6, _next                   // if not present, go to next
-        sw      t0, 0x0034(sp)              // save port to free stack space
-
-        jal     0x801352FC                  // mnResultsGetColumnX
-        lw      a0, 0x0034(sp)              // a0 = port
-        mov.s   f20, f0                     // f20 = x
-
-        li      t0, KingOfTheHill.scores
-        lw      a0, 0x0034(sp)              // a0 = port
-        sll     t1, a0, 0x0002              // t0 = offset to score
-        addu    t0, t0, t1                  // t0 = address of score
-        lw      t0, 0x0000(t0)              // t0 = score (frames)
-        lli     t1, 60                      // t1 = 60
-        divu    t0, t1                      // mflo = seconds
-        mflo    s0                          // s0 = seconds
-
-        jal     0x801353F4                  // mnResultsGetNumberColorIndex
-        lw      a0, 0x0034(sp)              // a0 = port
-        sw      v0, 0x0010(sp)              // save color index
-
-        // seconds
-        li      t0, new_row
-        lli     t1, OS.TRUE                 // t1 = TRUE
-        sw      t1, 0x0000(t0)              // set helper bool
-        lw      a0, 0x005C(sp)              // a0 = row_gobj
-        mfc1    a1, f20                     // a1 = x
-        lw      a2, 0x004C(sp)              // a2 = y
-        lli     t1, 60                      // t1 = 60
-        divu    s0, t1                      // mfhi = seconds
-        jal     0x80134AC4                  // mnResultsDrawNumber
-        mfhi    a3                          // a3 = number
-
-        // minutes
-        li      t0, new_row
-        sw      r0, 0x0000(t0)              // set helper bool to false
-        lw      a0, 0x005C(sp)              // a0 = row_gobj
-        lui     a1, 0x41A0                  // a1 = 20
-        mtc1    a1, f0                      // f0 = 20
-        sub.s   f20, f20, f0                // f20 = minutes x
-        mfc1    a1, f20                     // a1 = x
-        lw      a2, 0x004C(sp)              // a2 = y
-        lli     t1, 60                      // t1 = 60
-        divu    s0, t1                      // mflo = minutes
-        jal     0x80134AC4                  // mnResultsDrawNumber
-        mflo    a3                          // a3 = number
-
-        OS.read_word(0x8013A05C, t9)        // t9 = file 0x24
-        addiu   a1, t9, 0x08D8              // a1 = colon offset
-        jal     0x800CCFDC                  // add :
-        lw      a0, 0x005C(sp)              // a0 = row_gobj
-
-        lui     a1, 0x41F8                  // a1 = 31
-        mtc1    a1, f0                      // f0 = 31
-        add.s   f20, f20, f0                // f20 = colon x
-        mfc1    a1, f20                     // a1 = x
-        sw      a1, 0x0058(v0)              // set x
-        lw      t0, 0x004C(sp)              // t0 = y
-        sw      t0, 0x005C(v0)              // set y
-        lli     t0, 0x0201                  // t0 = flags
-        sh      t0, 0x0024(v0)              // set flags
-
-        or      a0, v0, r0                  // a0 = colon
-        jal     0x80134770                  // mnResultsSetNumberColor
-        lw      a1, 0x0010(sp)              // a1 = color index
-
-        _next:
-        lw      t6, 0x0030(sp)              // t6 = gMNResultsIsPresent upper
-        lw      t0, 0x0034(sp)              // t0 = port
-        addiu   t0, t0, 0x0001              // t0 = next port
-        sltiu   at, t0, 0x0004              // at = 0 if at end of array
-        bnez    at, _loop                   // if more to check, keep looping
-        addiu   t6, t6, 0x0004              // next entry
-
-        j       0x801358B0                  // skip to end of routine
-        nop
-
-        _end_draw_times:
-        jr      ra
-        lw      t6, 0x9BD0(t6)              // original line 2 - gMNResultsIsPresent[0]
-
-        _draw_goals:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        bne     t0, t1, _end_draw_goals     // if not Smaskhetball, use KOs
-        lw      v1, 0x9B80(v1)              // original line 1
-
-        OS.read_word(new_row, t1)           // t1 = 1 if we're drawing new row
-        beqz    t1, _end_draw_goals         // if not drawing time row, use KOs
-        nop
-
-        li      v1, Smashketball.scores
-        addu    v1, v1, t6                  // v1 = address of goals for port
-        lw      v1, 0x0000(v1)              // v1 = goals
-
-        _end_draw_goals:
-        j       _return_draw_goals
-        slti    at, v1, 0x03E8              // original line 2
-
-        _show_seconds_tens_digit_:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.KOTH
-        bne     t0, t1, _normal_check       // if not KOTH, do normal check
-        nop
-
-        // So it's KOTH, check if we should display time row
-        OS.read_word(new_row, t0)          // t0 = 1 if time row
-        beqz    t0, _normal_check           // if not time row, do normal check
-        nop
-
-        jr      ra                          // return to draw tens digit
-        nop
-
-        _normal_check:
-        beqz    t3, _j_80134C18             // original line 2, modified
-        lui     at, 0x4180                  // original line 3
-
-        jr      ra                          // return to draw tens digit
-        nop
-
-        _j_80134C18:
-        j       0x80134C18
-        nop
-
-        _change_teams_routine:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t2, VsRemixMenu.mode.KOTH
-        beq     t0, t2, _set_routine        // if KOTH, change routine
-        lw      t2, 0x96E4(t1)              // t2 = FFA routine
-        lli     t2, VsRemixMenu.mode.SMASHKETBALL
-        beq     t0, t2, _set_routine        // if Smashketball, change routine
-        lw      t2, 0x96E4(t1)              // t2 = FFA routine
-
-        b       _end_change_teams_routine   // don't change routine (probably wouldn't hurt, though)
-        nop
-
-        _set_routine:
-        sw      t2, 0x96EC(t1)              // set as Teams routine
-
-        _end_change_teams_routine:
-        jr      ra
-        addiu   t1, t1, 0x96E4              // original line 2
-
-        _no_contest_new_row:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.KOTH
-        beq     t0, t1, _do_add_no_contest_new_row // if KOTH, add new row
-        lli     at, 100                     // at = 100 (frames elapsed to show new row)
-        lli     t1, VsRemixMenu.mode.SMASHKETBALL
-        bne     t0, t1, _end_no_contest_new_row // if not Smashketball, skip new row
-        lli     at, 100                     // at = 100 (frames elapsed to show new row)
-
-        _do_add_no_contest_new_row:
-        // Check if we should display new row
-        bne     v0, at, _end_no_contest_new_row // if not time for new row, skip
-        nop
-
-        li      t0, new_row
-        lli     t1, OS.TRUE                 // t1 = TRUE
-        sw      t1, 0x0000(t0)              // set helper to true
-
-        // Display new row
-        jal     0x8013569C                  // create new row by hijacking create KOs row routine
-        lli     a0, 96                      // a0 = y
-
-        li      t0, new_row
-        sw      r0, 0x0000(t0)              // set helper to false
-
-        _end_no_contest_new_row:
-        j       _return_no_contest_new_row
-        addiu   at, r0, 0x001E              // original line 4
-
-        // Helps with display
-        new_row:
-        dw 0
+    if pc() - check_match_end_ != 0x48 {
+        error "check_match_end_ recovered size changed"
     }
 
+    // Original second-page menu direction handling.
+    page_two_navigation_:
+        lui t2, ((VsRemixMenu.page_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.page_flag & 0xFFFF(t2)
+        beqz t2, versus_page_navigation_native_return
+        nop
+        j Global.native_entry.versus.page_navigation_skip
+        nop
+        lui t2, ((VsRemixMenu.page_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.page_flag & 0xFFFF(t2)
+        beqz t2, versus_page_navigation_native_return
+        nop
+        j Global.native_entry.versus.page_navigation_skip_lr
+        lw ra, 0x14(sp)
+        lui t2, ((VsRemixMenu.page_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.page_flag & 0xFFFF(t2)
+        beqz t2, versus_page_navigation_native_return
+        nop
+        j Global.native_entry.versus.page_navigation_skip_lr
+        lw ra, 0x14(sp)
+    versus_page_navigation_native_return:
+        jr ra
+        lw v0, 0x4948(v0)
+    if pc() - page_two_navigation_ != 0x50 {
+        error "page_two_navigation_ recovered size changed"
+    }
+
+    // Original cursor and mode-toggle callbacks with native fallback.
+    menu_cursor_and_mode_guards_:
+        lui t0, (CharacterSelect.id_table_pointer >> 16)
+        ori t0, t0, (CharacterSelect.id_table_pointer & 0xFFFF)
+        lui t1, (CharacterSelect.id_table >> 16)
+        ori t1, t1, (CharacterSelect.id_table & 0xFFFF)
+        sw t1, 0x0(t0)
+        lui t0, (CharacterSelect.portrait_id_table_pointer >> 16)
+        ori t0, t0, (CharacterSelect.portrait_id_table_pointer & 0xFFFF)
+        lui t1, (CharacterSelect.portrait_id_table >> 16)
+        ori t1, t1, (CharacterSelect.portrait_id_table & 0xFFFF)
+        sw t1, 0x0(t0)
+        lui t0, (CharacterSelect.portrait_offset_table_pointer >> 16)
+        ori t0, t0, (CharacterSelect.portrait_offset_table_pointer & 0xFFFF)
+        lui t1, (CharacterSelect.portrait_offset_table >> 16)
+        ori t1, t1, (CharacterSelect.portrait_offset_table & 0xFFFF)
+        sw t1, 0x0(t0)
+        lui t0, (CharacterSelect.portrait_x_position_pointer >> 16)
+        ori t0, t0, (CharacterSelect.portrait_x_position_pointer & 0xFFFF)
+        lui t1, (CharacterSelect.portrait_x_position >> 16)
+        ori t1, t1, (CharacterSelect.portrait_x_position & 0xFFFF)
+        sw t1, 0x0(t0)
+        ori at, r0, 0x9
+        beq t6, at, versus_cursor_check_menu_page
+        nop
+        lui at, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw at, VsRemixMenu.vs_mode_flag & 0xFFFF(at)
+        bnez at, versus_cursor_check_secondary_page
+        nop
+        j VsRemixMenu.set_cursor_index_._return
+        addiu at, r0, 0xa
+    versus_cursor_check_menu_page:
+        lui at, ((VsRemixMenu.page_flag + 0x8000) >> 16)
+        lw at, VsRemixMenu.page_flag & 0xFFFF(at)
+        beqz at, versus_cursor_set_custom_row
+        or t7, r0, r0
+        b versus_cursor_store_row
+        nop
+    versus_cursor_set_custom_row:
+        b versus_cursor_store_row
+        ori t7, r0, 0x4
+    versus_cursor_check_secondary_page:
+        lui t0, ((VsRemixMenu.page_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.page_flag & 0xFFFF(t0)
+        ori t1, r0, 0x2
+        bne t0, t1, versus_cursor_set_native_row
+        nop
+        lui t2, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.tag_tug_flag & 0xFFFF(t2)
+        sltu t7, r0, t2
+        b versus_cursor_store_row
+        nop
+    versus_cursor_set_native_row:
+        addiu t7, at, -0x1
+    versus_cursor_store_row:
+        lui at, 0x8013
+        sw t7, 0x4948(at)
+        j Global.native_entry.versus.cursor_row_store_resume
+        addiu v1, v1, 0x4d08
+    disable_mode_toggle_resume_:
+        j K76NativeHudCamera.br_mode_dispatch_gate_
+        nop
+        versus_disable_toggle_check_value:
+        ori v0, r0, 0x1
+        beq at, v0, versus_disable_toggle_return_zero
+        lui at, 0x41a0
+        j VsRemixMenu.disable_mode_toggle_._return
+        lw v0, 0x74(a0)
+    versus_disable_toggle_return_zero:
+        jr ra
+        or v0, r0, r0
+    if pc() - disable_mode_toggle_resume_ != 0x24 {
+        error "menu_cursor_and_mode_guards_ recovered size changed"
+    }
+
+    // Original mode-dependent results layout, extra rows, time and goals display, and continuation hooks.
+    results_layout_and_mode_rows_:
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x3
+        beq t0, t1, versus_results_check_delay_place
+        ori t1, r0, 0x4
+        bne t0, t1, versus_results_native_place_check
+        nop
+    versus_results_check_delay_place:
+        bne v0, at, versus_results_native_place_check
+        addiu at, at, 0x14
+        lui t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) >> 16)
+        ori t0, t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) & 0xFFFF)
+        ori t1, r0, 0x1
+        sw t1, 0x0(t0)
+        jal Global.native_entry.results.create_ko_row
+        ori a0, r0, 0x7c
+        lui t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) >> 16)
+        ori t0, t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) & 0xFFFF)
+        sw r0, 0x0(t0)
+    versus_results_native_place_check:
+        bne v0, at, versus_results_resume_place_layout
+        nop
+        j VsRemixMenu.add_row_to_results_._return_delay_place
+        nop
+    versus_results_resume_place_layout:
+        j Global.native_entry.results.place_layout_resume
+        nop
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x3
+        beql t0, t1, versus_results_check_smashketball_mode
+        addiu a0, a0, 0x10
+    versus_results_check_smashketball_mode:
+        ori t1, r0, 0x4
+        beql t0, t1, versus_results_draw_place_texture
+        addiu a0, a0, 0x10
+    versus_results_draw_place_texture:
+        jal Global.native_entry.results.draw_place_line
+        nop
+        j VsRemixMenu.add_row_to_results_._return_move_place
+        nop
+        lui a0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw a0, VsRemixMenu.vs_mode_flag & 0xFFFF(a0)
+        ori t1, r0, 0x3
+        bne a0, t1, versus_results_check_alt_texture
+        lui t1, (((K76VsMode.versus_results_resume_native_no_contest + 8) + 0x8000) >> 16)
+        lw t1, K76VsMode.versus_results_resume_native_no_contest + 8 & 0xFFFF(t1)
+        bnezl t1, versus_results_return_alt_texture
+        ori t0, r0, 0xe648
+    versus_results_check_alt_texture:
+        ori t1, r0, 0x4
+        bne a0, t1, versus_results_return_alt_texture
+        lui t1, (((K76VsMode.versus_results_resume_native_no_contest + 8) + 0x8000) >> 16)
+        lw t1, K76VsMode.versus_results_resume_native_no_contest + 8 & 0xFFFF(t1)
+        bnezl t1, versus_results_return_alt_texture
+        ori t0, r0, 0xe9e0
+    versus_results_return_alt_texture:
+        jr ra
+        addu t1, t9, t0
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x3
+        bne t0, t1, versus_results_finish_time_rows
+        lui t1, (((K76VsMode.versus_results_resume_native_no_contest + 8) + 0x8000) >> 16)
+        lw t1, K76VsMode.versus_results_resume_native_no_contest + 8 & 0xFFFF(t1)
+        beqz t1, versus_results_finish_time_rows
+        ori t0, r0, 0x0
+    versus_results_iterate_time_rows:
+        sw t6, 0x30(sp)
+        lw t6, -0x6430(t6)
+        beqz t6, versus_results_advance_time_row
+        sw t0, 0x34(sp)
+        jal Global.native_entry.results.get_column_x
+        lw a0, 0x34(sp)
+        mov.s f20, f0
+        lui t0, (KingOfTheHill.scores >> 16)
+        ori t0, t0, (KingOfTheHill.scores & 0xFFFF)
+        lw a0, 0x34(sp)
+        sll t1, a0, 0x2
+        addu t0, t0, t1
+        lw t0, 0x0(t0)
+        ori t1, r0, 0x3c
+        divu t0, t1
+        mflo s0
+        jal Global.native_entry.results.get_number_color_index
+        lw a0, 0x34(sp)
+        sw v0, 0x10(sp)
+        lui t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) >> 16)
+        ori t0, t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) & 0xFFFF)
+        ori t1, r0, 0x1
+        sw t1, 0x0(t0)
+        lw a0, 0x5c(sp)
+        mfc1 a1, f20
+        lw a2, 0x4c(sp)
+        ori t1, r0, 0x3c
+        divu s0, t1
+        jal Global.native_entry.results.draw_number
+        mfhi a3
+        lui t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) >> 16)
+        ori t0, t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lw a0, 0x5c(sp)
+        lui a1, 0x41a0
+        mtc1 a1, f0
+        sub.s f20, f20, f0
+        mfc1 a1, f20
+        lw a2, 0x4c(sp)
+        ori t1, r0, 0x3c
+        divu s0, t1
+        jal Global.native_entry.results.draw_number
+        mflo a3
+        lui t9, 0x8014
+        lw t9, -0x5fa4(t9)
+        addiu a1, t9, 0x8d8
+        jal Render.TEXTURE_INIT_
+        lw a0, 0x5c(sp)
+        lui a1, 0x41f8
+        mtc1 a1, f0
+        add.s f20, f20, f0
+        mfc1 a1, f20
+        sw a1, 0x58(v0)
+        lw t0, 0x4c(sp)
+        sw t0, 0x5c(v0)
+        ori t0, r0, 0x201
+        sh t0, 0x24(v0)
+        or a0, v0, r0
+        jal Global.native_entry.results.set_number_color
+        lw a1, 0x10(sp)
+    versus_results_advance_time_row:
+        lw t6, 0x30(sp)
+        lw t0, 0x34(sp)
+        addiu t0, t0, 0x1
+        sltiu at, t0, 0x4
+        bnez at, versus_results_iterate_time_rows
+        addiu t6, t6, 0x4
+        j Global.native_entry.results.time_row_iteration_exit
+        nop
+    versus_results_finish_time_rows:
+        jr ra
+        lw t6, -0x6430(t6)
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        beq t0, t1, versus_results_check_mode_delay
+        lw v1, -0x6480(v1)
+        lui t0, ((SinglePlayerModes.mh_pending_elimination_port + 1) >> 16)
+        ori t0, t0, ((SinglePlayerModes.mh_pending_elimination_port + 1) & 0xFFFF)
+        lbu t0, 0x0(t0)
+        beqz t0, versus_results_resume_native_routine
+        nop
+        addiu t0, t0, -0x1
+        sll t0, t0, 0x2
+        beq t6, t0, versus_results_resume_native_routine
+        nop
+        lui t1, 0x8013
+        ori t1, t1, 0x9bd0
+        ori t2, r0, 0x0
+        ori t3, r0, 0x4
+    versus_results_scan_active_slots:
+        lw t4, 0x0(t1)
+        beqz t4, versus_results_advance_active_slot
+        nop
+        addiu t2, t2, 0x1
+    versus_results_advance_active_slot:
+        addiu t1, t1, 0x4
+        addiu t3, t3, -0x1
+        bnez t3, versus_results_scan_active_slots
+        nop
+        ori t1, r0, 0x2
+        bne t2, t1, versus_results_resume_native_routine
+        nop
+        lui v1, ((Global.vs.stocks + 0x8000) >> 16)
+        lb v1, Global.vs.stocks & 0xFFFF(v1)
+        addiu v1, v1, 0x1
+        b versus_results_resume_native_routine
+        nop
+    versus_results_check_mode_delay:
+        lui t1, (((K76VsMode.versus_results_resume_native_no_contest + 8) + 0x8000) >> 16)
+        lw t1, K76VsMode.versus_results_resume_native_no_contest + 8 & 0xFFFF(t1)
+        beqz t1, versus_results_resume_native_routine
+        nop
+        lui v1, (Smashketball.scores >> 16)
+        ori v1, v1, (Smashketball.scores & 0xFFFF)
+        addu v1, v1, t6
+        lw v1, 0x0(v1)
+    versus_results_resume_native_routine:
+        j VsRemixMenu.add_row_to_results_._return_draw_goals
+        slti at, v1, 0x3e8
+    results_seconds_adapter_:
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x3
+        bne t0, t1, versus_results_check_seconds_mode
+        nop
+        lui t0, (((K76VsMode.versus_results_resume_native_no_contest + 8) + 0x8000) >> 16)
+        lw t0, K76VsMode.versus_results_resume_native_no_contest + 8 & 0xFFFF(t0)
+        beqz t0, versus_results_check_seconds_mode
+        nop
+        jr ra
+        nop
+    versus_results_check_seconds_mode:
+        beqz t3, versus_results_seconds_native_path
+        lui at, 0x4180
+        jr ra
+        nop
+    versus_results_seconds_native_path:
+        j Global.native_entry.results.seconds_mode_native_resume
+        nop
+    results_teams_adapter_:
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t2, r0, 0x3
+        beq t0, t2, versus_results_store_team_mode
+        lw t2, -0x691c(t1)
+        ori t2, r0, 0x4
+        beq t0, t2, versus_results_store_team_mode
+        lw t2, -0x691c(t1)
+        b versus_results_teams_return
+        nop
+    versus_results_store_team_mode:
+        sw t2, -0x6914(t1)
+    versus_results_teams_return:
+        jr ra
+        addiu t1, t1, -0x691c
+    results_no_contest_adapter_:
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x3
+        beq t0, t1, versus_results_check_no_contest_mode
+        ori at, r0, 0x64
+        ori t1, r0, 0x4
+        bne t0, t1, versus_results_resume_native_no_contest
+        ori at, r0, 0x64
+    versus_results_check_no_contest_mode:
+        bne v0, at, versus_results_resume_native_no_contest
+        nop
+        lui t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) >> 16)
+        ori t0, t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) & 0xFFFF)
+        ori t1, r0, 0x1
+        sw t1, 0x0(t0)
+        jal Global.native_entry.results.create_ko_row
+        ori a0, r0, 0x60
+        lui t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) >> 16)
+        ori t0, t0, ((K76VsMode.versus_results_resume_native_no_contest + 8) & 0xFFFF)
+        sw r0, 0x0(t0)
+    versus_results_resume_native_no_contest:
+        j VsRemixMenu.add_row_to_results_._return_no_contest_new_row
+        addiu at, r0, 0x1e
+    if pc() - results_no_contest_adapter_ != 0x54 {
+        error "results_layout_and_mode_rows_ recovered size changed"
+    }
 }
+
+dw 0 // original inter-module zero word
 
 } // __VS_REMIX_MENU__

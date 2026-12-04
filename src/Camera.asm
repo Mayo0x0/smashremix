@@ -500,7 +500,9 @@ scope Camera {
         beq     a0, at, _disabled           // branch if fixed_camera enabled
         nop
 
-        OS.read_word(Toggles.entry_cinematic_entry + 0x4, a0) // a0 = 1 if always, 2 if never, 0 if default
+        j K76NativeHudCamera.br_native_table_gate_
+        nop
+        cinematic_apply_entry_setting:
         beqz    a0, _return                 // if set to default, use v0 returned from get_random_int_
         addiu   a0, a0, -0x0001             // a0 = 0 if always, 1 if never
         beqzl   a0, _return                 // if set to always, set v0 to 2
@@ -1442,55 +1444,8 @@ scope Camera {
         addiu   t5, r0, 0x0000                      // t5 = false
     }
 
-    // This zooms the camera out to the max camera coordinates (like Bonus pause).
-    // Inspired by 0x8011403C ifCommonBattleGoUpdateInterface starting at 0x80114108
-    scope zoom_to_max_: {
-        addiu   sp, sp, -0x0080             // allocate stack space
-        sw      ra, 0x007C(sp)              // save registers
-
-        addiu   a0, sp, 0x0068              // a0 = cam struct 1
-        addiu   a1, sp, 0x005C              // a1 = cam struct 2
-
-        OS.read_word(0x80131300, v0)        // v0 = gMPCollisionGroundData
-
-        lh      t6, 0x009A(v0)              // t6 = x
-        mtc1    t6, f4                      // f4 = x
-        nop
-        cvt.s.w f6, f4                      // f4 = x, float
-        swc1    f6, 0x0068(sp)              // set x
-        lh      t6, 0x009C(v0)              // t6 = y
-        mtc1    t6, f4                      // f4 = y
-        nop
-        cvt.s.w f6, f4                      // f4 = y, float
-        swc1    f6, 0x006C(sp)              // set y
-        lh      t6, 0x009E(v0)              // t6 = z
-        mtc1    t6, f4                      // f4 = z
-        nop
-        cvt.s.w f6, f4                      // f4 = z, float
-        swc1    f6, 0x0070(sp)              // set z
-
-        lh      t6, 0x00A0(v0)              // t6 = x
-        mtc1    t6, f4                      // f4 = x
-        nop
-        cvt.s.w f6, f4                      // f4 = x, float
-        swc1    f6, 0x005C(sp)              // set x
-
-        lh      t6, 0x00A2(v0)              // t6 = y
-        mtc1    t6, f4                      // f4 = y
-        nop
-        cvt.s.w f6, f4                      // f4 = y, float
-        swc1    f6, 0x0060(sp)              // set y
-        lh      t6, 0x00A4(v0)              // t6 = z
-        mtc1    t6, f4                      // f4 = z
-        nop
-        cvt.s.w f6, f4                      // f4 = z, float
-        jal     0x8010D0A4
-        swc1    f6, 0x0064(sp)              // set z
-
-        lw      ra, 0x007C(sp)              // save registers
-        jr      ra
-        addiu   sp, sp, 0x0080              // allocate stack space
-    }
+    include "Camera/ExpandedBattleCamera.asm"
 }
+include "Camera/ExpandedBattleCameraHooks.asm"
 
 } // __CAMERA__

@@ -22,21 +22,21 @@ scope Skeleton {
         sw      ra, 0x000C(sp)              // store registers
 
         lbu     t1, 0x000D({player_struct}) // t1 = port
-        sll     t1, t1, 0x0002              // t1 = offset in enable_for_port
-        li      t0, enable_for_port         // t0 = enable_for_port
-        addu    t0, t0, t1                  // t0 = address of enable value
-        lw      t0, 0x0000(t0)              // t0 = 1 if skeleton mode enabled, 0 if disabled
-        bnezl   t0, _end                    // if enabled, update register value
-        lui     {register}, 0x0800          // {register} = 0x0800 (show skeleton)
-        
-        _end:
-        lw      t0, 0x0004(sp)              // ~
-        lw      t1, 0x0008(sp)              // ~
-        lw      ra, 0x000C(sp)              // load registers
-        addiu   sp, sp, 0x0010              // deallocate stack space
+        sltiu   t0, t1, 4                  // existing K76 four-port bounds
+        beqz    t0, _end
+        sll     t1, t1, 2
+        lui     t0, ((enable_for_port + 0x8000) >> 16)
+        addu    t0, t0, t1
+        lw      t0, enable_for_port & 0xFFFF(t0)
+        bnezl   t0, _end
+        lui     {register}, 0x0800
 
+        _end:
+        lw      t0, 0x0004(sp)
+        lw      t1, 0x0008(sp)
+        lw      ra, 0x000C(sp)
         jr      ra
-        nop
+        addiu   sp, sp, 0x0010
     }
 
     // @ Description
@@ -60,11 +60,12 @@ scope Skeleton {
         jal     skeleton_mode_2_
         nop
         OS.patch_end()
-        
+
         lw      t7, 0x0A88(t4)              // original line 1
         sll     t3, v1, 0x3                 // original line 2
-        
+
         apply_skeleton_mode(t7, t4)
     }
 }
+
 }

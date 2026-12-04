@@ -44,8 +44,15 @@ dw 0, 0, 0, 0                           // 0x90 - 0x9C - ?
 
 // @ Description
 // Flags for keeping track whether or not a player has a cloak
-cloaked_players:
-db 0, 0, 0, 0                           // flags for p1 through p4
+// Original four-byte reservation retained in the exact K76 layout.
+legacy_cloak_damage_flags:; fill 4
+// K76 state addresses; replace these with the recovered native owners when
+// their containing modules are integrated. These are existing allocations.
+constant cloaked_players(Size.item.render_routine_.shared_env_return + 8)
+constant force_shadow_flags(K76MasterHandState.vs_eliminated)
+constant k76_env_override_table(K76RecoveredState.env_override)
+constant k76_env_state_table(K76RecoveredState.env_css_state)
+constant k76_damage_gate(K76PrivateFighterHistory.private_input_state_and_command_hooks_)
 
 // @ Description
 // Main item pickup routine for cloaking device.
@@ -56,7 +63,7 @@ scope pickup_cloaking_device_: {
     OS.save_registers()
 
     // Get the player's env color override address
-    li      t0, CharEnvColor.override_table
+    li      t0, K76RecoveredState.env_override
     lbu     t1, 0x000D(a0)              // t1 = port
     sll     t1, t1, 0x0002              // t1 = offset to env color override value
     addu    t0, t0, t1                  // t0 = address of env color override value
@@ -163,7 +170,7 @@ scope handle_active_cloaking_device_: {
     sll     t1, t1, 0x0018              // shift left...
     srl     t1, t1, 0x0018              // then shift right so we get 0x000000XX
 
-    lw      t5, 0x0020(t2)              // t5 = env color state
+    lw t5, 0x0028(t2)
     addiu   t6, r0, -0x0100             // t6 = 0xFFFFFF00
     beqzl   t5, _update_override        // if Normal, we'll want 0xFFFFFFXX
     or      t1, t1, t6                  // t1 = 0xFFFFFFXX
@@ -188,7 +195,7 @@ scope handle_active_cloaking_device_: {
     addiu   t3, r0, 0x00FF              // t3 = 0x000000FF (Dark)
     addiu   t4, r0, -0x00F0             // t4 = 0xFFFFFF10 (Cloaked)
 
-    lw      t5, 0x0020(t1)              // t5 = env color state
+    lw t5, 0x0028(t1)
     beqzl   t5, _update_cloaked_flag    // if Normal, clear override
     sw      r0, 0x0000(t1)              // clear env color override
     lli     t6, CharEnvColor.state.NONE
@@ -232,9 +239,11 @@ scope prevent_damage_when_cloaked_: {
     // t7 = new damage
     // a1 = move damage
 
-    li      t8, cloaked_players         // t8 = cloaked_players
-    addu    t8, t8, t9                  // t8 = address of cloaked flag for this player
-    lbu     t8, 0x0000(t8)              // t8 = 1 if cloaked, 0 if not
+    j       k76_damage_gate             // K76's existing extended damage gate
+    lui     t8, (Item.CloakingDevice.legacy_cloak_damage_flags >> 16) // existing K76 flag reservation
+    cloak_legacy_damage_gate_tail:
+    addu    t8, t8, t9                  // retained unreachable original tail
+    lbu     t8, 0x0000(t8)
     beqz    t8, _end                    // if cloaked, new damage = current damage
     nop
     or      t7, t6, r0                  // t7 = current damage
@@ -265,6 +274,14 @@ scope prevent_shadow_when_cloaked_: {
     bnezl   t7, _end                    // if cloaked, then set as t6
     or      t6, t7, r0                  // t6 = t7 = do not render
 
+    // K76: preserve the existing per-port force-shadow override.
+    li      t7, force_shadow_flags
+    addu    t7, t7, t9
+    lbu     t7, 0x0000(t7)
+    beqz    t7, _end
+    nop
+    lli     t6, 0x0001
+
     _end:
     jr      ra
     nop
@@ -274,10 +291,10 @@ scope prevent_shadow_when_cloaked_: {
 // Clears the effects of active cloaking devices.
 scope clear_active_cloaking_devices_: {
     li      t8, cloaked_players         // t8 = cloaked_players
-    sw      r0, 0x0000(t8)              // clear cloaked flags
+    sd      r0, 0x0000(t8)              // K76 clears all eight bytes
 
-    li      t0, CharEnvColor.override_table
-    li      t1, CharEnvColor.state_table
+    li      t0, k76_env_override_table
+    li      t1, k76_env_state_table
 
     addiu   t2, r0, -0x00FF             // t2 = 0xFFFFFF01 (None)
     addiu   t3, r0, 0x00FF              // t3 = 0x000000FF (Dark)
@@ -339,6 +356,6 @@ scope clear_active_cloaking_devices_: {
     sw      t4, 0x000C(t0)              // set env color override p1
 
     _end:
-    jr      ra
+    j       clear_extra_override_
     nop
 }

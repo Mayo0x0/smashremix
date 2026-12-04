@@ -2399,43 +2399,62 @@ scope SinglePlayerModes: {
 
     }
 
-    // @ Description
-    // Master Hand Stamina Routine
-    scope master_hand_: {
-        OS.patch_start(0x61B8C, 0x800E638C)
-        j       master_hand_
-        addiu   at, r0, REMIX_1P_ID
-        _return:
-        OS.patch_end()
+    // K76 recovered playable Master Hand source. No gameplay changes.
+    // These external addresses identify surviving historical owners; do not allocate new state.
+    constant K76_1P_SELECTED_CHARACTER(0x800A4AE4)
+    constant K76_TAG_ROSTER_TRANSITION(K76TugMode.credit_stock_to_koer_)
+    constant K76_BOSS_WAIT(0x80159040)
+    constant K76_MH_VS_OWNER(K76MasterHandState.vs_owner)
+    constant K76_MH_VS_RESERVES(K76MasterHandState.vs_reserves)
+    constant K76_MH_VS_ELIMINATED(K76MasterHandState.vs_eliminated)
+    constant K76_MH_WATCH_OWNER(K76MasterHandState.watch_owner)
+    constant K76_MH_WATCH_ACTION(K76MasterHandState.watch_action)
+    constant K76_MH_WATCH_X(K76MasterHandState.watch_x)
+    constant K76_MH_WATCH_Y(K76MasterHandState.watch_y)
+    constant K76_MH_WATCH_TICKS(DKTimeoutScore.dispatch_)
+    constant K76_MH_WATCH_PENDING(DKTimeoutScore.dispatch_ + 0x14)
 
-        li      t5, SinglePlayerModes.singleplayer_mode_flag  // at = singleplayer flag address
-        lw      t5, 0x0000(t5)              // at = 4 if Remix
-        bne     t5, at, _1p                 // if not Remix, proceed as normal
-        lw      t5, 0x0008(s0)              // restore character ID
+    include "SinglePlayer/MasterHandStamina.asm"
 
-        addiu   at, r0, Character.id.GBOWSER          // original line 1 replaced with Giga Bowser, instead of Master Hand
-        bne     t5, at, _1p                 // is it giga bowser? If not, proceed as if normal
-        nop
+    include "SinglePlayer/MasterHandOnePlayerLifecycle.asm"
 
-        lbu     t5, 0x000C(s0)              // load team
-        addiu   at, r0, 0x0003              // 1p cpu is always on team 0x3
-        beq     t5, at, _0x800E6418         // it is a cpu, therefor jump to branch and place giga in as we're at the final stage and this is the cpu
-        lw      t5, 0x0008(s0)              // restore character ID
+    include "SinglePlayer/MasterHandFighterGuards.asm"
 
-        _1p:
-        addiu   at, r0, 0x000C              // original line 1, master hand character ID
-        beq     t5, at, _0x800E6418         // jump to master hand routines
-        nop
+    // Original reserved gap between the cleanup hook and CPU watchdog.
+    fill 0x60
 
-        _end:
-        j           _return
-        nop
+    include "SinglePlayer/MasterHandWatchdog.asm"
 
-        _0x800E6418:
-        j       0x800E6418
-        nop
+    include "SinglePlayer/MasterHandOnePlayerHUD.asm"
 
-    }
+    include "SinglePlayer/MasterHandTargeting.asm"
+
+    // Original Master Hand geometry and grounded-action helpers.
+    // The shared dispatch and per-port RAM owners still require recovery.
+    constant K76_MH_GROUND_OWNER(DKTimeoutScore.dispatch_ + 0x30)
+    constant K76_MH_GROUND_STREAK(DKTimeoutScore._normal - 4)
+    constant K76_MH_GROUND_FRAME(DKInitialStockBridge.call_ + 8)
+    constant K76_FRAME_COUNTER(0x8003CB30)
+
+    include "SinglePlayer/MasterHandGroundActions.asm"
+    // K76 native engine entry hooks, with their original delay slots.
+    OS.patch_start(0x00063898, 0x800E8098)
+    j mh_set_fighter_flag_
+    sw a1, 0x4(sp)
+    OS.patch_end()
+
+    include "SinglePlayer/MasterHandFloorHooks.asm"
+    OS.patch_start(0x000B68A8, 0x8013BE6C)
+    j mh_skip_normal_fighter_cleanup_
+    lw t1, 0x78(t2)
+    OS.patch_end()
+
+    include "SinglePlayer/MasterHandTargetingHooks.asm"
+
+    include "SinglePlayer/MasterHandGroundActionHook.asm"
+    // Temporary placement anchors for the recovered boss dispatch table and shared routine.
+    // The following table entries preserve the existing VS/training and playable 1P boss paths.
+
 
     // @ Description
     // Master Hand Random Music Fix
@@ -2496,30 +2515,52 @@ scope SinglePlayerModes: {
         _return:
         OS.patch_end()
 
-        addiu   sp, sp, -0x0010
-        sw      t1, 0x0004(sp)
-        sw      t2, 0x0008(sp)
-        li      t1, SinglePlayerModes.singleplayer_mode_flag  // at = singleplayer flag address
-        lw      t1, 0x0000(t1)              // t1 = 4 if Remix
-        addiu   t2, r0, REMIX_1P_ID         // remix ID in t2
-        bnel    t1, t2, _end                // if not remix, do normal routines
-        slti    at, v0, 0x012C              // original line 2
-        
-        li      t1, 0x800A493A              // place pointer to current difficulty in t1
-        lbu     t1, 0x0000(t1)              // load current difficulty
-        slti    t2, t1, 0x0002
-        bnezl   t2, _end                    // if less than medium difficulty, branch
-        slti    at, v0, 0x00C8              // check if at 200 hp
-        slti    t2, t1, 0x0004              // check if less than Very Hard
-        bnezl   t2, _end                    // if less than medium difficulty, branch
-        slti    at, v0, 0x00FA              // check if at 250 hp
-        slti    at, v0, 0x012C              // set to 300 if in very hard mode
-        
-        _end:
-        lw      t1, 0x0004(sp)
-        lw      t2, 0x0008(sp)
-        addiu   sp, sp, 0x0010
-        j       _return
+        addiu sp, sp, -0x10
+        sw t1, 0x4(sp)
+        sw t2, 0x8(sp)
+        lui t1, ((Global.current_screen + 0x8000) >> 16)
+        lb t1, Global.current_screen & 0xFFFF(t1)
+        ori t2, r0, 0x16
+        beq t1, t2, _boss_scene
+        nop
+        ori t2, r0, 0x36
+        bne t1, t2, _difficulty
+        nop
+    _boss_scene:
+        lw t1, 0x8(v1)
+        ori t2, r0, 0xc
+        bne t1, t2, _difficulty
+        nop
+        slti t1, v0, 0x12c
+        bnez t1, _difficulty
+        nop
+        lw t1, 0x4(sp)
+        lw t2, 0x8(sp)
+        addiu sp, sp, 0x10
+        j SinglePlayerModes.giga_fix_._return
+        nop
+    _difficulty:
+        lui t1, (SinglePlayerModes.singleplayer_mode_flag >> 16)
+        ori t1, t1, (SinglePlayerModes.singleplayer_mode_flag & 0xFFFF)
+        lw t1, 0x0(t1)
+        addiu t2, r0, 0x4
+        bnel t1, t2, _end
+        slti at, v0, 0x12c
+        lui t1, 0x800a
+        ori t1, t1, 0x493a
+        lbu t1, 0x0(t1)
+        slti t2, t1, 0x2
+        bnezl t2, _end
+        slti at, v0, 0xc8
+        slti t2, t1, 0x4
+        bnezl t2, _end
+        slti at, v0, 0xfa
+        slti at, v0, 0x12c
+    _end:
+        lw t1, 0x4(sp)
+        lw t2, 0x8(sp)
+        addiu sp, sp, 0x10
+        j _return
         nop
     }
     
@@ -2532,32 +2573,27 @@ scope SinglePlayerModes: {
          subu        a0, t6, a2                   // original line 2, has to be here, because standard behavior branches to this line
          _return:
          OS.patch_end()
-         
-      // issue is this jump is used in regular battles the 8010ea10, the delay slot
-         li      t6, SinglePlayerModes.singleplayer_mode_flag  // at = singleplayer flag address
-         lw      t6, 0x0000(t6)              // t1 = 4 if Remix
-         addiu   a0, r0, REMIX_1P_ID         // remix ID in t2
-         bnel    t6, a0, _end                // if not remix, do normal routines
-         addiu   t6, r0, 0x012C              // original line 1
 
-         li      t6, 0x800A493A              // place pointer to current difficulty in t1
-         lbu     t6, 0x0000(t6)              // load current difficulty
-         slti    a0, t6, 0x0002
-         
-         bnezl   a0, _end                    // if less than medium difficulty, branch
-         addiu   t6, r0, 0x00C8              // load 200 hitpoints amount
-         
-         slti    a0, t6, 0x0004              // check if less than Very Hard
-         
-         bnezl   a0, _end                    // if less than medium difficulty, branch
-         addiu   t6, r0, 0x00FA              // load 250 hit points amount
-         
-         addiu   t6, r0, 0x012C              // load 300 hitpoints amount for very hard
-         
-         _end:        
-         j       _return
-         subu        a0, t6, a2                   // original line 2, has to be here, because our code wouldn't work otherwise
-        }
+        lui t6, (SinglePlayerModes.singleplayer_mode_flag >> 16)
+        ori t6, t6, (SinglePlayerModes.singleplayer_mode_flag & 0xFFFF)
+        lw t6, 0x0(t6)
+        addiu a0, r0, 0x4
+        bnel t6, a0, _end
+        addiu t6, r0, 0x12c
+        lui t6, 0x800a
+        ori t6, t6, 0x493a
+        lbu t6, 0x0(t6)
+        slti a0, t6, 0x2
+        bnezl a0, _end
+        addiu t6, r0, 0xc8
+        slti a0, t6, 0x4
+        bnezl a0, _end
+        addiu t6, r0, 0xfa
+        addiu t6, r0, 0x12c
+    _end:
+        j _return
+        subu a0, t6, a2
+    }
 
     // @ Description
     // Changes Change Action routine for Remix 1p Final stage
@@ -2938,7 +2974,7 @@ scope SinglePlayerModes: {
     //  Mad Piano
     dw  0xFF400000
     dw  0xFFFFFFFF
-    dw  0x01361C00
+    dw 0x01001C00
     dw  0x00000000
 
     //  Race to the Finish
@@ -3535,7 +3571,7 @@ scope SinglePlayerModes: {
     dw  0x00000000          // Platforms
     dw  0x00000008          // Kirby
     dw  0x00000003          // Samus
-    dw  0x00000036          // Mad Piano
+    dw 0
     dw  0x00000000          //
     dw  0x00000000          //
     dw  0x00000035          // Giga Bowser
@@ -3896,7 +3932,7 @@ scope SinglePlayerModes: {
         _mad_piano:
         li      t9, MATCH_SETTINGS_PART1
         addiu   t9, t9, 0xA0                // get to Boss character location
-        ori     t0, r0, Character.id.PIANO  // place Mad Piano ID in t0
+        ori t0, r0, Character.id.MARIO
         sb      t0, 0x0009(t9)              // set Mad Piano
 
         ori     t1, r0, Stages.id.BIG_BOOS_HAUNT
@@ -3907,7 +3943,7 @@ scope SinglePlayerModes: {
         sw      t1, 0x0028(t9)              // set mad piano icon
 
         li      t9, title_card_1_struct
-        ori     t1, r0, Character.id.PIANO  // load PIANO
+        ori t1, r0, Character.id.MARIO
         sw      t1, 0x0028(t9)              // set mad piano title card
 
         li      t9, name_textures
@@ -5123,7 +5159,7 @@ scope SinglePlayerModes: {
         bne     t7, v0, _normal             // if not Remix 1p, skip
         nop
 
-        li      t7, Size.match_state_table
+        li      t7, K76RecoveredState.size_match_state
         sll     v0, a2, 0x0002              // v0 = offset to size state (port already in a2)
         addu    t4, v0, t7                  // t4 = address of size state
 
@@ -5145,7 +5181,7 @@ scope SinglePlayerModes: {
         sw      v0, 0x0000(t4)              // save size state to make character a giant
 
         _other:
-        li      t7, Size.match_state_table
+        li      t7, K76RecoveredState.size_match_state
         li      v0, 0x800A4AE3
         lbu     v0, 0x0000(v0)              // load player port
         bnel    r0, v0, _player_1
@@ -6077,6 +6113,23 @@ scope SinglePlayerModes: {
 
     // @ Description
     // Makes it so after gameover, that page is set to 0/ normal
+    // Existing game-over page normalization before the original continuation.
+    scope game_over_page_id_: {
+        OS.patch_start(0x17A3AC, 0x8013394C)
+        j game_over_page_id_
+        lbu t9, 0x23(v0)
+        nop
+        OS.patch_end()
+        lbu t0, 0x26(v0)
+        lbu t1, 0x27(v0)
+        ori at, r0, 0xC
+        bne t9, at, _return
+        nop
+        ori t9, r0, 5
+        _return:
+        j Global.native_entry.results.game_over_page_resume
+        nop
+    }
     scope game_over_end: {
         OS.patch_start(0x17A3F0, 0x80133990)
         j       game_over_end
@@ -6897,7 +6950,7 @@ scope SinglePlayerModes: {
     //  Mad Piano
     dw  0xFF400000
     dw  0xFFFFFFFF
-    dw  0x01361C00
+    dw 0x01001C00
     dw  0x00000000
 
     //  Race to the Finish
@@ -7856,22 +7909,24 @@ scope SinglePlayerModes: {
 
         li      t3, singleplayer_mode_flag  // at = singleplayer flag address
         lw      t3, 0x0000(t3)              // at = 5 if allstar
-        bne     t3, t2, _normal             // if not Allstar, proceed as normal
+        bne     t3, t2, _check_mh_progress             // if not Allstar, proceed as normal
         nop
 
         li      t3, STAGE_FLAG
         lb      t3, 0x0000(t3)              // load current stage progress
 
         addiu   t2, r0, 0x000E              // check for end of game
-        beq     t3, t2, _normal             // branch if game is over
+        beq     t3, t2, _check_mh_progress             // branch if game is over
         addiu   t2, r0, 0x000D              // check for end of game
-        beq     t3, t2, _normal             // branch if game is over
+        beq     t3, t2, _check_mh_progress             // branch if game is over
         nop
 
-        bnel    t3, r0, _normal             // If not at stage 0 aka Rest, set to Rest Stage aka Link Stage
+        bnel    t3, r0, _check_mh_progress             // If not at stage 0 aka Rest, set to Rest Stage aka Link Stage
         addiu   t9, r0, r0                  // set stage to 0
 
         addiu   t9, t9, -0x0001             // subtract 1 from stage (it has been advanced, which we don't want, so we are undoing that
+
+        include "SinglePlayer/MasterHandOnePlayerProgress.asm"
 
         _normal:
         bnez    at, _0x800D6958             // modified original line 1
@@ -8774,4 +8829,21 @@ scope SinglePlayerModes: {
         j       _return
         nop
     }
+
+    // Original K76 boss and one-player continuation code, after native All-Star setup.
+    nop
+    nop
+    include "SinglePlayer/MasterHandDeferredRevival.asm"
+
+// Existing native engine table entries.
+OS.patch_start(0xA6DC0, 0x8012B5C0)
+    dw K76ResidualRoutines.boss_scene_gate_
+OS.patch_end()
+OS.patch_start(0xA6DDC, 0x8012B5DC)
+    dw K76BossResidentRevival.boss_revival_tick_
+OS.patch_end()
+OS.patch_start(0xA6DE8, 0x8012B5E8)
+    dw SinglePlayerModes.one_player_boss_return + 8
+OS.patch_end()
+
 }

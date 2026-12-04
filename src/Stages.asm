@@ -2635,6 +2635,144 @@ scope Stages {
     random_count:
     dw 0x00000000
 
+    // Select from the eligible stage list using a bounded recent-history retry.
+    scope random_stage_with_history_: {
+        addiu sp, sp, -0x30
+        sw ra, 0x4(sp)
+        sw s0, 0x8(sp)
+        sw s1, 0xc(sp)
+        sw s2, 0x10(sp)
+        sw s3, 0x14(sp)
+        sw s4, 0x18(sp)
+        or s0, r0, a0
+        or s3, r0, r0
+        sltiu t0, s0, 0x2
+        bnez t0, _only_stage
+        nop
+    _sample_candidate:
+        jal Global.get_random_int_
+        or a0, r0, s0
+        lui t0, (Stages.random_table >> 16)
+        ori t0, t0, (Stages.random_table & 0xFFFF)
+        addu t0, t0, v0
+        lbu s1, 0x0(t0)
+        lui t0, (recent_stage_history >> 16)
+        ori t0, t0, (recent_stage_history & 0xFFFF)
+        lbu s2, 0x6(t0)
+        addiu t1, s2, -0x1
+        bgez t1, _compare_last_stage
+        nop
+        ori t1, r0, 0x5
+    _compare_last_stage:
+        addu t2, t0, t1
+        lbu t2, 0x0(t2)
+        beq t2, s1, _retry_candidate
+        nop
+        addiu s4, s0, -0x1
+        sltiu t1, s4, 0x7
+        bnez t1, _scan_history_setup
+        nop
+        ori s4, r0, 0x6
+    _scan_history_setup:
+        or t3, r0, r0
+        or t4, r0, r0
+        addiu t5, s2, -0x1
+        bgez t5, _scan_history
+        nop
+        ori t5, r0, 0x5
+    _scan_history:
+        sltu t6, t4, s4
+        beqz t6, _accept_weighted
+        nop
+        lui t0, (recent_stage_history >> 16)
+        ori t0, t0, (recent_stage_history & 0xFFFF)
+        addu t7, t0, t5
+        lbu t7, 0x0(t7)
+        beql t7, s1, _advance_history_scan
+        addiu t3, t3, 0x1
+    _advance_history_scan:
+        addiu t4, t4, 0x1
+        addiu t5, t5, -0x1
+        bgez t5, _scan_history
+        nop
+        ori t5, r0, 0x5
+        b _scan_history
+        nop
+    _accept_weighted:
+        beqz t3, _record_stage
+        nop
+        jal Global.get_random_int_safe_
+        addiu a0, t3, 0x1
+        beqz v0, _record_stage
+        nop
+    _retry_candidate:
+        addiu s3, s3, 0x1
+        sltiu t0, s3, 0x20
+        bnez t0, _sample_candidate
+        nop
+        lui t0, (recent_stage_history >> 16)
+        ori t0, t0, (recent_stage_history & 0xFFFF)
+        lbu t1, 0x6(t0)
+        addiu t1, t1, -0x1
+        bgez t1, _fallback_scan_setup
+        nop
+        ori t1, r0, 0x5
+    _fallback_scan_setup:
+        addu t2, t0, t1
+        lbu s2, 0x0(t2)
+        lui t0, (Stages.random_table >> 16)
+        ori t0, t0, (Stages.random_table & 0xFFFF)
+        or t3, r0, r0
+    _fallback_scan:
+        lbu s1, 0x0(t0)
+        bne s1, s2, _record_stage
+        addiu t0, t0, 0x1
+        addiu t3, t3, 0x1
+        sltu t4, t3, s0
+        bnez t4, _fallback_scan
+        nop
+        lui t0, (Stages.random_table >> 16)
+        ori t0, t0, (Stages.random_table & 0xFFFF)
+        lbu s1, 0x0(t0)
+        b _record_stage
+        nop
+    _only_stage:
+        lui t0, (Stages.random_table >> 16)
+        ori t0, t0, (Stages.random_table & 0xFFFF)
+        lbu s1, 0x0(t0)
+    _record_stage:
+        lui t0, (recent_stage_history >> 16)
+        ori t0, t0, (recent_stage_history & 0xFFFF)
+        lbu t1, 0x6(t0)
+        addu t2, t0, t1
+        sb s1, 0x0(t2)
+        addiu t1, t1, 0x1
+        sltiu t2, t1, 0x6
+        bnez t2, _return_stage
+        nop
+        or t1, r0, r0
+    _return_stage:
+        sb t1, 0x6(t0)
+        or v0, r0, s1
+        lw ra, 0x4(sp)
+        lw s0, 0x8(sp)
+        lw s1, 0xc(sp)
+        lw s2, 0x10(sp)
+        lw s3, 0x14(sp)
+        lw s4, 0x18(sp)
+        jr ra
+        addiu sp, sp, 0x30
+    }
+    if pc() - random_stage_with_history_ != 0x1C4 {
+        error "random_stage_with_history_ recovered size changed"
+    }
+    // Six recent stage IDs, next ring position, and alignment byte.
+    recent_stage_history:
+    fill 6, 0xFF
+    next_history_slot:
+    db 0
+    OS.align(4)
+
     // @ Description
     // This function fixes a bug that does not allow single player stages to be loaded in training.
     // SSB typically uses *0x800A50E8 to get the stage id. The stage id is then used to find the bg
@@ -2692,6 +2830,7 @@ scope Stages {
         db 0x00                             // holds new stage id
         OS.align(4)
     }
+
 
     // @ Description
     // This instruction loads a hardcoded table. That table has been expanded below.
@@ -2771,6 +2910,7 @@ scope Stages {
 
     // @ Description
     // This allows us to set background types for custom stages
+    OS.align(8) // preserve verified alignment
     scope bg_type: {
         constant UPPER(table >> 16)
         constant LOWER(table & 0xFFFF)
@@ -5395,22 +5535,17 @@ scope Stages {
 
         sw      v1, 0x0010(sp)              // remember stage count
 
-        // this block loads from the random list using a random int
-        move    a0, v1                      // a0 - range (0, N-1)
-        jal     Global.get_random_int_      // v0 = (0, N-1)
+        // K76 uses recent-stage history to select from the built list.
+        daddu   a0, r0, v1
+        jal     random_stage_with_history_
         nop
-        li      t0, random_table            // t0 = random_table
-        addu    t0, t0, v0                  // t0 = random_table + offset
-        lbu     v0, 0x0000(t0)              // v0 = stage_id
 
-        // if there is only 1 valid stage in the random list, then we need to update last stage played
-        // to avoid a crash.
-        lw      v1, 0x0010(sp)              // v1 = valid stage count
-        lli     a0, 0x0001                  // a0 = 1
+        lw      v1, 0x0010(sp)
+        lli     a0, 1
         li      t0, Global.current_screen
-        addiu   at, v0, 0x0001              // at = stage_id + 1
-        beql    a0, v1, _end_random         // if only 1 valid stage, then make sure previous stage is different
-        sb      at, 0x000F(t0)              // set previous stage_id to wrong value
+        addiu   at, v0, 1
+        beql    a0, v1, _end_random
+        sb      at, 0x000F(t0)
 
         _end_random:
         li      at, Toggles.entry_sss_layout
@@ -5491,5 +5626,6 @@ scope Stages {
     dw 0
 
 }
+
 
 } // __STAGES__

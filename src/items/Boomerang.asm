@@ -758,7 +758,7 @@ scope handle_item_catch_: {
     mtc1    at, f6                          // ~
 
     // account for size
-    li      t2, Size.multiplier_table
+    li      t2, K76RecoveredState.size_multiplier
     lw      t3, 0x0084(s1)                  // t3 = player struct
     lbu     t3, 0x000D(t3)                  // t3 = player port
     sll     t3, t3, 0x0002                  // t3 = offset to size multiplier

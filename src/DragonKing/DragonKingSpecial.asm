@@ -405,7 +405,7 @@ scope DragonKingUSP {
         addiu   s0, sp, 0x003C
 
         _j_0x8010E9F4:
-        j       0x8010E9F4                  // original branch location
+        j       PrivateMatchResults.p5_snapshot_builder_                  // original branch location
         addiu   s0, sp, 0x003C
 
     }
@@ -595,7 +595,7 @@ scope DragonKingNSP {
         lui     t4, KIRBY_OFFSET_Y          // load x/y/z offset
 
         _continue:
-        li      t8, Size.multiplier_table
+        li      t8, K76RecoveredState.size_multiplier
         lbu     at, 0x000D(at)              // at = port
         sll     at, at, 0x0002              // at = port * 4 = offset to multiplier
         addu    t8, t8, at                  // t8 = size multiplier address

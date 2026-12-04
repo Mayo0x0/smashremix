@@ -1164,7 +1164,16 @@ scope prevent_fighter_enter_barrel_: {
     _return:
     OS.patch_end()
 
-    OS.read_word(VsRemixMenu.vs_mode_flag, t1)
+    // K76's existing Master Hand admission check.
+    lw      t1, 0x0084(a1)
+    beqz    t1, _normal
+    nop
+    lw      t1, 0x0008(t1)
+    lli     at, Character.id.BOSS
+    beq     t1, at, _no_enter
+    nop
+
+    OS.read_word(VsRemixMenu.vs_mode_flag, t1)            // existing VS mode flag
     bne     t1, t0, _normal                 // if not Smashketball, skip
     OS.read_word(0x80046700, at)            // at = item object linked list head
     _loop:

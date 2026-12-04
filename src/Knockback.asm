@@ -23,12 +23,14 @@ scope Knockback {
 
         OS.save_registers()
 
-        li      t0, Global.current_screen   // ~
-        lbu     t0, 0x0000(t0)              // t0 = current_screen
-        li      t1, screen_table            // ~
-        addu    t1, t1, t9                  // t1 = screen_table_px
-        lbu     t2, 0x0000(t1)              // t2 = previous_screen_px
-        sb      t0, 0x0000(t1)              // store current screen in screen_table
+        sltiu at, t9, 4
+        beqz at, _end
+        lui t0, ((Global.current_screen + 0x8000) >> 16)
+        lbu t0, Global.current_screen & 0xFFFF(t0)
+        lui t1, (((Knockback.screen_table + 4) + 0x8000) >> 16)
+        addu t1, t1, t9
+        lbu t2, Knockback.screen_table + 4 & 0xFFFF(t1)
+        sb t0, Knockback.screen_table + 4 & 0xFFFF(t1)
         // if current screen and previous screen match, don't randomize angles
         // this should prevent characters from being randomized when you reset training mode or do salty runback
         beq     t0, t2, _end                // branch if current_screen = previous_screen
@@ -97,7 +99,35 @@ scope Knockback {
         addiu   s0, s0, 0x0001              // increment action id by 1
 
         _end:
-        OS.restore_registers()
+        j K76NativeMatchHistory.p5_port_identity_and_stockhead_layout_
+        lw      v0, 0x0008(sp)              // ~
+        knockback_restore_saved_registers:
+        lw      v1, 0x000C(sp)              // ~
+        lw      a0, 0x0010(sp)              // ~
+        lw      a1, 0x0014(sp)              // ~
+        lw      a2, 0x0018(sp)              // ~
+        lw      a3, 0x001C(sp)              // ~
+        lw      t0, 0x0020(sp)              // ~
+        lw      t1, 0x0024(sp)              // ~
+        lw      t2, 0x0028(sp)              // ~
+        lw      t3, 0x002C(sp)              // ~
+        lw      t4, 0x0030(sp)              // ~
+        lw      t5, 0x0034(sp)              // ~
+        lw      t6, 0x0038(sp)              // ~
+        lw      t7, 0x003C(sp)              // ~
+        lw      t8, 0x0040(sp)              // ~
+        lw      t9, 0x0044(sp)              // ~
+        lw      s0, 0x0048(sp)              // ~
+        lw      s1, 0x004C(sp)              // ~
+        lw      s2, 0x0050(sp)              // ~
+        lw      s3, 0x0054(sp)              // ~
+        lw      s4, 0x0058(sp)              // ~
+        lw      s5, 0x005C(sp)              // ~
+        lw      s6, 0x0060(sp)              // ~
+        lw      s7, 0x0064(sp)              // ~
+        lw      s8, 0x0068(sp)              // ~
+        lw      ra, 0x006C(sp)              // save registers
+        addiu   sp, sp, 0x0070              // deallocate stack space
         jr      ra                          // return
         nop
     }
@@ -148,11 +178,13 @@ scope Knockback {
         // a0 = player struct
         // t0 = hitbox struct
 
-        li      t6, state_table
+        j K76PrivateFighterHistory.private_controller_pointer_lookup_
+        lbu t7, 0xD(a0)
         lbu     t7, 0x000D(a0)              // t7 = player port
         sll     t7, t7, 0x0002              // t7 = port * 4
         addu    t6, t6, t7                  // t6 = state_table + (port * 4)
         lw      t6, 0x0000(t6)              // t6 = random knockback state
+        knockback_check_random_state_t6:
         bnez    t6, _random                 // TODO: if more knockback states are added, check specifically for state 0x1...
         nop                                 // ... but for now just branch if state != 0
 
@@ -188,11 +220,13 @@ scope Knockback {
 
         // s0 = player struct
 
-        li      t2, state_table
+        j K76PrivateFighterHistory.private_controller_pointer_second
+        lbu t3, 0xD(s0)
         lbu     t3, 0x000D(s0)              // t3 = player port
         sll     t3, t3, 0x0002              // t3 = port * 4
         addu    t2, t2, t3                  // t2 = state_table + (port * 4)
         lw      t2, 0x0000(t2)              // t2 = random knockback state
+        knockback_check_random_state_t2:
         bnez    t2, _random                 // TODO: if more knockback states are added, check specifically for state 0x1...
         nop                                 // ... but for now just branch if state != 0
 

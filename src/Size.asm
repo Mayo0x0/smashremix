@@ -8,26 +8,11 @@ include "Global.asm"
 scope Size {
     // shoutout Isotarge (https://github.com/Isotarge/ScriptHawk/blob/master/games/smash64.lua)
 
-    // @ Description
-    // Size multipliers
-    multiplier_table:
-    float32 1, 1, 1, 1                      // custom multiplier for p1 through p4
-
-    base_multiplier_table:
-    float32 1, 1, 1, 1                      // clone of body size multiplier for p1 through p4, only useful for Kirby
-
-    // @ Description
-    // These state values are used to force a character into a predefined size through the match.
-    // This always corresponds to the menu's values.
-    // See state scope below.
-    state_table:
-    dw 0, 0, 0, 0                           // state for p1 through p4
-
-    // @ Description
-    // These state values are used to force a character into a predefined size through the match.
-    // See state scope below.
     match_state_table:
-    dw 0, 0, 0, 0                           // state for p1 through p4
+    dw 0
+    pwing_jump_flags: // existing K76 alias into the native state allocation
+    fill 5, 0
+    fill 7, 0
 
     // @ Description
     // State constants
@@ -67,7 +52,7 @@ scope Size {
         
         // a0 = player obj
         // f12 = current respawn platform multiplier
-        li      t7, multiplier_table    // t7 = multiplier_table
+        li      t7, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lw      a0, 0x0084(a0)          // a0 = player struct
         lbu     t6, 0x000D(a0)          // t6 = port
         sll     t6, t6, 0x0002          // t6 = index = port * 4
@@ -90,7 +75,7 @@ scope Size {
         lwc1    f10, 0x0098(t1)             // original line 1
         OS.patch_end()
 
-        li      t0, multiplier_table        // t0 = multiplier_table
+        li      t0, K76RecoveredState.size_multiplier // t0 = multiplier_table
         lbu     t1, 0x000D(v1)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = index = port * 4
         addu    t0, t0, t1                  // t0 = &multiplier_table[index]
@@ -111,7 +96,7 @@ scope Size {
 
         // t8 - player struct
 
-        li      a0, multiplier_table        // a0 = multiplier_table
+        li      a0, K76RecoveredState.size_multiplier // a0 = multiplier_table
         lbu     a1, 0x000D(t8)              // a1 = port
         sll     a1, a1, 0x0002              // a1 = index = port * 4
         addu    a0, a0, a1                  // a0 = &multiplier_table[index]
@@ -138,7 +123,7 @@ scope Size {
         lw      ra, 0x0004(sp)
         addiu   sp, sp, 0x0010
 
-        li      t0, multiplier_table        // t0 = multiplier_table
+        li      t0, K76RecoveredState.size_multiplier // t0 = multiplier_table
         lbu     t1, 0x000D(s0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = index = port * 4
         addu    t0, t0, t1                  // t0 = &multiplier_table[index]
@@ -184,7 +169,7 @@ scope Size {
         OS.patch_end()
 
         _lower_y:
-        li      a2, multiplier_table        // a2 = multiplier_table
+        li      a2, K76RecoveredState.size_multiplier // a2 = multiplier_table
         lbu     a1, 0x000D(s8)              // a1 = port
         sll     a1, a1, 0x0002              // a1 = index = port * 4
         addu    a1, a2, a1                  // a1 = &multiplier_table[index]
@@ -196,7 +181,7 @@ scope Size {
 
         _center_y_and_width:
         lwc1    f4, 0x00A8(t5)              // original line 2
-        li      a2, multiplier_table        // a2 = multiplier_table
+        li      a2, K76RecoveredState.size_multiplier // a2 = multiplier_table
         lbu     a1, 0x000D(s8)              // a1 = port
         sll     a1, a1, 0x0002              // a1 = index = port * 4
         addu    a1, a2, a1                  // a1 = &multiplier_table[index]
@@ -208,7 +193,7 @@ scope Size {
         nop
 
         _center_y:
-        li      a2, multiplier_table        // a2 = multiplier_table
+        li      a2, K76RecoveredState.size_multiplier // a2 = multiplier_table
         lbu     a1, 0x000D(s8)              // a1 = port
         sll     a1, a1, 0x0002              // a1 = index = port * 4
         addu    a1, a2, a1                  // a1 = &multiplier_table[index]
@@ -220,7 +205,7 @@ scope Size {
 
         _center_y_upper_y_and_width:
         lwc1    f6, 0x00A8(t7)              // original line 2
-        li      a2, multiplier_table        // a2 = multiplier_table
+        li      a2, K76RecoveredState.size_multiplier // a2 = multiplier_table
         lbu     a1, 0x000D(s8)              // a1 = port
         sll     a1, a1, 0x0002              // a1 = index = port * 4
         addu    a1, a2, a1                  // a1 = &multiplier_table[index]
@@ -244,7 +229,7 @@ scope Size {
         OS.patch_end()
 
         // s1 = player struct
-        li      t8, multiplier_table        // t8 = multiplier_table
+        li      t8, K76RecoveredState.size_multiplier // t8 = multiplier_table
         lbu     t3, 0x000D(s1)              // t3 = port
         sll     t3, t3, 0x0002              // t3 = index = port * 4
         addu    t2, t8, t3                  // t2 = &multiplier_table[index]
@@ -252,7 +237,7 @@ scope Size {
 
         // Rather than pull from player constants, use our cloned body size table.
         // This table is updated for the big Kirby glitch.
-        li      t8, base_multiplier_table   // t8 = base_multiplier_table
+        li      t8, K76RecoveredState.size_base_multiplier // t8 = base_multiplier_table
         addu    t2, t8, t3                  // t2 = &base_multiplier_table[index]
         lwc1    f0, 0x0000(t2)              // f0 = body size multiplier
 
@@ -302,13 +287,13 @@ scope Size {
 
         _first:
         // s0 = player struct
-        li      t6, multiplier_table        // t6 = multiplier_table
+        li      t6, K76RecoveredState.size_multiplier // t6 = multiplier_table
         lbu     t7, 0x000D(s0)              // t7 = port
         sll     t7, t7, 0x0002              // t7 = index = port * 4
         addu    t6, t6, t7                  // t6 = &multiplier_table[index]
         lwc1    f0, 0x0000(t6)              // f0 = multiplier
 
-        li      t6, base_multiplier_table   // t6 = base_multiplier_table
+        li      t6, K76RecoveredState.size_base_multiplier // t6 = base_multiplier_table
         addu    t6, t6, t7                  // t6 = &base_multiplier_table[index]
         swc1    f4, 0x0000(t6)              // update our cloned body size multiplier
 
@@ -319,13 +304,13 @@ scope Size {
 
         _second:
         // s0 = player struct
-        li      t6, multiplier_table        // t6 = multiplier_table
+        li      t6, K76RecoveredState.size_multiplier // t6 = multiplier_table
         lbu     t7, 0x000D(s0)              // t7 = port
         sll     t7, t7, 0x0002              // t7 = index = port * 4
         addu    t6, t6, t7                  // t6 = &multiplier_table[index]
         lwc1    f0, 0x0000(t6)              // f0 = multiplier
 
-        li      t6, base_multiplier_table   // t6 = base_multiplier_table
+        li      t6, K76RecoveredState.size_base_multiplier // t6 = base_multiplier_table
         addu    t6, t6, t7                  // t6 = &base_multiplier_table[index]
         swc1    f6, 0x0000(t6)              // update our cloned body size multiplier
 
@@ -346,7 +331,7 @@ scope Size {
         OS.patch_end()
 
         // v1 = player struct
-        li      t4, base_multiplier_table   // t4 = base_multiplier_table
+        li      t4, K76RecoveredState.size_base_multiplier // t4 = base_multiplier_table
         lbu     t9, 0x000D(v1)              // t9 = port
         sll     t9, t9, 0x0002              // t9 = index = port * 4
         addu    t4, t4, t9                  // t4 = &base_multiplier_table[index]
@@ -361,17 +346,17 @@ scope Size {
         lli     a2, Character.id.NONE       // a2 = magic hat power ID
         beql    at, a2, pc() + 8            // if magic hat, then set to on
         lli     t6, OS.TRUE                 // t6 = TRUE
-        li      a2, KirbyHats.spawn_with_hat
+        li      a2, K76RecoveredState.kirby_spawn_with_hat
         addu    a2, a2, t9                  // a2 = address of port's spawn_with_hat
         lw      at, 0x0000(a2)              // at = spawn_with_hat
         lli     a2, CharacterSelectDebugMenu.KirbyHat.MAX_VALUE - 1 // a2 = 2nd to last kirby hat entry ('???')
         beql    at, a2, pc() + 8            // if magic hat, then set to on
         lli     t6, OS.TRUE                 // t6 = TRUE
-        li      a2, KirbyHats.magic_hat_on  // a2 = magic_hat_on
+        li      a2, K76RecoveredState.kirby_magic_hat_on // a2 = magic_hat_on
         addu    a2, a2, t9                  // a2 = address of port's magic_hat_on
         sw      t6, 0x0000(a2)              // set magic_hat_on
 
-        li      a2, KirbyHats.taunt_loses_power // a2 = taunt_loses_power
+        li      a2, K76RecoveredState.kirby_taunt_loses_power // a2 = taunt_loses_power
         addu    a2, a2, t9                  // a2 = address of port's taunt_loses_power
         beqzl   at, pc() + 12               // if not spawning with a hat, then set to true
         lli     t6, OS.TRUE                 // t6 = TRUE
@@ -381,9 +366,9 @@ scope Size {
         lw      at, 0x0004(sp)              // restore registers
         addiu   sp, sp, 0x0010              // deallocate stack space
 
-        addiu   t4, t4, 0x0020              // t4 = &match_state_table[index]
+        addiu t4, t4, 0x0028
         lw      t9, 0x0000(t4)              // t9 = state
-        addiu   t4, t4, -0x0030             // t4 = &multiplier_table[index]
+        addiu t4, t4, -0x003C
         beqzl   t9, _return                 // if in NORMAL state, use 1 as size multiplier
         lui     t9, 0x3F80                  // t9 = 1 (float)
 
@@ -409,34 +394,6 @@ scope Size {
         addiu   a2, v1, 0x00F0              // original line 2
     }
 
-    macro adjust_hitbox(fpr) {
-        // allocate
-        addiu   sp, sp,-0x0018              // allocate stack space
-        sw      t0, 0x0004(sp)              // ~
-        sw      t1, 0x0008(sp)              // ~
-        sw      t2, 0x000C(sp)              // ~
-        swc1    f0, 0x0010(sp)              // save t0 - t2, f0
-
-        // get multiplier from port
-        li      t0, multiplier_table        // t0 = multiplier_table
-        lbu     t1, 0x000D(s1)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t0, t0, t1                  // t1 = &multiplier_table[index]
-        lwc1    f0, 0x0000(t0)              // f0 = multiplier
-
-        // this line changes
-        cvt.s.w {fpr}, {fpr}                // {fpr} = (float) {fpr}
-        mul.s   {fpr}, {fpr}, f0            // {fpr} = {fpr} * multiplier
-        trunc.w.s {fpr}, {fpr}              // {fpr} = (int) {fpr}
-
-        // deallocate
-        lw      t0, 0x0004(sp)              // ~
-        lw      t1, 0x0008(sp)              // ~
-        lw      t2, 0x000C(sp)              // ~
-        lwc1    f0, 0x0010(sp)              // save t0 - t2, f0
-        addiu   sp, sp, 0x0018              // deallocate stack space
-    }
-
     // @ Description
     // The following patches change the size and location of hitboxes
     // based on an additional Smash Remix body size multiplier.
@@ -447,21 +404,74 @@ scope Size {
         OS.patch_end()
 
         OS.patch_start(0x5AEAC, 0x800DF6AC)
-        jal     fix_size_._change_hitbox_size
+        jal     fix_size_.hitbox_scale_entry_
         srl     t8, t7, 16                  // t8 = size        (original line 1)
         OS.patch_end()
 
         _create_hitbox:
-        mtc1    t9, f16                     // f16 = (int) size (original line 2)
-        adjust_hitbox(f16)
-        jr      ra                          // return
-        nop
+        mtc1    t9, f16                     // original size argument
+        create_hitbox_size_:
+        addiu sp, sp, -0x20
+        sw t0, 0x4(sp)
+        sw t1, 0x8(sp)
+        sw t2, 0xc(sp)
+        swc1 f0, 0x10(sp)
+        sw ra, 0x14(sp)
+        swc1 f12, 0x18(sp)
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(s1)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f0, 0x0(t0)
+        cvt.s.w f16, f16
+        mul.s f16, f16, f0
+        trunc.w.s f16, f16
+        lw t0, 0x4(sp)
+        lw t1, 0x8(sp)
+        lw t2, 0xc(sp)
+        lwc1 f0, 0x10(sp)
+        lw ra, 0x14(sp)
+        lwc1 f12, 0x18(sp)
+        addiu sp, sp, 0x20
+        if pc() - create_hitbox_size_ != 0x5C {
+        error "create_hitbox_size_ recovered size changed"
+        }
 
-        _change_hitbox_size:
-        mtc1    t8, f8                      // f8 = (int) size (original line 2)
-        adjust_hitbox(f8)
-        jr      ra                          // return
+        include "Unified/Gameplay/Original12/HitboxScale.asm"
+
+        // Existing helper and native return.
+        hitbox_scale_entry_:
+        mtc1 t8, f8
+        hitbox_scale_helper_:
+        addiu sp, sp, -0x20
+        sw t0, 0x4(sp)
+        sw t1, 0x8(sp)
+        sw t2, 0xc(sp)
+        swc1 f0, 0x10(sp)
+        sw ra, 0x14(sp)
+        swc1 f12, 0x18(sp)
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(s1)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f0, 0x0(t0)
+        cvt.s.w f8, f8
+        mul.s f8, f8, f0
+        trunc.w.s f8, f8
+        lw t0, 0x4(sp)
+        lw t1, 0x8(sp)
+        lw t2, 0xc(sp)
+        lwc1 f0, 0x10(sp)
+        lw ra, 0x14(sp)
+        lwc1 f12, 0x18(sp)
+        addiu sp, sp, 0x20
+        jr ra
         nop
+        if pc() - hitbox_scale_helper_ != 0x64 {
+        error "hitbox_scale_helper_ recovered size changed"
+        }
     }
 
     // @ Description
@@ -475,85 +485,76 @@ scope Size {
         OS.patch_end()
 
         Toggles.read(entry_charged_smashes, t9)
-        beqz    t9, _continue               // branch if charged smash attacks aren't allowed.
-        // if here, charged smash attacks enabled.
-        lw      t9, 0x24(s1)                // load action ID
-        slti    t5, t9, Action.FSmashHigh   // t5 = 0 if actionID is => FSmashHigh
-        bnez    t5, _check_item_smash       // branch if actionID is < FSmashHigh
-        slti    t5, t9, Action.AttackAirN   // t5 = 0 if actionID is > DSmash
-        beqz    t5, _continue               // branch if actionID is > DSmash
+        beqz t9, _continue
+        lw t9, 0x24(s1)
+        slti t5, t9, 0xca
+        bnez t5, _check_item_smash
+        slti t5, t9, 0xd1
+        beqz t5, _continue
         nop
-        b       _smash_attack
+        b _smash_attack
         nop
         _check_item_smash:
-        lw      t5, 0x084C(s1)              // held item
-        beqz    t5, _continue               // branch to end if not holding an item
-        addiu   t5, r0, Action.BeamSwordSmash
-        beq     t5, t9, _smash_attack
-        // addiu   t5, r0, Action.BatSmash
-        // beq     t5, t9, _smash_attack
-        addiu   t5, r0, Action.FanSmash
-        beq     t5, t9, _smash_attack
-        addiu   t5, r0, Action.StarRodSmash
-        bne     t5, t9, _continue     // branch if not doing a smash attack
-
-        // if here, see if a charged smash
+        lw t5, 0x84c(s1)
+        beqz t5, _continue
+        addiu t5, r0, 0x80
+        beq t5, t9, _smash_attack
+        addiu t5, r0, 0x88
+        beq t5, t9, _smash_attack
+        addiu t5, r0, 0x8c
+        bne t5, t9, _continue
         _smash_attack:
-        li      t9, ChargeSmashAttacks.charged_smash_fighter_array        // t9 = charged_smash_fighter_array
-        sll     t5, t8, 3                   // t5 = offset in table
-        addu    t9, t9, t5
-        lw      t9, 0x0000(t9)              // load charged smash value
-
-        beqz    t9, _continue               // continue normally if not a charged smash
+        lui t9, (K76RecoveredState.charged_smash_fighter_array >> 16)
+        ori t9, t9, (K76RecoveredState.charged_smash_fighter_array & 0xFFFF)
+        sll t5, t8, 0x3
+        addu t9, t9, t5
+        lw t9, 0x0(t9)
+        beqz t9, _continue
         nop
-
-        // if here, multiply damage amount by charged smash multiplier
-        mtc1    t9, f14                     // move charge smash amount to fp
-        cvt.s.w f14, f14                    // convert to fp
-        li      t9, 0x3BDA740E              // t9 = 0.4 / 60
-        mtc1    t9, f16                     // move to fp
-        mul.s   f16, f14, f16               // f16 = charge time * 0.4
-        lui     t9, 0x3F80
-        mtc1    t9, f14                     // f14 = 1.0
-        add.s   f16, f14, f16               // f16 = charged smash damage multiplier.
-        mtc1    t7, f6                      // ~
-        cvt.s.w f6, f6                      // f6 = current damage amount (fp)
+        mtc1 t9, f14
+        cvt.s.w f14, f14
+        lui t9, 0x3bda
+        ori t9, t9, 0x740e
+        mtc1 t9, f16
+        mul.s f16, f14, f16
+        lui t9, 0x3f80
+        mtc1 t9, f14
+        add.s f16, f14, f16
+        mtc1 t7, f6
+        cvt.s.w f6, f6
         nop
-        mul.s   f6, f6, f16                 // multiply current damage by charged smash multiplier
+        mul.s f6, f6, f16
         nop
-        cvt.w.s f6, f6                      // f6 = current damage amount (fp)
+        cvt.w.s f6, f6
         nop
-
-        mfc1    t7, f6                      // replace current damage value
-
+        mfc1 t7, f6
         _continue:
-        sll     t8, t8, 0x0002              // t8 = index = port * 4
-        li      t9, multiplier_table        // t9 = multiplier_table
-        addu    t9, t9, t8                  // t9 = &multiplier_table[index]
-        lwc1    f16, 0x0000(t9)             // f16 = multiplier
-        lui     t8, 0x3f80                  // t1= 1
-        mtc1    t8, f6
-        c.eq.s  f16, f6                     // compare multiplier against 1
-        bc1t    _end                        // if multiplier is equal to 1 (standard size), jump to end
+        sll t8, t8, 0x2
+        lui t9, (K76RecoveredState.size_multiplier >> 16)
+        ori t9, t9, (K76RecoveredState.size_multiplier & 0xFFFF)
+        addu t9, t9, t8
+        lwc1 f16, 0x0(t9)
+        lui t8, 0x3f80
+        mtc1 t8, f6
+        c.eq.s f16, f6
+        bc1t _end
         nop
-        c.le.s  f16, f6                     // if multiplier is less than 1, jump to poison branch
-        bc1t    _poison
-        lui     t8, 0x3f33                  // load hitbox damage multiplier for poison (0.7 in floating point)
-        lui     t8, 0x3fa6                  // load hitbox damage multiplier for giant (1.3 in floating point)
-
+        c.le.s f16, f6
+        bc1t _poison
+        lui t8, 0x3f33
+        lui t8, 0x3fa6
         _poison:
-        mtc1    t7, f6                      // convert standard damage amount to floating point
-        mtc1    t8, f16                     // move multiplier to floatinig point
-        cvt.s.w f6, f6                      // convert damage (int) to floating point
-        mul.s   f6, f16, f6                 // multiply normal damage amount by multiplier
-        cvt.w.s f6, f6                      // convert enhanced damage amount to integer
-        j       _end
-        mfc1    t7, f6                      // move new damage amount to t7
-
+        mtc1 t7, f6
+        mtc1 t8, f16
+        cvt.s.w f6, f6
+        mul.s f6, f16, f6
+        cvt.w.s f6, f6
+        j _end
+        mfc1 t7, f6
         _end:
-        lw      t8, 0x0004(s0)              // original line 2
-        j       _return                     // return
-        sw      t7, 0x000C(t0)              // original line 1, saves damage to hitbox struct
+        lw t8, 0x4(s0)
+        j _return
+        sw t7, 0xc(t0)
     }
 
     // Additional attributes
@@ -567,30 +568,29 @@ scope Size {
         _return:
         OS.patch_end()
 
-        mtc1    a2, f14                     // original line 2 moves brake force to floating point register
-
-        li      t0, multiplier_table        // t0 = multiplier_table
-        lbu     t1, 0x000D(a0)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t0, t0, t1                  // t0 = &multiplier_table[index]
-        lwc1    f4, 0x0000(t0)              // f4 = size multiplier (s)
-        lui     t0, 0x3F80                  // t0 = 1
-        mtc1    t0, f2                      // f2 = 1
-        sub.s   f4, f4, f2                  // f4 = s - 1
-
-        li      t0, walking_speed_multiplier
-        lwc1    f6, 0x0000(t0)              // f6 = walking speed multiplier (m)
-        mul.s   f6, f6, f4                  // f6 = m * (s - 1)
-        add.s   f6, f2, f6                  // f6 = multiplier = 1 + m * (s - 1)
-        mul.s   f12, f12, f6                // f12 = multiplier * walking speed
-
-        li      t0, brake_force_multiplier
-        lwc1    f6, 0x0000(t0)              // f4 = brake force multiplier (m)
-        mul.s   f6, f6, f4                  // f6 = m * (s - 1)
-        add.s   f6, f2, f6                  // f6 = multiplier = 1 + m * (s - 1)
-        mul.s   f14, f14, f6                // f14 = multiplier * brake force
-
-        j       _return
+        mtc1 a2, f14
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(a0)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f4, 0x0(t0)
+        lui t0, 0x3f80
+        mtc1 t0, f2
+        sub.s f4, f4, f2
+        lui t0, (Size.walking_speed_multiplier >> 16)
+        ori t0, t0, (Size.walking_speed_multiplier & 0xFFFF)
+        lwc1 f6, 0x0(t0)
+        mul.s f6, f6, f4
+        add.s f6, f2, f6
+        mul.s f12, f12, f6
+        lui t0, (Size.brake_force_multiplier >> 16)
+        ori t0, t0, (Size.brake_force_multiplier & 0xFFFF)
+        lwc1 f6, 0x0(t0)
+        mul.s f6, f6, f4
+        add.s f6, f2, f6
+        mul.s f14, f14, f6
+        j _return
         nop
     }
 
@@ -602,23 +602,25 @@ scope Size {
         lwc1    f4, 0x0028(t6)              // original line 1 moves initial dash speed to f4
         OS.patch_end()
 
-        li      t0, multiplier_table        // t0 = multiplier_table
-        lbu     t1, 0x000D(v0)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t0, t0, t1                  // t0 = &multiplier_table[index]
-        lwc1    f2, 0x0000(t0)              // f2 = size multiplier (s)
-        lui     t0, 0x3F80                  // t0 = 1
-        mtc1    t0, f8                      // f8 = 1
-        sub.s   f2, f2, f8                  // f2 = s - 1
-
-        li      t0, dashing_speed_multiplier
-        lwc1    f6, 0x0000(t0)              // f6 = initial dash speed multiplier (m)
-        mul.s   f6, f6, f2                  // f6 = m * (s - 1)
-        add.s   f6, f8, f6                  // f6 = multiplier = 1 + m * (s - 1)
-        mul.s   f4, f4, f6                  // f4 = multiplier * initial dash speed
-
-        jr      ra
-        sb      t7, 0x0268(v0)              // original line 2
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(v0)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f2, 0x0(t0)
+        lui t0, 0x3f80
+        mtc1 t0, f8
+        sub.s f2, f2, f8
+        lui t0, (Size.dashing_speed_multiplier >> 16)
+        ori t0, t0, (Size.dashing_speed_multiplier & 0xFFFF)
+        lwc1 f6, 0x0(t0)
+        mul.s f6, f6, f2
+        add.s f6, f8, f6
+        mul.s f4, f4, f6
+        include "Unified/Gameplay/Original12/DashScale.asm"
+        _return_dash:
+        jr ra
+        sb t7, 0x268(v0)
     }
 
     // @ Description
@@ -630,23 +632,23 @@ scope Size {
         _return:
         OS.patch_end()
 
-        li      t0, multiplier_table        // t0 = multiplier_table
-        lbu     t1, 0x000D(a0)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t0, t0, t1                  // t0 = &multiplier_table[index]
-        lwc1    f4, 0x0000(t0)              // f4 = size multiplier (s)
-        lui     t0, 0x3F80                  // t0 = 1
-        mtc1    t0, f8                      // f8 = 1
-        sub.s   f4, f4, f8                  // f4 = s - 1
-
-        li      t0, dash_decel_multiplier
-        lwc1    f6, 0x0000(t0)              // f6 = dash deceleration multiplier (m)
-        mul.s   f6, f6, f4                  // f6 = m * (s - 1)
-        add.s   f6, f8, f6                  // f6 = multiplier = 1 + m * (s - 1)
-        mul.s   f12, f12, f6                // f12 = multiplier * dash deceleration
-
-        j       _return
-        lwc1    f0, 0x0060(a0)              // original line 1
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(a0)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f4, 0x0(t0)
+        lui t0, 0x3f80
+        mtc1 t0, f8
+        sub.s f4, f4, f8
+        lui t0, (Size.dash_decel_multiplier >> 16)
+        ori t0, t0, (Size.dash_decel_multiplier & 0xFFFF)
+        lwc1 f6, 0x0(t0)
+        mul.s f6, f6, f4
+        add.s f6, f8, f6
+        mul.s f12, f12, f6
+        j _return
+        lwc1 f0, 0x60(a0)
     }
 
     // @ Description
@@ -657,23 +659,25 @@ scope Size {
         lwc1    f4, 0x0030(t6)              // original line 1 moves running speed to f4
         OS.patch_end()
 
-        li      t0, multiplier_table        // t0 = multiplier_table
-        lbu     t1, 0x000D(v0)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t0, t0, t1                  // t0 = &multiplier_table[index]
-        lwc1    f2, 0x0000(t0)              // f2 = size multiplier (s)
-        lui     t0, 0x3F80                  // t0 = 1
-        mtc1    t0, f8                      // f8 = 1
-        sub.s   f2, f2, f8                  // f2 = s - 1
-
-        li      t0, running_speed_multiplier
-        lwc1    f6, 0x0000(t0)              // f6 = running speed multiplier (m)
-        mul.s   f6, f6, f2                  // f6 = m * (s - 1)
-        add.s   f6, f8, f6                  // f6 = multiplier = 1 + m * (s - 1)
-        mul.s   f4, f4, f6                  // f4 = multiplier * running speed
-
-        jr      ra
-        swc1    f4, 0x0060(v0)              // original line 2
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(v0)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f2, 0x0(t0)
+        lui t0, 0x3f80
+        mtc1 t0, f8
+        sub.s f2, f2, f8
+        lui t0, (Size.running_speed_multiplier >> 16)
+        ori t0, t0, (Size.running_speed_multiplier & 0xFFFF)
+        lwc1 f6, 0x0(t0)
+        mul.s f6, f6, f2
+        add.s f6, f8, f6
+        mul.s f4, f4, f6
+        include "Unified/Gameplay/Original12/RunScale.asm"
+        _return_run:
+        jr ra
+        swc1 f4, 0x60(v0)
     }
 
     // @ Description
@@ -685,21 +689,21 @@ scope Size {
         _return:
         OS.patch_end()
 
-        li      t0, multiplier_table        // t0 = multiplier_table
-        lbu     t1, 0x000D(v0)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t0, t0, t1                  // t0 = &multiplier_table[index]
-        lwc1    f4, 0x0000(t0)              // f4 = multiplier
-        lui     t1, 0x3f80                  // t1= 1
-        mtc1    t1, f6
-        c.le.s  f4, f6
-        bc1t    _end
-        lwc1    f4, 0x0034(v1)              // original line 1
-        add.s   f4, f4, f6                  // add 1 frame to jump squat for giant characters
-
+        lui t0, (K76RecoveredState.size_multiplier >> 16)
+        ori t0, t0, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(v0)
+        sll t1, t1, 0x2
+        addu t0, t0, t1
+        lwc1 f4, 0x0(t0)
+        lui t1, 0x3f80
+        mtc1 t1, f6
+        c.le.s f4, f6
+        bc1t _end
+        lwc1 f4, 0x34(v1)
+        add.s f4, f4, f6
         _end:
-        j       _return
-        c.le.s  f4, f18                     // original line 2
+        j _return
+        c.le.s f4, f18
     }
 
     // @ Description
@@ -710,29 +714,30 @@ scope Size {
         lwc1    f16, 0x003C(v0)             // original line 1 (jumping height multiplier)
         OS.patch_end()
 
-        li      t8, multiplier_table        // t8 = multiplier_table
-        lbu     t1, 0x000D(s0)              // t1 = port
-        sll     t1, t1, 0x0002              // t1 = index = port * 4
-        addu    t8, t8, t1                  // t8 = &multiplier_table[index]
-        lwc1    f6, 0x0000(t8)              // f6 = size multiplier (s)
-        lui     t8, 0x3F80                  // t8 = 1
-        mtc1    t8, f18                     // f18 = 1
-        sub.s   f6, f6, f18                 // f6 = s - 1
-
-        li      t8, jumping_height_multiplier
-        lwc1    f10, 0x0000(t8)             // f10 = size jumping height multiplier (m)
-        mul.s   f10, f10, f6                // f10 = m * (s - 1)
-        add.s   f10, f18, f10               // f10 = multiplier = 1 + m * (s - 1)
-        mul.s   f16, f16, f10               // f16 = multiplier * jumpin height multiplier
-        lwc1    f4, 0x0040(v0)              // original line 2, base jumping height
-        li      t8, base_jumping_height_multiplier
-        lwc1    f10, 0x0000(t8)             // f10 = size base jumping height multiplier (m)
-        mul.s   f10, f10, f6                // f10 = m * (s - 1)
-        add.s   f10, f18, f10               // f10 = multiplier = 1 + m * (s - 1)
-
-        jr      ra
-        mul.s   f4, f4, f10                 // f4 = multiplier * base jumpin height multiplier
-
+        lui t8, (K76RecoveredState.size_multiplier >> 16)
+        ori t8, t8, (K76RecoveredState.size_multiplier & 0xFFFF)
+        lbu t1, 0xd(s0)
+        sll t1, t1, 0x2
+        addu t8, t8, t1
+        lwc1 f6, 0x0(t8)
+        lui t8, 0x3f80
+        mtc1 t8, f18
+        sub.s f6, f6, f18
+        lui t8, (Size.jumping_height_multiplier >> 16)
+        ori t8, t8, (Size.jumping_height_multiplier & 0xFFFF)
+        lwc1 f10, 0x0(t8)
+        mul.s f10, f10, f6
+        add.s f10, f18, f10
+        mul.s f16, f16, f10
+        lwc1 f4, 0x40(v0)
+        lui t8, (Size.base_jumping_height_multiplier >> 16)
+        ori t8, t8, (Size.base_jumping_height_multiplier & 0xFFFF)
+        lwc1 f10, 0x0(t8)
+        mul.s f10, f10, f6
+        add.s f10, f18, f10
+        mul.s f4, f4, f10
+        jr ra
+        nop
     }
 
     // @ Description
@@ -743,54 +748,47 @@ scope Size {
         lbu     t6, 0x000D(s0)              // t6 = port
         OS.patch_end()
 
-        li      at, multiplier_table        // at = multiplier_table
-        sll     t6, t6, 0x0002              // t1 = index = port * 4
-        addu    at, at, t6                  // at = &multiplier_table[index]
-        lwc1    f6, 0x0000(at)              // f6 = size multiplier (s)
-        lui     at, 0x3F80                  // at = 1
-        mtc1    at, f18                     // f18 = 1
-        sub.s   f6, f6, f18                 // f6 = s - 1
-
-        // jumping height multiplier
-        li      at, jumping_height_multiplier
-        lwc1    f10, 0x0000(at)             // f10 = size running speed multiplier (m)
-        mul.s   f10, f10, f6                // f10 = m * (s - 1)
-        add.s   f10, f18, f10               // f10 = multiplier = 1 + m * (s - 1)
-        mul.s   f16, f16, f10               // f16 = multiplier * jumpin height multiplier
-
-
-        // base jumping height
-        li      at, base_jumping_height_multiplier
-        lwc1    f10, 0x0000(at)             // f10 = size base jumping height multiplier (m)
-        mul.s   f10, f10, f6                // f10 = m * (s - 1)
-        add.s   f10, f18, f10               // f10 = multiplier = 1 + m * (s - 1)
-        mul.s   f4, f4, f10                 // f4 = multiplier * base jumpin height multiplier
-
-        // 2nd jump multiplier
-        li      at, second_jumping_height_multiplier
-        lwc1    f10, 0x0000(at)             // f10 = size 2nd jumping height multiplier (m)
-        mul.s   f10, f10, f6                // f10 = m * (s - 1)
-        add.s   f6, f18, f10                // f6 = multiplier = 1 + m * (s - 1)
-        cvt.s.w f10, f8                     // original line 1
-        lwc1    f8, 0x0048(t0)              // original line 2, load 2nd jump multiplier
-        mul.s   f8, f8, f6                  // f8 = multiplier * 2nd jumping height multiplier
-
-        // adjust height of pwing jumps
-        _check_pwing:
-        // s0 = player struct
-        lbu     t6, 0x000D(s0)              // t6 = port
-        li      at, Item.Pwing.pwing_jump_flag
-        addu    at, at, t6                  // at = address of pwing jump flag for this player
-        lb      at, 0x0000(at)              // at = 1 if we are currently jumping with pwing
-        beqz    at, _end                    // branch accordingly
+        lui at, (K76RecoveredState.size_multiplier >> 16)
+        ori at, at, (K76RecoveredState.size_multiplier & 0xFFFF)
+        sll t6, t6, 0x2
+        addu at, at, t6
+        lwc1 f6, 0x0(at)
+        lui at, 0x3f80
+        mtc1 at, f18
+        sub.s f6, f6, f18
+        lui at, (Size.jumping_height_multiplier >> 16)
+        ori at, at, (Size.jumping_height_multiplier & 0xFFFF)
+        lwc1 f10, 0x0(at)
+        mul.s f10, f10, f6
+        add.s f10, f18, f10
+        mul.s f16, f16, f10
+        lui at, (Size.base_jumping_height_multiplier >> 16)
+        ori at, at, (Size.base_jumping_height_multiplier & 0xFFFF)
+        lwc1 f10, 0x0(at)
+        mul.s f10, f10, f6
+        add.s f10, f18, f10
+        mul.s f4, f4, f10
+        lui at, (Size.second_jumping_height_multiplier >> 16)
+        ori at, at, (Size.second_jumping_height_multiplier & 0xFFFF)
+        lwc1 f10, 0x0(at)
+        mul.s f10, f10, f6
+        add.s f6, f18, f10
+        cvt.s.w f10, f8
+        lwc1 f8, 0x48(t0)
+        mul.s f8, f8, f6
+        lbu t6, 0xd(s0)
+        lui at, (Size.pwing_jump_flags >> 16)
+        ori at, at, (Size.pwing_jump_flags & 0xFFFF)
+        addu at, at, t6
+        lb at, 0x0(at)
+        beqz at, _end
         nop
-
-        li      at, 0x3F4CCCCD              // at = 0.8
-        mtc1    at, f6                      // f6 = 0.8
-        mul.s   f8, f8, f6                  // f8 = multiplier * 2nd jumping height multiplier
-
+        lui at, 0x3f4c
+        ori at, at, 0xcccd
+        mtc1 at, f6
+        mul.s f8, f8, f6
         _end:
-        jr      ra
+        jr ra
         nop
     }
 
@@ -802,7 +800,7 @@ scope Size {
         lbu     t3, 0x000D(s0)              // t3 = port
         OS.patch_end()
 
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         sll     t3, t3, 0x0002              // t3 = index = port * 4
         addu    at, at, t3                  // at = &multiplier_table[index]
         lwc1    f6, 0x0000(at)              // f6 = size multiplier (s)
@@ -854,7 +852,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s5)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -897,7 +895,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s5)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -940,7 +938,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s5)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -984,7 +982,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s0)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -1027,7 +1025,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s1)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -1070,7 +1068,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t1 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t1 = multiplier_table
         lbu     t2, 0x000D(s0)              // t2 = port
         sll     t2, t2, 0x0002              // t2 = index = port * 4
         addu    t1, t1, t2                  // t1 = &multiplier_table[index]
@@ -1114,7 +1112,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s2)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -1157,7 +1155,7 @@ scope Size {
         swc1    f22, 0x0010(sp)
         swc1    f20, 0x0014(sp)
 
-        li      t1, multiplier_table        // t7 = multiplier_table
+        li      t1, K76RecoveredState.size_multiplier // t7 = multiplier_table
         lbu     t2, 0x000D(s0)              // t8 = port
         sll     t2, t2, 0x0002              // t8 = index = port * 4
         addu    t1, t1, t2                  // t7 = &multiplier_table[index]
@@ -1194,7 +1192,7 @@ scope Size {
         OS.patch_end()
 
         // a0 = player struct
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         sll     t7, t7, 0x0002              // t7 = index = port * 4
         addu    at, at, t7                  // at = &multiplier_table[index]
         lwc1    f6, 0x0000(at)              // f6 = size multiplier = s
@@ -1221,7 +1219,7 @@ scope Size {
         lwc1    f10, 0x0050(v1)             // original line 1 - f10 = pause zoom height or width?
         OS.patch_end()
 
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         lw      t7, 0x0044(v1)              // t7 = player object
         lw      t7, 0x0084(t7)              // t7 = player struct
         lbu     t7, 0x000D(t7)              // t7 = port
@@ -1266,7 +1264,7 @@ scope Size {
 
         _1:
         // v0 = player struct
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         lbu     t8, 0x000D(v0)              // t8 = port
         sll     t8, t8, 0x0002              // t8 = index = port * 4
         addu    at, at, t8                  // at = &multiplier_table[index]
@@ -1278,7 +1276,7 @@ scope Size {
 
         _2:
         // s8 = player struct
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         lbu     t8, 0x000D(s8)              // t8 = port
         sll     t8, t8, 0x0002              // t8 = index = port * 4
         addu    at, at, t8                  // at = &multiplier_table[index]
@@ -1290,7 +1288,7 @@ scope Size {
 
         _3:
         // s8 = player struct
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         lbu     t8, 0x000D(s8)              // t8 = port
         sll     t8, t8, 0x0002              // t8 = index = port * 4
         addu    at, at, t8                  // at = &multiplier_table[index]
@@ -1303,7 +1301,7 @@ scope Size {
         _4:
         // s8 = player struct
         lwc1    f10, 0x008C(t9)             // f10 = camera center y offset - original line 4 sets this to a1
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         lbu     t8, 0x000D(s8)              // t8 = port
         sll     t8, t8, 0x0002              // t8 = index = port * 4
         addu    at, at, t8                  // at = &multiplier_table[index]
@@ -1315,7 +1313,7 @@ scope Size {
 
         _5:
         // a1 = player struct
-        li      at, multiplier_table        // at = multiplier_table
+        li      at, K76RecoveredState.size_multiplier // at = multiplier_table
         lbu     t8, 0x000D(a1)              // t8 = port
         sll     t8, t8, 0x0002              // t8 = index = port * 4
         addu    at, at, t8                  // at = &multiplier_table[index]
@@ -1342,7 +1340,7 @@ scope Size {
             lui     t0, 0x3FC0              // t0 = normal scale
             mtc1    t0, f4                  // f4 = normal scale
 
-            li      t0, Size.multiplier_table
+            li      t0, K76RecoveredState.size_multiplier
             lbu     t9, 0x000D(v1)          // t9 = port
             sll     t9, t9, 0x0002          // t9 = port * 4 = offset to multiplier
             addu    t0, t0, t9              // t0 = size multiplier address
@@ -1376,7 +1374,7 @@ scope Size {
             addu    t0, t0, t4              // t0 = yoshi_egg entry
             lwc1    f4, 0x0000(t0)          // f4 = default egg size for this character
 
-            li      t0, Size.multiplier_table
+            li      t0, K76RecoveredState.size_multiplier
             lbu     t9, 0x000D(v1)          // t9 = port
             sll     t9, t9, 0x0002          // t9 = port * 4 = offset to multiplier
             addu    t0, t0, t9              // t0 = size multiplier address
@@ -1405,7 +1403,7 @@ scope Size {
 
             lwc1    f4, 0x0040(v1)          // f4 = original x scale
 
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lbu     t7, 0x000D(s0)          // t7 = port
             sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
             addu    t8, t8, t7              // t8 = size multiplier address
@@ -1512,7 +1510,7 @@ scope Size {
             lw      a0, 0x0008(sp)          // a0 = gfx object
             lw      t3, 0x0074(a0)          // t3 = gfx position struct top joint
 
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lw      t7, 0x0040(a0)          // t7 = player special struct
             lbu     t7, 0x000D(t7)          // t7 = port
             sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
@@ -1553,7 +1551,7 @@ scope Size {
             lw      t4, 0x0074(a0)          // t4 = gfx position struct top joint
             lw      t3, 0x0010(t4)          // t3 = gfx 2nd joint
 
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lw      t7, 0x0084(a0)          // t7 = projectile special struct
             lw      t7, 0x0004(t7)          // t7 = player object
             lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -1589,7 +1587,7 @@ scope Size {
 
                 // v1 = gfx position struct
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 sll     t1, t1, 0x0002      // t1 = port * 4 = offset to multiplier
                 addu    t8, t8, t1          // t8 = size multiplier address
                 lwc1    f8, 0x0000(t8)      // f8 = size multiplier
@@ -1631,7 +1629,7 @@ scope Size {
                 lw      t4, 0x0074(a0)          // t4 = gfx position struct top joint
                 lw      t3, 0x0010(t4)          // t3 = gfx 2nd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)          // t7 = projectile special struct
                 lw      t7, 0x0004(t7)          // t7 = player object
                 lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -1662,7 +1660,7 @@ scope Size {
                 lw      t4, 0x0074(a0)          // t4 = gfx position struct top joint
                 lw      t3, 0x0010(t4)          // t3 = gfx 2nd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)          // t7 = projectile special struct
                 lw      t7, 0x0004(t7)          // t7 = player object
                 lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -1710,7 +1708,7 @@ scope Size {
 
                 lw      t3, 0x0074(a0)          // t3 = gfx position struct top joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)          // t7 = projectile special struct
                 lw      t7, 0x0004(t7)          // t7 = player object
                 lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -1758,7 +1756,7 @@ scope Size {
                 lw      t3, 0x0074(a0)          // t3 = gfx position struct top joint
                 lw      t3, 0x0010(t3)          // t3 = gfx 2nd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(t7)          // t7 = player special struct
                 lbu     t7, 0x000D(t7)          // t7 = port
                 sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
@@ -1816,7 +1814,7 @@ scope Size {
 
                 lw      t3, 0x0074(a0)      // t3 = projectile position struct top joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)      // t7 = projectile special struct
                 lw      t7, 0x0008(t7)      // t7 = player object
                 lw      t7, 0x0084(t7)      // t7 = player special struct
@@ -1865,7 +1863,7 @@ scope Size {
                 lw      t3, 0x0074(a0)      // t3 = gfx position struct top joint
                 lw      t3, 0x0010(t3)      // t3 = gfx 2nd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)      // t7 = projectile special struct
                 lw      t7, 0x0004(t7)      // t7 = player object
                 lw      t7, 0x0084(t7)      // t7 = player special struct
@@ -1905,7 +1903,7 @@ scope Size {
             // s1 = player struct
             // v1 = gfx position struct
 
-            li      t9, Size.multiplier_table
+            li      t9, K76RecoveredState.size_multiplier
             lbu     t8, 0x000D(s1)          // t8 = port
             sll     t8, t8, 0x0002          // t8 = port * 4 = offset to multiplier
             addu    t9, t9, t8              // t9 = size multiplier address
@@ -1934,7 +1932,7 @@ scope Size {
 
                 // v0 = player struct
 
-                li      t9, Size.multiplier_table
+                li      t9, K76RecoveredState.size_multiplier
                 lbu     t8, 0x000D(v0)          // t8 = port
                 sll     t8, t8, 0x0002          // t8 = port * 4 = offset to multiplier
                 addu    t9, t9, t8              // t9 = size multiplier address
@@ -1987,7 +1985,7 @@ scope Size {
                 lw      t4, 0x0010(t4)          // t4 = gfx 2nd joint
                 lw      t3, 0x0010(t4)          // t3 = gfx 3rd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(t0)          // t7 = gfx object special struct
                 lw      t7, 0x0004(t7)          // t7 = player object
                 lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -2051,7 +2049,7 @@ scope Size {
                 lw      t3, 0x0074(t0)          // t3 = gfx position struct top joint
                 lw      t3, 0x0010(t3)          // t3 = gfx position struct 2nd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(t0)          // t7 = gfx object special struct
                 lw      t7, 0x0004(t7)          // t7 = player object
                 lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -2157,7 +2155,7 @@ scope Size {
                 addiu   sp, sp,-0x0010          // allocate stack space
                 sw      ra, 0x0004(sp)          // save registers
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)          // t7 = projectile special struct
                 lw      t4, 0x0004(t7)          // t4 = player special struct
                 lbu     t7, 0x000D(t4)          // t7 = port
@@ -2205,7 +2203,7 @@ scope Size {
                 lw      t4, 0x0074(a0)          // t4 = gfx position struct top joint
                 lw      t3, 0x0010(t4)          // t3 = gfx 2nd joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0084(a0)          // t7 = projectile special struct
                 lw      t7, 0x0004(t7)          // t7 = player object
                 lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -2279,7 +2277,7 @@ scope Size {
             lw      t4, 0x0074(t0)          // t4 = gfx position struct top joint
             lw      t3, 0x0010(t4)          // t3 = gfx 2nd joint
 
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lw      t7, 0x0040(t0)          // t7 = player special struct
             lbu     t7, 0x000D(t7)          // t7 = port
             sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
@@ -2338,7 +2336,7 @@ scope Size {
             lw      a1, 0x08EC(v0)          // original line 2 - animated joint
 
             _apply_scale:
-            li      at, Size.multiplier_table
+            li      at, K76RecoveredState.size_multiplier
             lbu     a1, 0x000D(v0)          // a1 = port
             sll     a1, a1, 0x0002          // a1 = port * 4 = offset to multiplier
             addu    at, at, a1              // at = size multiplier address
@@ -2433,7 +2431,7 @@ scope Size {
             sw      t7, 0x002C(v0)          // set render routine
 
             _top_joint_no_y:
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lbu     t7, 0x000D(s0)          // t7 = port
             sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
             addu    t8, t8, t7              // t8 = size multiplier address
@@ -2454,7 +2452,7 @@ scope Size {
             // s0 = player struct
 
             _common:
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lbu     t7, 0x000D(s0)          // t7 = port
             sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
             addu    t8, t8, t7              // t8 = size multiplier address
@@ -2467,7 +2465,7 @@ scope Size {
 
             _blue_falcon:
             lw      t5, 0x0020(sp)          // t5 = player struct
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lbu     t7, 0x000D(t5)          // t7 = port
             sll     t7, t7, 0x0002          // t7 = port * 4 = offset to multiplier
             addu    t8, t8, t7              // t8 = size multiplier address
@@ -2544,7 +2542,7 @@ scope Size {
                 lw      a0, 0x0008(sp)          // a0 = gfx object
                 lw      t3, 0x0074(a0)          // t3 = gfx position struct top joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0040(a0)          // t7 = player special struct
 
                 lw      t0, 0x0008(t7)          // t0 = char_id
@@ -2587,7 +2585,7 @@ scope Size {
 
                 lw      t3, 0x0074(a0)      // t3 = position struct top joint
 
-                li      t8, Size.multiplier_table
+                li      t8, K76RecoveredState.size_multiplier
                 lw      t7, 0x0040(a0)      // t7 = port
                 sll     t7, t7, 0x0002      // t7 = port * 4 = offset to multiplier
                 addu    t8, t8, t7          // t8 = size multiplier address
@@ -2636,7 +2634,7 @@ scope Size {
             bne     t1, t2, _return         // skip if not Goemon cloud
             lw      t2, 0x0008(t0)          // t2 = player object
             beqz    t2, _return             // skip if not set
-            li      t1, Size.multiplier_table
+            li      t1, K76RecoveredState.size_multiplier
             lw      t2, 0x0084(t2)          // t2 = player special struct
             lbu     t2, 0x000D(t2)          // t2 = port
             sll     t2, t2, 0x0002          // t2 = port * 4 = offset to multiplier
@@ -2677,12 +2675,12 @@ scope Size {
             sw      ra, 0x0004(sp)          // save registers
 
             jal     0x80171F4C              // call original render routine
-            nop
+            sw a0, 0(sp)
 
             lw      a0, 0x0000(sp)          // a0 = item object
             lw      t3, 0x0074(a0)          // t3 = item position struct top joint
 
-            li      t8, Size.multiplier_table
+            li      t8, K76RecoveredState.size_multiplier
             lw      t4, 0x0084(a0)          // t4 = item special struct
             lw      t7, 0x0008(t4)          // t7 = player object
             lw      t7, 0x0084(t7)          // t7 = player special struct
@@ -2716,9 +2714,43 @@ scope Size {
 
             _end:
             lw      ra, 0x0004(sp)          // restore registers
+            shared_env_return:
             jr      ra
             addiu   sp, sp, 0x0010          // deallocate stack space
         }
     }
 }
 } // __SIZE__
+
+// Existing native size multiplier default.
+OS.patch_start(0xAA3E4, 0x8012EBE4)
+    float32 1.0
+OS.patch_end()
+
+// Existing Original 12 movement hooks and compatibility constants.
+// Exact K76 instruction-level source recovery. Temporary layout anchors.
+// Named entry points and documented state references are recovered from actual K76 callers.
+// Branch labels describe the observed control flow; native field meanings may still need review.
+// Fixed expansion-memory owners and duplicated native emissions still need reconciliation.
+pushvar origin, base
+scope K76Original12MovementRecovery {
+    constant NATIVE_MATCH_PORTS(0x800A4D28)
+    constant NATIVE_HUD_RECORD(0x80131748)
+
+    // Existing enabled-character movement scaling hook.
+// Existing implementation emitted in sequential recovered resident source.
+}
+pullvar base, origin
+
+include "Unified/Gameplay/Original12/MovementHooks.asm"
+
+// Existing Original 12 per-port match flags, five words per character.
+// Exact K76 placement retained pending native allocation reconciliation.
+// Existing implementation emitted in sequential recovered resident source.
+
+// Existing Original 12 movement constants and character-indexed per-port flag pointers.
+// Exact K76 placement retained pending native allocation reconciliation.
+// Existing implementation emitted in sequential recovered resident source.
+
+// Existing per-port Falcon attribute copy destinations. The fifth destination
+// aliases live code in K76; preserve that address, do not allocate or clear it.

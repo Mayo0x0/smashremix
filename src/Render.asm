@@ -2123,6 +2123,10 @@ scope Render {
         sw      ra, 0x0004(sp)              // save ra
         OS.save_registers()                 // free up all registers
 
+        // Existing K76 boss outro identity restoration.
+        jal     SinglePlayerModes.mh_restore_outro_identity_
+        nop
+
         // update stick every frame
         register_routine(Joypad.update_stick_)
 
@@ -2149,7 +2153,7 @@ scope Render {
         // VS
         _vs_check:
         lli     t1, 0x0016                  // t1 = vs mode screen_id
-        beq     t0, t1, _vs                 // if (screen_id = vs mode), jump to _vs
+        beq     t0, t1, _vs_boss_update     // if (screen_id = vs mode), jump to _vs
         nop
 
         // CSS
@@ -2173,7 +2177,7 @@ scope Render {
 
         // Training
         lli     t1, 0x0036                  // t1 = training screen_id
-        beq     t0, t1, _training           // if (screen_id = training), jump to _training
+        beq     t0, t1, _training_boss_update // if (screen_id = training), jump to _training
         nop
 
         // Options
@@ -2253,6 +2257,9 @@ scope Render {
         nop
         jal     ZCancel.setup_
         nop
+        jal     SinglePlayerModes.mh_setup_1p_callbacks_
+        nop
+        register_routine(SinglePlayerModes.mh_update_live_bosses_, 1, 1)
         jal     ComboMeter.setup_           // Setup the Combo Meter
         nop
 
@@ -2277,6 +2284,9 @@ scope Render {
         b       _end
         nop
 
+    // Existing K76 boss update registration before normal VS setup.
+        _vs_boss_update:
+        register_routine(SinglePlayerModes.mh_update_live_bosses_, 1, 1)
         _vs:
         jal     ComboMeter.setup_           // Setup the Combo Meter
         nop
@@ -2392,7 +2402,7 @@ scope Render {
         nop
 
         _vs_results:
-        jal     VsStats.setup_
+        jal     PrivateMatchResults.native_match_gate_
         nop
         jal     Item.clear_active_custom_items_
         nop
@@ -2404,6 +2414,9 @@ scope Render {
         b       _end
         nop
 
+    // Existing K76 boss update registration before Training setup.
+        _training_boss_update:
+        register_routine(SinglePlayerModes.mh_update_live_bosses_, 1, 1)
         _training:
         jal     Training.setup_
         nop
@@ -2497,6 +2510,7 @@ scope Render {
         b       _end
         sw      r0, 0x0000(t0)                  // ensure mnTitleSetDemoFighterKinds is only called once
     }
+
 
 }
 

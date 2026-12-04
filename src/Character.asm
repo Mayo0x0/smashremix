@@ -3820,4 +3820,11 @@ scope Character {
     print "========================================================================== \n"
 }
 
+
 } // __CHARACTER__
+
+// Existing K76 aerial/ground action guard.
+OS.patch_start(0xC7F70, 0x8014D530)
+j K76FalconActionGate.dispatch_
+nop
+OS.patch_end()

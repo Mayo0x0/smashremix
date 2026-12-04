@@ -980,5 +980,6 @@ scope InputDisplay {
         lui     a0, 0x8013                  // original line 2
     }
 }
+include "GameplaySettings/TapJump.asm"
 
 } // __INPUT_DISPLAY__

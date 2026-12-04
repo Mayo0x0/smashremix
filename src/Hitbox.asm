@@ -205,7 +205,7 @@ scope Hitbox {
         lli     at, Character.id.CRASH      // at = id.Crash
         beq     t6, at, _crash              // branch if Crash
         nop
-        b       _original
+        j Global.native_entry.fighter.grab_immunity_native_resume
         nop
 
         _giga:
@@ -867,5 +867,6 @@ scope Hitbox {
     kirby_cube_file_pointer:
     dw 0
 }
+
 
 } // __HITBOX__

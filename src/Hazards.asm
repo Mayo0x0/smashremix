@@ -1494,7 +1494,7 @@ scope Hazards {
         nop
 
         // check if px_object_hit_by is an item
-        li      t9, object_hit_by_table     // ~
+        li      t9, K76RecoveredState.hazard_object_hit_by // ~
         lbu     t8, 0x000D(s0)              // ~
         sll     t8, t8, 0x2                 // ~
         addu    t9, t9, t8                  // t8 = px_object_hit_by address
@@ -1557,7 +1557,7 @@ scope Hazards {
         OS.patch_end()
 
         li      s2, 0x801311C8              // original lines 1/2
-        li      t8, object_hit_by_table     // ~
+        li      t8, K76RecoveredState.hazard_object_hit_by // ~
         lbu     at, 0x000D(s5)              // ~
         sll     at, at, 0x2                 // ~
         addu    t8, t8, at                  // t8 = px_object_hit_by address
@@ -1893,7 +1893,7 @@ scope Hazards {
         // loading parameters of wind effect
         lui     at, 0xc47a                // y address where rushing water effect becomes active
         mtc1    at, f22                   // move to floating point
-        li      t9, under_water_table     // ~
+        li      t9, K76RecoveredState.hazard_under_water // ~
         lbu     t8, 0x000D(v1)            // ~
         sll     t8, t8, 0x2               // ~
         addu    t9, t9, t8                // t9 = px_under_water address
@@ -4744,9 +4744,9 @@ scope Hazards {
         sw      ra, 0x001C(sp)
 
         // check to see if mushroom acquired during shrink ray time
-        li      t0, shrink_timer_table
-        li      t5, Item.SuperMushroom.player_shrooms
-        addiu   t6, r0, 0x0003
+        li      t0, K76RecoveredState.hazard_shrink_timer
+        li      t5, Item.Pwing.mushroom_player_objects_storage
+        addiu t6, r0, 4
 
         _loop:
         lw      t1, 0x0000(t5)      // t1 = active mushrom routine object, or 0 if no active shroom
@@ -4761,10 +4761,10 @@ scope Hazards {
 
 
         // check to see if should end duration of shrink
-        li      t0, shrink_timer_table
-        li      t6, Size.multiplier_table
-        li      t8, Size.match_state_table
-        addiu   t5, r0, 0x0003      // load loop amount
+        li      t0, K76RecoveredState.hazard_shrink_timer
+        li      t6, K76RecoveredState.size_multiplier
+        li      t8, K76RecoveredState.size_match_state
+        addiu t5, r0, 4
 
         _loop_2:
         lw      t1, 0x0000(t0)      // load timer for port 1
@@ -5171,9 +5171,9 @@ scope Hazards {
         lw      t0, 0x0084(a0)      // load special struct
         addiu   t0, t0, 0x0214      // beginning of the player hit detections
         addiu   t5, r0, 0x0003      // place loop amount
-        li      t6, Size.multiplier_table
-        li      t8, shrink_timer_table
-        li      v1, Item.SuperMushroom.player_shrooms
+        li      t6, K76RecoveredState.size_multiplier
+        li      t8, K76RecoveredState.hazard_shrink_timer
+        li      v1, Item.Pwing.mushroom_player_objects_storage
 
         _loop:
         lw      t1, 0x0000(t0)      // load slot one, may contain player object
@@ -7885,7 +7885,7 @@ scope Hazards {
         sw      t1, 0x000C(t0)              // set camera
 
         // then animate camera
-        jal     Camera.zoom_to_max_
+        jal     Camera.zoom_to_stage_bounds_ // K76 recovered call target
         nop
 
         // play warp appear sound
@@ -8568,10 +8568,12 @@ scope Hazards {
         li      at, GFXRoutine.DOOM_ACID
         sw      at, 0x0A28(a1)                      // set player gfx routine
         _poison_continue_2:
-        li      t0, Poison.poisoned_players
-        lbu     t1, 0x000D(a1)                      // t1 = player port
-        sll     t1, t1, 4                           // t1 = offset to port
-        addu    t0, t0, t1                          // t0 = player entry
+        j ComboPressure.private_poison_check_native_port
+        lbu t1, 0xD(a1)
+        nop
+        nop
+        nop
+        acid_initialize_duration_and_damage:
         addiu   t2, r0, ACID_DURATION
         sw      t2, 0x0000(t0)                      // save duration
         addiu   t2, r0, ACID_DAMAGE                 // set damage
@@ -9768,5 +9770,6 @@ scope Hazards {
         jr      ra                          // return
         addiu   sp, sp, 0x0050              // deallocate stack space
     }
+
 
 } // __HAZARDS__

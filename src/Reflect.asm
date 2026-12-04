@@ -2,6 +2,7 @@
 
 // This file allows us to use custom reflect routines for the reflecting player. Usually related to an action change or fgm/gfx
 // Also some AI stuff
+
 scope Reflect {
 
     // @ Description
@@ -269,7 +270,7 @@ scope Reflect {
 			nop
 
 			_lucas:
-			li		t3, last_known_hazard_direction
+			li		t3, K76RecoveredState.reflect_last_hazard_direction
 			lbu     at, 0x000D(s2)              // at = player.port
 			lw      v0, 0x0074(s7)				// v0 = item position struct
 			lwc1    f4, 0x001C(v0)				// f4 = item.x
@@ -381,7 +382,7 @@ scope Reflect {
 
 			_bat:
 			bnez	v0, _ness_absorb			// do normal absorb if aerial
-			li		v0, last_known_hazard_direction
+			li		v0, K76RecoveredState.reflect_last_hazard_direction
 			lbu     at, 0x000D(a2)              // at = player.port
 			addu    v0, v0, at                  // v0 = Lucas's entry in last_known_hazard_direction
 			lb      at, 0x0000(v0)				// get entry

@@ -5,6 +5,7 @@ print "included Stamina.asm\n"
 
 // @ Description
 // This file adds Stamina mode.
+
 scope Stamina {
     // @ Description
     // The amount of HP that each character is to begin with
@@ -756,8 +757,9 @@ scope Stamina {
          bne        a0, a1, _end
 
          lbu         a0, 0x000D(s1)          // load port
-         sll         a1, a0, 0x3
-         subu        a1, a1, a0
+         j K76PrivateFighterHistory.private_input_index_hooks_
+         nop
+         resume_back_stock_address:
          sll         a1, a1, 0x2
          addu        a1, a1, a0
          sll         a1, a1, 0x2
@@ -765,6 +767,7 @@ scope Stamina {
          lw          a0, 0x50E8(a0)          // load hardcoded struct used for stocks and other things
          addu        a1, a1, a0              // stock address for that port
          lb          a1, 0x002B(a1)          // load stock amount
+         resume_back_stock_test:
          addiu       a0, r0, 0xFFFF          // place no stocks amount in t1
 
          bne         a1, a0, _end
@@ -795,8 +798,9 @@ scope Stamina {
          bne         a1, a2, _end
          lw          a0, 0x001C(sp)          // original line 1
          lbu         a0, 0x000D(a0)          // load port
-         sll         a1, a0, 0x3
-         subu        a1, a1, a0
+         j K76PrivateFighterHistory.private_history_stamina_check_front_port // Existing front-handling entry
+         nop
+         resume_front_stock_address:
          sll         a1, a1, 0x2
          addu        a1, a1, a0
          sll         a1, a1, 0x2
@@ -804,6 +808,7 @@ scope Stamina {
          lw          a0, 0x50E8(a0)          // load hardcoded struct used for stocks and other things
          addu        a1, a1, a0              // stock address for that port
          lb          a1, 0x002B(a1)          // load stock amount
+         resume_front_stock_test:
          addiu       a0, r0, 0xFFFF          // place no stocks amount in t1
 
          bne         a1, a0, _end
@@ -1258,7 +1263,7 @@ scope Stamina {
 
         _dead:
         lbu         t9, 0x000D(a3)          // get port
-        li          at, percent_port        // load address
+        li          at, K76RecoveredState.stamina_percent // load address
         sll         t9, t9, 0x0002          // get offset
         addu        at, t9, at              // get address
         lw          a0, 0x0000(at)          // load already dead flag
@@ -1290,7 +1295,8 @@ scope Stamina {
         _return:
         OS.patch_end()
 
-        li          t4, percent_port
+        j K76PrivateFighterHistory.private_constructor_flag_hook_
+        nop
         sw          r0, 0x0000(t4)
         sw          r0, 0x0004(t4)
         sw          r0, 0x0008(t4)
@@ -1405,7 +1411,7 @@ scope Stamina {
         _end:
         // reset air dodge flag
         lbu         t5, 0x000D(a0)          // load port
-        li          t9, AirDodge.air_dash_player_port_array
+        li          t9, K76RecoveredState.air_dash_player_port_array
         addu        t9, t9, t5              // t9 = entry in air dodge array
         sb          r0, 0x0000(t9)          // reset air dodge/dash flag if hit
 
@@ -1531,7 +1537,7 @@ scope Stamina {
         sw          t7, 0x0000(v1)          // original line 2, subtracts from total stock/team count
 
         lbu         t0, 0x000D(s0)          // get port
-        li          t1, percent_port        // load address
+        li          t1, K76RecoveredState.stamina_percent // load address
         sll         t0, t0, 0x0002          // get offset
         addu        t1, t0, t1              // get address
         lw          t0, 0x0000(t1)          // load already dead flag
@@ -2123,4 +2129,16 @@ scope Stamina {
     }
 }
 
+
 } // __STAMINA__
+
+// K76 native match-results stack frame, preserving original stack slots.
+OS.patch_start(0x0012453C, 0x8012373C)
+addiu sp, sp, -0x50
+OS.patch_end()
+OS.patch_start(0x00124548, 0x80123748)
+sw a0, 0x48(sp)
+OS.patch_end()
+OS.patch_start(0x00124F68, 0x80124168)
+addiu sp, sp, 0x50
+OS.patch_end()
