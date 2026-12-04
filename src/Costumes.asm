@@ -813,7 +813,7 @@ scope Costumes {
         lbu     at, 0x0000(a1)              // at = px is_classic
         xori    at, at, 0x0001              // ~
         sb      at, 0x0000(a1)              // flip px_is_classic
-        li      a1, Sonic.select_anim_frame // a1 = select_anim_frame
+        li      a1, K76RecoveredState.sonic_select_anim_frame // a1 = select_anim_frame
         sll     at, a0, 0x2                 // at = port * 4
         addu    a1, a1, at                  // a1 = px select_anim_frame address
         lw      at, 0x0008(s0)              // at = player object
@@ -1222,8 +1222,10 @@ scope Costumes {
         or      a0, r0, t9                  // a0 = forced hi/lo
 
         // Next apply player specific model display setting
-        lbu     t9, 0x000D(v0)              // t9 = player port
-        li      t2, model_display_for_port
+        j K76PrivateFighterHistory.private_port_input_mask_hooks_
+        lbu t9, 0xD(v0)
+        model_display_load_port_setting:
+        ori t2, t2, (model_display_for_port & 0xFFFF)
         sll     t9, t9, 0x0002              // t9 = offset to model display
         addu    t9, t2, t9                  // t9 = model display for port address
         lw      t9, 0x0000(t9)              // t9 = 1 if high, 2 if low, 0 if default
@@ -1257,7 +1259,9 @@ scope Costumes {
 
         // Next apply player specific model display setting
         lbu     t6, 0x000D(s3)              // t6 = player port
-        li      t7, model_display_for_port
+        j K76PrivateFighterHistory.private_input_swap_model_display_gate
+        nop
+        swap_load_model_display_setting:
         sll     t6, t6, 0x0002              // t6 = offset to model display
         addu    t6, t7, t6                  // t6 = model display for port address
         lw      t6, 0x0000(t6)              // t6 = 1 if high, 2 if low, 0 if default
@@ -1873,5 +1877,6 @@ scope Costumes {
     // Set default costumes
     Character.set_default_costumes(Character.id.BOSS, 0, 0, 0, 0, 0, 0, 0)
     Character.set_default_costumes(Character.id.METAL, 0, 1, 4, 5, 1, 3, 2)
+
 
 } // __COSTUMES__

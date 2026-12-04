@@ -76,7 +76,7 @@ scope TagTeam {
     // Per-port cooldown counter (in frames) for the manual L+Z tag swap.
     // Prevents rapid spamming; set to 60 on swap, decremented each frame.
     swap_cooldown:
-    db 0, 0, 0, 0
+    db 1, 1, 1, 1
 
     // @ Description
     // Per-port hold counter for the manual L+Z tag swap. Increments each frame
@@ -84,7 +84,7 @@ scope TagTeam {
     // triggers. Resets to 0 the moment either button is released, so a fresh
     // hold is required for the next swap.
     hold_counter:
-    db 0, 0, 0, 0
+    db 1, 1, 1, 1
 
     // @ Description
     // Number of frames L+Z must be held simultaneously before a tag swap fires.
@@ -99,7 +99,7 @@ scope TagTeam {
     // even when two queue slots hold the same character. load_next_char_ clears it.
     OS.align(4)
     force_respawn:
-    db 0
+    db 0xFF, 0xFF, 0xFF, 0xFF
     OS.align(4)
 
     // @ Description
@@ -108,7 +108,14 @@ scope TagTeam {
     // Reset at match start; saved when a character tags out, restored on tag-in.
     OS.align(4)
     saved_damage:
-    fill 4 * 6 * 4
+    fill 4, 0
+    // Existing long-queue head overlaps the short-queue damage allocation.
+    K76_LONG_QUEUE_HEAD:; dw 0
+    K76_LONG_QUEUE_INITIALIZED:; dw 0
+    K76_LONG_QUEUE_ELIMINATED:; dw 0
+    K76_LONG_QUEUE_NEXT_SLOT:; dw 0
+    K76_LONG_QUEUE_ROSTER:
+    fill (4 * 6 * 4) - 20, 0 // original shared allocation extent
 
     // @ Description
     // Per-port, per-slot saved character-specific state (B-special charges, ammo,
@@ -139,2174 +146,1590 @@ scope TagTeam {
     OS.align(0x10)
     icon_cache:
     // slots 1 - 6, p1 - p4
-    fill ICON_CACHE_PORT_SIZE * 4
+    fill 0x234, 0 // existing prefix before the overlapping long-queue damage allocation
+    K76_LONG_QUEUE_DAMAGE:
+    fill 4 * 256 * 4, 0
+    K76_LONG_QUEUE_CHARGE: // existing charge storage within the original cache reservation
+    fill 0x26F0 - 0x234 - (4 * 256 * 4), 0 // remainder of the original cache prefix
 
-    // @ Description
-    // Holds number of times a stock has been stolen during the match
-    stolen_count:
-    db 0, 0, 0, 0
-
-    // @ Description
-    // Holds queue slot address of the stock that has been stolen
-    stolen_stocks:
-    dw 0, 0, 0, 0
-
-    // @ Description
-    // Holds address of the stock icon image chunk and palette that has been stolen
-    stolen_icons:
-    // image chunk, palette
-    dw 0, 0 // p1
-    dw 0, 0 // p2
-    dw 0, 0 // p3
-    dw 0, 0 // p4
-
-    // @ Description
-    // Maps files that need to be preloaded to characters.
-    // We need to preload files that are either make the character too big, or
-    // that can persist after the player is destroyed - namely projectiles and items
-    preload_map:
-    constant PRELOAD_MAP_ORIGIN(origin())
-    fill Character.NUM_CHARACTERS * 4
-
-    // @ Description
-    // Adds a file to the preload map for a character
-    // @ Arguments
-    // a0 - char_id
-    // a1 - file_id
-    macro add_preload(char_id, file_id) {
-        evaluate c({char_id})
-        if !{defined preload_{c}_0} {
-            global variable preload_{c}_count(0)
-        }
-        evaluate f(preload_{c}_count)
-        global evaluate preload_{c}_{f}({file_id})
-        global variable preload_{c}_count(preload_{c}_count + 1)
-    }
-
-    // @ Description
-    // Creates preload arrays
-    macro process_preloads() {
-        define char_id(0)
-        while {char_id} < Character.NUM_CHARACTERS {
-            if {defined preload_{char_id}_0} {
-                preload_{char_id}:
-                define n(0)
-                while {n} < preload_{char_id}_count {
-                    dh {preload_{char_id}_{n}}
-                    evaluate n({n}+1)
-                }
-                dh 0
-                OS.align(4)
-
-                pushvar base, origin
-                origin PRELOAD_MAP_ORIGIN + ({char_id} * 4)
-                dw preload_{char_id}
-                pullvar origin, base
-            }
-
-            evaluate char_id({char_id}+1)
-        }
-    }
-
-    // Kirby is too big for the custom heap with the custom hats files included, so always preload
-    add_preload(Character.id.KIRBY, File.KIRBY_CUSTOM_HATS)
-    add_preload(Character.id.KIRBY, File.KIRBY_CUSTOM_HATS_2)
-    add_preload(Character.id.JKIRBY, File.KIRBY_CUSTOM_HATS)
-    add_preload(Character.id.JKIRBY, File.KIRBY_CUSTOM_HATS_2)
-    // These can persist after the character is destroyed, so preload them so they don't get destroyed and cause crashes
-    add_preload(Character.id.KIRBY, 0xE6) // do this so all vanilla Kirby powers work
-    add_preload(Character.id.JKIRBY, 0xE6) // do this so all vanilla Kirby powers work
-    add_preload(Character.id.KIRBY, File.REMIX_1P_KIRBY) // do this so all remix Kirby powers work
-    add_preload(Character.id.JKIRBY, File.REMIX_1P_KIRBY) // do this so all remix Kirby powers work
-    add_preload(Character.id.MARIO, 0xCC) // Mario Fireball Hitbox
-    add_preload(Character.id.METAL, 0xCC) // Mario Fireball Hitbox
-    add_preload(Character.id.JMARIO, File.JMARIO_PROJECTILE_HITBOX)
-    add_preload(Character.id.FOX, 0xD2) // Fox Laser Hitbox
-    add_preload(Character.id.JFOX, File.JFOX_PROJECTILE) // Fox Laser Hitbox
-    add_preload(Character.id.FOX, 0x13B) // Fox Blaster
-    add_preload(Character.id.JFOX, 0x13B) // Fox Blaster
-    add_preload(Character.id.KIRBY, 0x13B) // Fox Blaster
-    add_preload(Character.id.JKIRBY, 0x13B) // Fox Blaster
-    add_preload(Character.id.JFOX, 0x13B) // Fox Blaster
-    add_preload(Character.id.SAMUS, 0xDA) // Samus Charge Shot Hitbox
-    add_preload(Character.id.JSAMUS, 0xDA) // Samus Charge Shot Hitbox
-    add_preload(Character.id.ESAMUS, 0xDA) // Samus Charge Shot Hitbox
-    add_preload(Character.id.SAMUS, 0x15D) // Samus Grapple
-    add_preload(Character.id.JSAMUS, 0x15D) // Samus Grapple
-    add_preload(Character.id.ESAMUS, 0x15D) // Samus Grapple
-    add_preload(Character.id.LUIGI, 0xDE) // Luigi Fireball Hitbox
-    add_preload(Character.id.MLUIGI, 0xDE) // Luigi Fireball Hitbox
-    add_preload(Character.id.JLUIGI, File.JLUIGI_PROJECTILE_HITBOX)
-    add_preload(Character.id.LINK, 0xE1) // Link Main File (for bomb)
-    add_preload(Character.id.LINK, 0xE2) // Link Boomerang Hitbox
-    add_preload(Character.id.JLINK, File.JLINK_MAIN) // for bomb
-    add_preload(Character.id.JLINK, 0xE2) // Link Boomerang Hitbox
-    add_preload(Character.id.ELINK, File.ELINK_MAIN) // for bomb
-    add_preload(Character.id.ELINK, 0xE2) // Link Boomerang Hitbox
-    add_preload(Character.id.YOSHI, 0x153) // Yoshi Laid Egg
-    add_preload(Character.id.JYOSHI, 0x153) // Yoshi Laid Egg
-    add_preload(Character.id.BOWSER, 0x153) // Yoshi Laid Egg (Need this so Z-Cancel Egg doesn't crash)
-    add_preload(Character.id.GBOWSER, 0x153) // Yoshi Laid Egg (Need this so Z-Cancel Egg doesn't crash)
-    add_preload(Character.id.NBOWSER, 0x153) // Yoshi Laid Egg (Need this so Z-Cancel Egg doesn't crash)
-    add_preload(Character.id.PIKACHU, 0xF4) // Pikachu Projectile
-    add_preload(Character.id.JPIKA, File.JPIKA_PROJECTILE)
-    add_preload(Character.id.EPIKA, 0xF4) // Pikachu Projectile
-    add_preload(Character.id.NESS, 0xF0) // Ness PK Fire
-    add_preload(Character.id.NESS, 0x14F) // for Ness PK Thunder when reflected
-    add_preload(Character.id.JNESS, File.JNESS_PKFIRE)
-    add_preload(Character.id.JNESS, 0x14F) // for Ness PK Thunder when reflected
-    add_preload(Character.id.LUCAS, File.LUCAS_PKFIRE)
-    add_preload(Character.id.LUCAS, File.LUCAS_CHARACTER) // for Lucas PK Thunder when reflected
-    add_preload(Character.id.YLINK, File.YLINK_BOOMERANG_HITBOX)
-    add_preload(Character.id.YLINK, File.YLINK_MAIN) // for Bombchu
-    add_preload(Character.id.DRM, File.DRM_PROJECTILE_DATA)
-    add_preload(Character.id.DRL, File.DRM_PROJECTILE_DATA)
-    add_preload(Character.id.DSAMUS, File.DSAMUS_SECONDARY) // charge shot hitbox
-    add_preload(Character.id.PIANO, File.PIANO_PROJECTILE_HITBOX)
-    add_preload(Character.id.WOLF, File.WOLF_PROJECTILE_HITBOX)
-    add_preload(Character.id.CONKER, File.CONKER_GRENADE_PROJECTILE_HITBOX)
-    add_preload(Character.id.CONKER, File.CONKER_NUT_PROJECTILE_HITBOX)
-    add_preload(Character.id.MTWO, File.MTWO_SBALL_PROJECTILE_HITBOX)
-    add_preload(Character.id.SHEIK, File.SHEIK_PROJECTILE_HITBOX)
-    add_preload(Character.id.MARINA, File.MARINA_GEM_HITBOX)
-    add_preload(Character.id.DEDEDE, File.WADDLE_DEE_INFO)
-    add_preload(Character.id.GOEMON, File.GOEMON_RYO_HITBOX)
-    add_preload(Character.id.GOEMON, File.GOEMON_CLOUD_INFO)
-    add_preload(Character.id.BANJO, File.KAZOOIE_EGG_INFO)
-    add_preload(Character.id.SLIPPY, File.SLIPPY_LASER_HITBOX)
-    add_preload(Character.id.PEPPY, File.PEPPY_LASER_HITBOX)
-    add_preload(Character.id.PEPPY, File.PEPPY_GRENADE_HITBOX)
-    add_preload(Character.id.DRAGONKING, 0x15B) // Pikachu FSMash GFX & Dragon Ball GFX
-    add_preload(Character.id.PIKACHU, 0x15B) // Pikachu FSMash GFX & Dragon Ball GFX
-    add_preload(Character.id.NPIKACHU, 0x15B) // Pikachu FSMash GFX & Dragon Ball GFX
-    add_preload(Character.id.JPIKA, 0x15B) // Pikachu FSMash GFX & Dragon Ball GFX
-    add_preload(Character.id.EPIKA, 0x15B) // Pikachu FSMash GFX & Dragon Ball GFX
-    add_preload(Character.id.PEACH, File.PEACH_TURNIP_INFO)
-    add_preload(Character.id.LANKY, File.LANKY_PROJECTILE_HITBOX)
-    add_preload(Character.id.SONIC, File.SONIC_SPRING_HITBOX)
-    add_preload(Character.id.SSONIC, File.SONIC_SPRING_HITBOX)
-    // These can cause crashes when characters share move set/gfx files
-    // Mario-based characters
-    add_preload(Character.id.MARIO, 0x0CA) // Mario move set
-    add_preload(Character.id.JMARIO, 0x0CA) // Mario move set
-    add_preload(Character.id.NMARIO, 0x0CA) // Mario move set
-    add_preload(Character.id.METAL, 0x0CA) // Mario move set
-    add_preload(Character.id.DRM, 0x0CA) // Mario move set
-    add_preload(Character.id.NDRM, 0x0CA) // Mario move set
-    add_preload(Character.id.WARIO, 0x0CA) // Mario move set
-    add_preload(Character.id.NWARIO, 0x0CA) // Mario move set
-    add_preload(Character.id.PIANO, 0x0CA) // Mario move set
-    add_preload(Character.id.GOEMON, 0x0CA) // Mario move set
-    add_preload(Character.id.NGOEMON, 0x0CA) // Mario move set
-    add_preload(Character.id.CRASH, 0x0CA) // Mario move set
-    add_preload(Character.id.NCRASH, 0x0CA) // Mario move set
-    add_preload(Character.id.LANKY, 0x0CA) // Mario move set
-    // DK-based characters
-    add_preload(Character.id.DK, 0x0D4) // DK move set
-    add_preload(Character.id.JDK, 0x0D4) // DK move set
-    add_preload(Character.id.NDK, 0x0D4) // DK move set
-    add_preload(Character.id.GDK, 0x0D4) // DK move set
-    // Fox-based characters
-    add_preload(Character.id.FOX, 0x0D0) // Fox move set
-    add_preload(Character.id.NFOX, 0x0D0) // Fox move set
-    add_preload(Character.id.JFOX, 0x0D0) // Fox move set
-    add_preload(Character.id.FALCO, 0x0D0) // Fox move set
-    add_preload(Character.id.NFALCO, 0x0D0) // Fox move set
-    add_preload(Character.id.WOLF, 0x0D0) // Fox move set
-    add_preload(Character.id.NWOLF, 0x0D0) // Fox move set
-    add_preload(Character.id.CONKER, 0x0D0) // Fox move set
-    add_preload(Character.id.NCONKER, 0x0D0) // Fox move set
-    add_preload(Character.id.SONIC, 0x0D0) // Fox move set
-    add_preload(Character.id.NSONIC, 0x0D0) // Fox move set
-    add_preload(Character.id.SSONIC, 0x0D0) // Fox move set
-    add_preload(Character.id.PEPPY, 0x0D0) // Fox move set
-    add_preload(Character.id.SLIPPY, 0x0D0) // Fox move set
-    add_preload(Character.id.PEACH, 0x0D0) // Fox move set
-    add_preload(Character.id.NPEACH, 0x0D0) // Fox move set
-    add_preload(Character.id.FOX, 0x15A) // Fox Reflector GFX
-    add_preload(Character.id.JFOX, 0x15A) // Fox Reflector GFX
-    add_preload(Character.id.FALCO, 0x15A) // Fox Reflector GFX
-    // add_preload(Character.id.NFALCO, 0x15A) // Fox Reflector GFX (not used)
-    add_preload(Character.id.PEPPY, 0x15A) // Fox Reflector GFX
-    // Samus-based characters
-    add_preload(Character.id.SAMUS, 0x0D8) // Samus move set
-    add_preload(Character.id.ESAMUS, 0x0D8) // Samus move set
-    add_preload(Character.id.JSAMUS, 0x0D8) // Samus move set
-    add_preload(Character.id.DSAMUS, 0x0D8) // Samus move set
-    add_preload(Character.id.NDSAMUS, 0x0D8) // Samus move set
-    // Luigi-based characters
-    add_preload(Character.id.LUIGI, 0x0DC) // Luigi move set
-    add_preload(Character.id.JLUIGI, 0x0DC) // Luigi move set
-    add_preload(Character.id.NLUIGI, 0x0DC) // Luigi move set
-    add_preload(Character.id.MLUIGI, 0x0DC) // Luigi move set
-    add_preload(Character.id.DRL, 0x0DC) // Luigi move set
-    // Link-based characters
-    add_preload(Character.id.LINK, 0x0E0) // Link move set
-    add_preload(Character.id.JLINK, 0x0E0) // Link move set
-    add_preload(Character.id.ELINK, 0x0E0) // Link move set
-    add_preload(Character.id.YLINK, 0x0E0) // Link move set
-    add_preload(Character.id.NYLINK, 0x0E0) // Link move set
-    // Yoshi-based characters
-    add_preload(Character.id.YOSHI, 0x0F6) // Yoshi move set
-    add_preload(Character.id.NYOSHI, 0x0F6) // Yoshi move set
-    add_preload(Character.id.JYOSHI, 0x0F6) // Yoshi move set
-    add_preload(Character.id.BOWSER, 0x0F6) // Yoshi move set
-    add_preload(Character.id.NBOWSER, 0x0F6) // Yoshi move set
-    add_preload(Character.id.GBOWSER, 0x0F6) // Yoshi move set
-    add_preload(Character.id.MTWO, 0x0F6) // Yoshi move set
-    add_preload(Character.id.NMTWO, 0x0F6) // Yoshi move set
-    // Captain Falcon-based characters
-    add_preload(Character.id.FALCON, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NFALCON, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.JFALCON, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.GND, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NGND, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.MARTH, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NMARTH, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.SANDBAG, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.SHEIK, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NSHEIK, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.MARINA, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NMARINA, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.DEDEDE, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NDEDEDE, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.BANJO, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.NBANJO, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.DRAGONKING, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.ROY, 0x0EB) // Captain Falcon move set
-    add_preload(Character.id.FALCON, 0x14D) // Captain Falcon punch gfx
-    add_preload(Character.id.JFALCON, 0x14D) // Captain Falcon punch gfx
-    // add_preload(Character.id.DRAGONKING, 0x14D) // Captain Falcon punch gfx (not used)
-    // add_preload(Character.id.SANDBAG, 0x14D) // Captain Falcon punch gfx (not used)
-    add_preload(Character.id.FALCON, 0x15E) // Captain Falcon kick gfx
-    add_preload(Character.id.JFALCON, 0x15E) // Captain Falcon kick gfx
-    // add_preload(Character.id.DRAGONKING, 0x15E) // Captain Falcon kick gfx (not used)
-    // add_preload(Character.id.SANDBAG, 0x15E) // Captain Falcon kick gfx (not used)
-    add_preload(Character.id.GND, File.GND_PUNCH_GRAPHIC) // Ganondorf punch gfx
-    // add_preload(Character.id.NGND, File.GND_PUNCH_GRAPHIC) // Ganondorf punch gfx (not used, so covered by GND)
-    add_preload(Character.id.GND, File.GND_ENTRY_KICK) // Ganondorf kick gfx
-    // add_preload(Character.id.NGND, File.GND_ENTRY_KICK) // Ganondorf kick gfx (not used, so covered by GND)
-    // Kirby-based characters
-    add_preload(Character.id.KIRBY, 0x0E4) // Kirby move set
-    add_preload(Character.id.NKIRBY, 0x0E4) // Kirby move set
-    add_preload(Character.id.JKIRBY, 0x0E4) // Kirby move set
-    add_preload(Character.id.KIRBY, 0x15C) // Kirby USP gfx
-    add_preload(Character.id.JKIRBY, 0x15C) // Kirby USP gfx
-    // Pikachu-based characters
-    add_preload(Character.id.PIKACHU, 0x0F2) // Pikachu move set
-    add_preload(Character.id.NPIKACHU, 0x0F2) // Pikachu move set
-    add_preload(Character.id.JPIKA, 0x0F2) // Pikachu move set
-    add_preload(Character.id.EPIKA, 0x0F2) // Pikachu move set
-    add_preload(Character.id.PIKACHU, 0x156) // Pikachu lightning
-    add_preload(Character.id.JPIKA, 0x156) // Pikachu lightning
-    add_preload(Character.id.EPIKA, 0x156) // Pikachu lightning
-    // Jigglypuff-based characters
-    add_preload(Character.id.PUFF, 0x0E8) // Jigglypuff move set
-    add_preload(Character.id.NPUFF, 0x0E8) // Jigglypuff move set
-    add_preload(Character.id.EPUFF, 0x0E8) // Jigglypuff move set
-    add_preload(Character.id.JPUFF, 0x0E8) // Jigglypuff move set
-    add_preload(Character.id.PUFF, 0x15F) // Jigglypuff sing gfx
-    add_preload(Character.id.EPUFF, 0x15F) // Jigglypuff sing gfx
-    add_preload(Character.id.JPUFF, 0x15F) // Jigglypuff sing gfx
-    // Ness-based characters
-    add_preload(Character.id.NESS, 0x0EE) // Ness move set
-    add_preload(Character.id.NNESS, 0x0EE) // Ness move set
-    add_preload(Character.id.JNESS, 0x0EE) // Ness move set
-    add_preload(Character.id.LUCAS, 0x0EE) // Ness move set
-    add_preload(Character.id.NLUCAS, 0x0EE) // Ness move set
-    add_preload(Character.id.NESS, 0x160) // Ness Psy Magnet
-    add_preload(Character.id.JNESS, 0x160) // Ness Psy Magnet
-    add_preload(Character.id.LUCAS, 0x160) // Ness Psy Magnet
-    // add_preload(Character.id.NLUCAS, 0x160) // Ness Psy Magnet (not used)
-
-    process_preloads()
+    // The active recovered roster preload implementation owns its own table.
 
     // @ Description
     // Runs when entering the CSS
-    scope before_css_setup_: {
-        addiu   sp, sp, -0x0010             // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
+}
+include "Unified/Wanted/WantedCSSPrimaryTitle.asm"
+fill 0x2B8, 0 // original header-to-planner zero padding
+include "Unified/VersusMode/ModeResidentTail.asm"
+scope TagTeam {
+    K76_ACTIVE_SLOT:
+    db -1, -1, -1, -1
+    K76_SAVED_DAMAGE:
+    fill 4 * 6 * 4                     // four short queues, six damage words
+    K76_PENDING_DAMAGE_SLOT:
+    db -1, -1, -1, -1
+    K76_PENDING_DAMAGE_TICKS:
+    fill 4
+    if pc() - K76_ACTIVE_SLOT != 0x6C {
+        error "K76 short queue storage size mismatch"
+    }
+}
+scope K76TagRuntimeStorage {
+    legacy_queue_storage: // Existing start of the original queue reservation.
+    fill 0x188, 0
+    historical_icon_cache:
+    fill 0x12D0, 0
+}
+include "Unified/BattleRoyale/P6/PrivateDashState.asm"
+fill 0x1C6C, 0 // original unused state-to-boss-table gap
+scope SinglePlayerModes {
+    mh_context_dispatch_table:
+    include "SinglePlayer/MasterHandFloorContextTable.asm"
+    dw SinglePlayerModes.one_player_boss_return
+    dw SinglePlayerModes.one_player_boss_restore_object_state - 8 // Existing native continuation, ownership unresolved
+    dw K76ResidualRoutines.continue_native_null_owner_path + 12 // Existing native continuation, ownership unresolved
+    dw SinglePlayerModes.one_player_boss_check_fighter
+    dw SinglePlayerModes.one_player_boss_deferred_revival_entry
+    dw K76ResidualRoutines.boss_floor_adjustment_
+}
+fill 4, 0 // original table alignment
+// Recovered native file preload list used by Tag Team roster setup.
+// Entries are indexed by Character.id and contain zero-terminated file IDs.
+// Preserve separate lists even when contents are equal. Temporary placements.
+scope K76TagRosterPreloads {
+    character_files:
+    dw files_mario // MARIO
+    dw files_fox // FOX
+    dw files_donkey // DONKEY
+    dw files_samus // SAMUS
+    dw files_luigi // LUIGI
+    dw files_link // LINK
+    dw files_yoshi // YOSHI
+    dw files_captain // CAPTAIN
+    dw files_kirby // KIRBY
+    dw files_pikachu // PIKACHU
+    dw files_jiggly // JIGGLY
+    dw files_ness // NESS
+    dw files_boss // BOSS
+    dw files_metal // METAL
+    dw files_nmario // NMARIO
+    dw files_nfox // NFOX
+    dw files_ndonkey // NDONKEY
+    dw OS.NULL // NSAMUS
+    dw files_nluigi // NLUIGI
+    dw OS.NULL // NLINK
+    dw files_nyoshi // NYOSHI
+    dw files_ncaptain // NCAPTAIN
+    dw files_nkirby // NKIRBY
+    dw files_npikachu // NPIKACHU
+    dw files_njiggly // NJIGGLY
+    dw files_nness // NNESS
+    dw files_gdonkey // GDONKEY
+    dw OS.NULL // RANDOM
+    dw OS.NULL // NONE
+    dw files_falco // FALCO
+    dw files_gnd // GND
+    dw files_ylink // YLINK
+    dw files_drm // DRM
+    dw files_wario // WARIO
+    dw files_dsamus // DSAMUS
+    dw files_elink // ELINK
+    dw files_jsamus // JSAMUS
+    dw files_jness // JNESS
+    dw files_lucas // LUCAS
+    dw files_jlink // JLINK
+    dw files_jfalcon // JFALCON
+    dw files_jfox // JFOX
+    dw files_jmario // JMARIO
+    dw files_jluigi // JLUIGI
+    dw files_jdk // JDK
+    dw files_epika // EPIKA
+    dw files_jpuff // JPUFF
+    dw files_epuff // EPUFF
+    dw files_jkirby // JKIRBY
+    dw files_jyoshi // JYOSHI
+    dw files_jpika // JPIKA
+    dw files_esamus // ESAMUS
+    dw files_bowser // BOWSER
+    dw files_gbowser // GBOWSER
+    dw files_piano // PIANO
+    dw files_wolf // WOLF
+    dw files_conker // CONKER
+    dw files_mtwo // MTWO
+    dw files_marth // MARTH
+    dw files_sonic // SONIC
+    dw files_sandbag // SANDBAG
+    dw files_ssonic // SSONIC
+    dw files_sheik // SHEIK
+    dw files_marina // MARINA
+    dw files_dedede // DEDEDE
+    dw files_goemon // GOEMON
+    dw files_peppy // PEPPY
+    dw files_slippy // SLIPPY
+    dw files_banjo // BANJO
+    dw files_mluigi // MLUIGI
+    dw OS.NULL // EBI
+    dw files_dragonking // DRAGONKING
+    dw files_crash // CRASH
+    dw files_peach // PEACH
+    dw files_roy // ROY
+    dw files_drl // DRL
+    dw files_lanky // LANKY
+    dw files_nwario // NWARIO
+    dw files_nlucas // NLUCAS
+    dw files_nbowser // NBOWSER
+    dw files_nwolf // NWOLF
+    dw files_ndrm // NDRM
+    dw files_nsonic // NSONIC
+    dw files_nsheik // NSHEIK
+    dw files_nmarina // NMARINA
+    dw files_nfalco // NFALCO
+    dw files_ngnd // NGND
+    dw files_ndsamus // NDSAMUS
+    dw files_nmarth // NMARTH
+    dw files_nmtwo // NMTWO
+    dw files_ndedede // NDEDEDE
+    dw files_nylink // NYLINK
+    dw files_ngoemon // NGOEMON
+    dw files_nconker // NCONKER
+    dw files_nbanjo // NBANJO
+    dw files_npeach // NPEACH
+    dw files_ncrash // NCRASH
 
-        li      at, Global.vs.game_mode     // at = game_mode address
-        lli     t0, 0x0003                  // t0 = TIMED STOCK
-        sb      t0, 0x0000(at)              // set game mode to TIMED STOCK
-        li      at, 0x8013BDAC              // at = game_mode address
-        sw      t0, 0x0000(at)              // set game mode to TIMED STOCK
+    files_mario:
+    dh 204, 202, 0 // MARIO; 0 terminates list
 
-        li      at, Global.vs.stocks        // at = stocks address
-        OS.read_word(stocks, t0)            // t0 = Tag Team stocks
-        sb      t0, 0x0000(at)              // set stocks
-        li      at, 0x8013BD80              // at = stocks address
-        sw      t0, 0x0000(at)              // set stocks
+    OS.align(4)
+    files_fox:
+    dh 210, 315, 208, 346, 0 // FOX; 0 terminates list
 
-        li      at, Global.vs.teams         // at = teams address
-        OS.read_word(teams, t0)             // t0 = Tag Team teams
-        sb      t0, 0x0000(at)              // set teams
-        li      at, 0x8013BDA8              // at = teams address
-        sw      t0, 0x0000(at)              // set teams
+    OS.align(4)
+    files_donkey:
+    dh 212, 0 // DONKEY; 0 terminates list
 
-        li      at, 0x8013B7C8              // at = title offsets (first is ffa, second is teams)
-        lli     t9, 0x2738                  // t9 = offset to "Tag Team" image
-        sw      t9, 0x0000(at)              // set ffa offset
-        sw      t9, 0x0004(at)              // set teams offset
+    files_samus:
+    dh 218, 349, 216, 0 // SAMUS; 0 terminates list
 
-        li      at, StockMode.stockmode_table // at = stockmode_table address
-        li      t1, stockmode_table         // t1 = Tag Team stockmode_table address
-        lw      t0, 0x0000(t1)              // t0 = Tag Team stockmode_table p1
-        sw      t0, 0x0000(at)              // set stockmode_table p1
-        lw      t0, 0x0004(t1)              // t0 = Tag Team stockmode_table p2
-        sw      t0, 0x0004(at)              // set stockmode_table p2
-        lw      t0, 0x0008(t1)              // t0 = Tag Team stockmode_table p3
-        sw      t0, 0x0008(at)              // set stockmode_table p3
-        lw      t0, 0x000C(t1)              // t0 = Tag Team stockmode_table p4
-        sw      t0, 0x000C(at)              // set stockmode_table p4
+    files_luigi:
+    dh 222, 220, 0 // LUIGI; 0 terminates list
 
-        li      at, StockMode.stock_count_table // at = stock_count_table address
-        OS.read_word(stock_count_table, t0) // t0 = Tag Team stock_count_table
-        sw      t0, 0x0000(at)              // set stock_count_table
+    OS.align(4)
+    files_link:
+    dh 225, 226, 224, 0 // LINK; 0 terminates list
 
-        // only reset previous_stock_count_table if coming from menu
-        OS.read_byte(Global.previous_screen, at) // at = current screen
-        lli     t0, Global.screen.VS_GAME_MODE_MENU
-        bne     at, t0, _set_chars          // if not coming from menu, skip
+    files_yoshi:
+    dh 339, 246, 0 // YOSHI; 0 terminates list
+
+    OS.align(4)
+    files_captain:
+    dh 235, 333, 350, 0 // CAPTAIN; 0 terminates list
+
+    files_kirby:
+    dh 2701, 5427, 230, 3099, 315, 228, 348, 0 // KIRBY; 0 terminates list
+
+    files_pikachu:
+    dh 244, 347, 242, 342, 0 // PIKACHU; 0 terminates list
+
+    OS.align(4)
+    files_jiggly:
+    dh 232, 351, 0 // JIGGLY; 0 terminates list
+
+    OS.align(4)
+    files_ness:
+    dh 240, 335, 238, 352, 0 // NESS; 0 terminates list
+
+    OS.align(4)
+    files_metal:
+    dh 204, 202, 0 // METAL; 0 terminates list
+
+    OS.align(4)
+    files_nmario:
+    dh 202, 0 // NMARIO; 0 terminates list
+
+    files_nfox:
+    dh 208, 0 // NFOX; 0 terminates list
+
+    files_ndonkey:
+    dh 212, 0 // NDONKEY; 0 terminates list
+
+    files_nluigi:
+    dh 220, 0 // NLUIGI; 0 terminates list
+
+    files_nyoshi:
+    dh 246, 0 // NYOSHI; 0 terminates list
+
+    files_ncaptain:
+    dh 235, 0 // NCAPTAIN; 0 terminates list
+
+    files_nkirby:
+    dh 228, 0 // NKIRBY; 0 terminates list
+
+    files_npikachu:
+    dh 347, 242, 0 // NPIKACHU; 0 terminates list
+
+    OS.align(4)
+    files_njiggly:
+    dh 232, 0 // NJIGGLY; 0 terminates list
+
+    files_nness:
+    dh 238, 0 // NNESS; 0 terminates list
+
+    files_gdonkey:
+    dh 212, 0 // GDONKEY; 0 terminates list
+
+    files_falco:
+    dh 208, 346, 0 // FALCO; 0 terminates list
+
+    OS.align(4)
+    files_gnd:
+    dh 235, 2222, 2223, 0 // GND; 0 terminates list
+
+    files_ylink:
+    dh 2226, 2225, 224, 0 // YLINK; 0 terminates list
+
+    files_drm:
+    dh 2159, 202, 0 // DRM; 0 terminates list
+
+    OS.align(4)
+    files_wario:
+    dh 202, 0 // WARIO; 0 terminates list
+
+    files_dsamus:
+    dh 2261, 216, 0 // DSAMUS; 0 terminates list
+
+    OS.align(4)
+    files_elink:
+    dh 2324, 226, 224, 0 // ELINK; 0 terminates list
+
+    files_jsamus:
+    dh 218, 349, 216, 0 // JSAMUS; 0 terminates list
+
+    files_jness:
+    dh 2325, 335, 238, 352, 0 // JNESS; 0 terminates list
+
+    OS.align(4)
+    files_lucas:
+    dh 2329, 2328, 238, 352, 0 // LUCAS; 0 terminates list
+
+    OS.align(4)
+    files_jlink:
+    dh 2412, 226, 224, 0 // JLINK; 0 terminates list
+
+    files_jfalcon:
+    dh 235, 333, 350, 0 // JFALCON; 0 terminates list
+
+    files_jfox:
+    dh 2416, 315, 315, 208, 346, 0 // JFOX; 0 terminates list
+
+    files_jmario:
+    dh 2424, 202, 0 // JMARIO; 0 terminates list
+
+    OS.align(4)
+    files_jluigi:
+    dh 2425, 220, 0 // JLUIGI; 0 terminates list
+
+    OS.align(4)
+    files_jdk:
+    dh 212, 0 // JDK; 0 terminates list
+
+    files_epika:
+    dh 244, 347, 242, 342, 0 // EPIKA; 0 terminates list
+
+    OS.align(4)
+    files_jpuff:
+    dh 232, 351, 0 // JPUFF; 0 terminates list
+
+    OS.align(4)
+    files_epuff:
+    dh 232, 351, 0 // EPUFF; 0 terminates list
+
+    OS.align(4)
+    files_jkirby:
+    dh 2701, 5427, 230, 3099, 315, 228, 348, 0 // JKIRBY; 0 terminates list
+
+    files_jyoshi:
+    dh 339, 246, 0 // JYOSHI; 0 terminates list
+
+    OS.align(4)
+    files_jpika:
+    dh 2440, 347, 242, 342, 0 // JPIKA; 0 terminates list
+
+    OS.align(4)
+    files_esamus:
+    dh 218, 349, 216, 0 // ESAMUS; 0 terminates list
+
+    files_bowser:
+    dh 339, 246, 0 // BOWSER; 0 terminates list
+
+    OS.align(4)
+    files_gbowser:
+    dh 339, 246, 0 // GBOWSER; 0 terminates list
+
+    OS.align(4)
+    files_piano:
+    dh 2715, 202, 0 // PIANO; 0 terminates list
+
+    OS.align(4)
+    files_wolf:
+    dh 2906, 208, 0 // WOLF; 0 terminates list
+
+    OS.align(4)
+    files_conker:
+    dh 3124, 3104, 208, 0 // CONKER; 0 terminates list
+
+    files_mtwo:
+    dh 3270, 246, 0 // MTWO; 0 terminates list
+
+    OS.align(4)
+    files_marth:
+    dh 235, 0 // MARTH; 0 terminates list
+
+    files_sonic:
+    dh 3535, 208, 0 // SONIC; 0 terminates list
+
+    OS.align(4)
+    files_sandbag:
+    dh 235, 0 // SANDBAG; 0 terminates list
+
+    files_ssonic:
+    dh 3535, 208, 0 // SSONIC; 0 terminates list
+
+    OS.align(4)
+    files_sheik:
+    dh 3695, 235, 0 // SHEIK; 0 terminates list
+
+    OS.align(4)
+    files_marina:
+    dh 4058, 235, 0 // MARINA; 0 terminates list
+
+    OS.align(4)
+    files_dedede:
+    dh 4096, 235, 0 // DEDEDE; 0 terminates list
+
+    OS.align(4)
+    files_goemon:
+    dh 4304, 4351, 202, 0 // GOEMON; 0 terminates list
+
+    files_peppy:
+    dh 4365, 4407, 208, 346, 0 // PEPPY; 0 terminates list
+
+    OS.align(4)
+    files_slippy:
+    dh 4359, 208, 0 // SLIPPY; 0 terminates list
+
+    OS.align(4)
+    files_banjo:
+    dh 4655, 235, 0 // BANJO; 0 terminates list
+
+    OS.align(4)
+    files_mluigi:
+    dh 222, 220, 0 // MLUIGI; 0 terminates list
+
+    OS.align(4)
+    files_dragonking:
+    dh 347, 235, 0 // DRAGONKING; 0 terminates list
+
+    OS.align(4)
+    files_crash:
+    dh 202, 0 // CRASH; 0 terminates list
+
+    files_peach:
+    dh 5143, 208, 0 // PEACH; 0 terminates list
+
+    OS.align(4)
+    files_roy:
+    dh 235, 0 // ROY; 0 terminates list
+
+    files_drl:
+    dh 2159, 220, 0 // DRL; 0 terminates list
+
+    OS.align(4)
+    files_lanky:
+    dh 5382, 202, 0 // LANKY; 0 terminates list
+
+    OS.align(4)
+    files_nwario:
+    dh 202, 0 // NWARIO; 0 terminates list
+
+    files_nlucas:
+    dh 238, 0 // NLUCAS; 0 terminates list
+
+    files_nbowser:
+    dh 339, 246, 0 // NBOWSER; 0 terminates list
+
+    OS.align(4)
+    files_nwolf:
+    dh 208, 0 // NWOLF; 0 terminates list
+
+    files_ndrm:
+    dh 202, 0 // NDRM; 0 terminates list
+
+    files_nsonic:
+    dh 208, 0 // NSONIC; 0 terminates list
+
+    files_nsheik:
+    dh 235, 0 // NSHEIK; 0 terminates list
+
+    files_nmarina:
+    dh 235, 0 // NMARINA; 0 terminates list
+
+    files_nfalco:
+    dh 208, 0 // NFALCO; 0 terminates list
+
+    files_ngnd:
+    dh 235, 0 // NGND; 0 terminates list
+
+    files_ndsamus:
+    dh 216, 0 // NDSAMUS; 0 terminates list
+
+    files_nmarth:
+    dh 235, 0 // NMARTH; 0 terminates list
+
+    files_nmtwo:
+    dh 246, 0 // NMTWO; 0 terminates list
+
+    files_ndedede:
+    dh 235, 0 // NDEDEDE; 0 terminates list
+
+    files_nylink:
+    dh 224, 0 // NYLINK; 0 terminates list
+
+    files_ngoemon:
+    dh 202, 0 // NGOEMON; 0 terminates list
+
+    files_nconker:
+    dh 208, 0 // NCONKER; 0 terminates list
+
+    files_nbanjo:
+    dh 235, 0 // NBANJO; 0 terminates list
+
+    files_npeach:
+    dh 208, 0 // NPEACH; 0 terminates list
+
+    files_ncrash:
+    dh 202, 0 // NCRASH; 0 terminates list
+
+// Existing implementation emitted in sequential recovered resident source.
+}
+scope TagTeam {
+    // Existing K76 CSS, match, and roster/heap setup. Single native source owner.
+    before_css_setup_:
+        addiu sp, sp, -0x10
+        sw ra, 0x4(sp)
+        lui at, ((Global.vs.game_mode) >> 16)
+        ori at, at, (Global.vs.game_mode & 0xFFFF)
+        ori t0, r0, 0x3
+        sb t0, 0x0(at)
+        lui at, 0x8013
+        ori at, at, 0xbdac
+        sw t0, 0x0(at)
+        lui at, ((Global.vs.stocks) >> 16)
+        ori at, at, (Global.vs.stocks & 0xFFFF)
+        lui t0, ((TagTeam.stocks + 0x8000) >> 16)
+        lw t0, TagTeam.stocks & 0xFFFF(t0)
+        sb t0, 0x0(at)
+        lui at, 0x8013
+        ori at, at, 0xbd80
+        sw t0, 0x0(at)
+        lui at, ((Global.vs.teams) >> 16)
+        ori at, at, (Global.vs.teams & 0xFFFF)
+        lui t0, ((TagTeam.teams + 0x8000) >> 16)
+        lw t0, TagTeam.teams & 0xFFFF(t0)
+        sb t0, 0x0(at)
+        lui at, 0x8013
+        ori at, at, 0xbda8
+        sw t0, 0x0(at)
+        lui at, 0x8013
+        ori at, at, 0xb7c8
+        j K76NativeMatchHistory.tag_tug_title_resource_selection_
         nop
-
-        li      at, StockMode.previous_stock_count_table // at = previous_stock_count_table address
-        OS.read_word(previous_stock_count_table, t0) // t0 = Tag Team previous_stock_count_table
-        sw      t0, 0x0000(at)              // set previous_stock_count_table
-
-        _set_chars:
-        li      at, CharacterSelect.random_char_flag_vs
-        sw      r0, 0x0000(at)              // clear the random_char_flag_vs (we rely on the queues)
-        // s2 = VS match info
-        li      t8, current_slot
-        li      t7, character_queues
-        or      t5, s2, r0                  // t5 = VS match info
-        lli     at, 0x0000                  // at = port_id
-        lli     t6, 0x0002                  // t6 = player type NA
-        _loop:
-        lli     t4, Character.id.NONE
-        addu    t2, t8, at                  // t2 = address of current slot
-        lbu     t1, 0x0000(t2)              // t1 = current slot
-        jal     css.get_stock_count_        // v0 = stock count for port
-        or      a0, at, r0
-        slt     a0, v0, t1                  // a0 = 1 if stock count is lower than current slot
-        bnezl   a0, pc() + 8                // if stock count is lower than current slot, update current slot
-        or      t1, v0, r0                  // t1 = updated current slot
-        sb      t1, 0x0000(t2)              // update current slot
-        sll     t1, t1, 0x0002              // t1 = offset to slot
-        addu    t2, t7, t1                  // t2 = slot
-        lbu     t3, 0x0022(t5)              // t3 = player type (0 - HMN, 1 - CPU, 2 - NA)
-        beq     t3, t6, _set_na_to_none     // if NA, don't set char_id
-        lbu     t3, 0x0000(t2)              // t3 = current slot's char_id
-        sb      t3, 0x0023(t5)              // set char_id
-        bne     t3, t4, _set_costume        // if char_id is not NONE, set costume and shade
-        lbu     t3, 0x0022(t5)              // t3 = player type (0 - HMN, 1 - CPU, 2 - NA)
-        bnezl   t3, _next                   // if not HMN, set it to NA
-        sb      t6, 0x0022(t5)              // set to NA
-
-        _set_costume:
-        lbu     t3, 0x0000(t2)              // t3 = current slot's char_id
-        lli     t4, Character.id.PLACEHOLDER // t4 = RANDOM
-        bne     t3, t4, _set_costume_from_slot // if not RANDOM, then update from slot
-        nop                                 // otherwise set costume and shade to default for RANDOM
-        sb      r0, 0x0026(t5)              // set default costume
-        b       _next
-        sb      r0, 0x0027(t5)              // set default shade
-
-        _set_costume_from_slot:
-        lbu     t3, 0x0001(t2)              // t3 = current slot's costume_id
-        sb      t3, 0x0026(t5)              // set costume_id
-        lbu     t3, 0x0002(t2)              // t3 = current slot's shade
-        b       _next
-        sb      t3, 0x0027(t5)              // set shade
-
-        _set_na_to_none:
-        sb      t4, 0x0023(t5)              // set char_id to NONE when type is NA
-
-        _next:
-        sltiu   t0, at, 0x0003              // t0 = 1 if more players to loop over
-        addiu   t5, t5, 0x0074              // t5 = next match info player block
-        addiu   t7, t7, 0x0018              // t7 = next character queue
-        bnez    t0, _loop                   // loop over all players
-        addiu   at, at, 0x0001              // at = next port_id
-
-        lw      ra, 0x0004(sp)              // restore registers
-        jr      ra
-        addiu   sp, sp, 0x0010              // deallocate stack space
+        nop
+        resume_tag_stockmode_table_copy:
+        lui at, (StockMode.stockmode_table >> 16)
+        ori at, at, (StockMode.stockmode_table & 0xFFFF)
+        lui t1, (TagTeam.stockmode_table >> 16)
+        ori t1, t1, (TagTeam.stockmode_table & 0xFFFF)
+        lw t0, 0x0(t1)
+        sw t0, 0x0(at)
+        lw t0, 0x4(t1)
+        sw t0, 0x4(at)
+        lw t0, 0x8(t1)
+        sw t0, 0x8(at)
+        lw t0, 0xc(t1)
+        sw t0, 0xc(at)
+        lui at, (StockMode.stock_count_table >> 16)
+        ori at, at, (StockMode.stock_count_table & 0xFFFF)
+        lui t0, ((TagTeam.stock_count_table + 0x8000) >> 16)
+        lw t0, TagTeam.stock_count_table & 0xFFFF(t0)
+        sw t0, 0x0(at)
+        lui at, ((Global.previous_screen + 0x8000) >> 16)
+        lb at, Global.previous_screen & 0xFFFF(at)
+        ori t0, r0, 0x9
+        bne at, t0, css_reset_random_flag_and_slot_scan
+        nop
+        lui at, (StockMode.previous_stock_count_table >> 16)
+        ori at, at, (StockMode.previous_stock_count_table & 0xFFFF)
+        lui t0, ((TagTeam.previous_stock_count_table + 0x8000) >> 16)
+        lw t0, TagTeam.previous_stock_count_table & 0xFFFF(t0)
+        sw t0, 0x0(at)
+    css_reset_random_flag_and_slot_scan:
+        lui at, (CharacterSelect.random_char_flag_vs >> 16)
+        ori at, at, (CharacterSelect.random_char_flag_vs & 0xFFFF)
+        sw r0, 0x0(at)
+        lui t8, (TagTeam.current_slot >> 16)
+        ori t8, t8, (TagTeam.current_slot & 0xFFFF)
+        lui t7, (TagTeam.character_queues >> 16)
+        ori t7, t7, (TagTeam.character_queues & 0xFFFF)
+        or t5, s2, r0
+        ori at, r0, 0x0
+        ori t6, r0, 0x2
+    css_prepare_port_roster_loop:
+        ori t4, r0, 0x1c
+        addu t2, t8, at
+        lbu t1, 0x0(t2)
+        jal TagTeam.css.get_stock_count_
+        or a0, at, r0
+        slt a0, v0, t1
+        bnezl a0, css_store_reserve_slot_and_read_port_status
+        or t1, v0, r0
+    css_store_reserve_slot_and_read_port_status:
+        sb t1, 0x0(t2)
+        sll t1, t1, 0x2
+        addu t2, t7, t1
+        lbu t3, 0x22(t5)
+        beq t3, t6, css_set_closed_port_character
+        lbu t3, 0x0(t2)
+        sb t3, 0x23(t5)
+        bne t3, t4, css_resolve_queued_character
+        lbu t3, 0x22(t5)
+        bnezl t3, css_advance_port_roster_loop
+        sb t6, 0x22(t5)
+    css_resolve_queued_character:
+        lbu t3, 0x0(t2)
+        ori t4, r0, 0x1b
+        bne t3, t4, css_copy_costume_and_shade
+        nop
+        sb r0, 0x26(t5)
+        b css_advance_port_roster_loop
+        sb r0, 0x27(t5)
+    css_copy_costume_and_shade:
+        lbu t3, 0x1(t2)
+        sb t3, 0x26(t5)
+        lbu t3, 0x2(t2)
+        b css_advance_port_roster_loop
+        sb t3, 0x27(t5)
+    css_set_closed_port_character:
+        sb t4, 0x23(t5)
+    css_advance_port_roster_loop:
+        sltiu t0, at, 0x3
+        addiu t5, t5, 0x74
+        addiu t7, t7, 0x18
+        bnez t0, css_prepare_port_roster_loop
+        addiu at, at, 0x1
+        lw ra, 0x4(sp)
+        jr ra
+        addiu sp, sp, 0x10
+    if pc() - before_css_setup_ != 0x1AC {
+        error "before_css_setup_ recovered size changed"
     }
 
-    // @ Description
-    // Runs before leaving the CSS and going back to VS Mode menu
-    scope leave_css_setup_: {
-        addiu   sp, sp, -0x0010             // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
-
-        li      at, 0x8013BD80              // at = stocks address
-        lw      t0, 0x0000(at)              // t0 = stocks in css stocks picker
-        li      t1, stocks
-        sw      t0, 0x0000(t1)              // save Tag Team stocks
-
-        li      at, 0x8013BDA8              // at = teams address
-        lw      t0, 0x0000(at)              // t0 = teams in css
-        li      t1, teams
-        sw      t0, 0x0000(t1)              // save Tag Team teams
-
-        li      at, StockMode.stockmode_table // at = stockmode_table address
-        li      t1, stockmode_table         // t1 = Tag Team stockmode_table address
-        lw      t0, 0x0000(at)              // t0 = Tag Team stockmode_table p1
-        sw      t0, 0x0000(t1)              // save stockmode_table p1
-        lw      t0, 0x0004(at)              // t0 = Tag Team stockmode_table p2
-        sw      t0, 0x0004(t1)              // save stockmode_table p2
-        lw      t0, 0x0008(at)              // t0 = Tag Team stockmode_table p3
-        sw      t0, 0x0008(t1)              // save stockmode_table p3
-        lw      t0, 0x000C(at)              // t0 = Tag Team stockmode_table p4
-        sw      t0, 0x000C(t1)              // save stockmode_table p4
-
-        OS.read_word(StockMode.stock_count_table, t0) // t0 = stock_count_table
-        li      t1, stock_count_table
-        sw      t0, 0x0000(t1)              // save Tag Team stock_count_table
-
-        OS.read_word(StockMode.previous_stock_count_table, t0) // t0 = previous_stock_count_table
-        li      t1, previous_stock_count_table
-        sw      t0, 0x0000(t1)              // save Tag Team previous_stock_count_table
-
-        // Restore globals
-        li      at, 0x8013BD80              // at = stocks address
-        OS.read_word(VsRemixMenu.global_stocks, t0) // t0 = saved stocks
-        sw      t0, 0x0000(at)              // restore stocks
-
-        li      at, StockMode.stockmode_table // at = stockmode_table address
-        li      t1, VsRemixMenu.global_stockmode_table // t1 = global stockmode_table address
-        lw      t0, 0x0000(t1)              // t0 = global stockmode_table p1
-        sw      t0, 0x0000(at)              // set stockmode_table p1
-        lw      t0, 0x0004(t1)              // t0 = global stockmode_table p2
-        sw      t0, 0x0004(at)              // set stockmode_table p2
-        lw      t0, 0x0008(t1)              // t0 = global stockmode_table p3
-        sw      t0, 0x0008(at)              // set stockmode_table p3
-        lw      t0, 0x000C(t1)              // t0 = global stockmode_table p4
-        sw      t0, 0x000C(at)              // set stockmode_table p4
-
-        li      at, StockMode.stock_count_table // at = stock_count_table
-        OS.read_word(VsRemixMenu.global_stock_count_table, t0) // t0 = saved global_stock_count_table
-        sw      t0, 0x0000(at)              // restore global_stock_count_table
-
-        li      at, StockMode.previous_stock_count_table // at = previous_stock_count_table
-        OS.read_word(VsRemixMenu.global_previous_stock_count_table, t0) // t0 = saved global_previous_stock_count_table
-        sw      t0, 0x0000(at)              // restore global_previous_stock_count_table
-
-        lw      ra, 0x0004(sp)              // restore registers
-        jr      ra
-        addiu   sp, sp, 0x0010              // deallocate stack space
+    // Restore original menu and roster state on exit.
+    leave_css_setup_:
+        addiu sp, sp, -0x10
+        sw ra, 0x4(sp)
+        lui at, 0x8013
+        ori at, at, 0xbd80
+        lw t0, 0x0(at)
+        lui t1, (TagTeam.stocks >> 16)
+        ori t1, t1, (TagTeam.stocks & 0xFFFF)
+        sw t0, 0x0(t1)
+        lui at, 0x8013
+        ori at, at, 0xbda8
+        lw t0, 0x0(at)
+        lui t1, (TagTeam.teams >> 16)
+        ori t1, t1, (TagTeam.teams & 0xFFFF)
+        sw t0, 0x0(t1)
+        lui at, (StockMode.stockmode_table >> 16)
+        ori at, at, (StockMode.stockmode_table & 0xFFFF)
+        lui t1, (TagTeam.stockmode_table >> 16)
+        ori t1, t1, (TagTeam.stockmode_table & 0xFFFF)
+        lw t0, 0x0(at)
+        sw t0, 0x0(t1)
+        lw t0, 0x4(at)
+        sw t0, 0x4(t1)
+        lw t0, 0x8(at)
+        sw t0, 0x8(t1)
+        lw t0, 0xc(at)
+        sw t0, 0xc(t1)
+        lui t0, ((StockMode.stock_count_table + 0x8000) >> 16)
+        lw t0, StockMode.stock_count_table & 0xFFFF(t0)
+        lui t1, (TagTeam.stock_count_table >> 16)
+        ori t1, t1, (TagTeam.stock_count_table & 0xFFFF)
+        sw t0, 0x0(t1)
+        lui t0, ((StockMode.previous_stock_count_table + 0x8000) >> 16)
+        lw t0, StockMode.previous_stock_count_table & 0xFFFF(t0)
+        lui t1, (TagTeam.previous_stock_count_table >> 16)
+        ori t1, t1, (TagTeam.previous_stock_count_table & 0xFFFF)
+        sw t0, 0x0(t1)
+        lui at, 0x8013
+        ori at, at, 0xbd80
+        lui t0, ((VsRemixMenu.global_stocks + 0x8000) >> 16)
+        lw t0, VsRemixMenu.global_stocks & 0xFFFF(t0)
+        sw t0, 0x0(at)
+        lui at, (StockMode.stockmode_table >> 16)
+        ori at, at, (StockMode.stockmode_table & 0xFFFF)
+        lui t1, (VsRemixMenu.global_stockmode_table >> 16)
+        ori t1, t1, (VsRemixMenu.global_stockmode_table & 0xFFFF)
+        lw t0, 0x0(t1)
+        sw t0, 0x0(at)
+        lw t0, 0x4(t1)
+        sw t0, 0x4(at)
+        lw t0, 0x8(t1)
+        sw t0, 0x8(at)
+        lw t0, 0xc(t1)
+        sw t0, 0xc(at)
+        lui at, (StockMode.stock_count_table >> 16)
+        ori at, at, (StockMode.stock_count_table & 0xFFFF)
+        lui t0, ((VsRemixMenu.global_stock_count_table + 0x8000) >> 16)
+        lw t0, VsRemixMenu.global_stock_count_table & 0xFFFF(t0)
+        sw t0, 0x0(at)
+        lui at, (StockMode.previous_stock_count_table >> 16)
+        ori at, at, (StockMode.previous_stock_count_table & 0xFFFF)
+        lui t0, ((VsRemixMenu.global_previous_stock_count_table + 0x8000) >> 16)
+        lw t0, VsRemixMenu.global_previous_stock_count_table & 0xFFFF(t0)
+        sw t0, 0x0(at)
+        lw ra, 0x4(sp)
+        jr ra
+        addiu sp, sp, 0x10
+    if pc() - leave_css_setup_ != 0x108 {
+        error "leave_css_setup_ recovered size changed"
     }
 
-    // @ Description
-    // Runs before leaving the CSS to start a match
-    scope start_match_setup_: {
-        addiu   sp, sp, -0x0020             // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
+    include "Unified/Gameplay/TagTeam/MatchSetup.asm"
 
-        li      at, 0x8013BD80              // at = stocks address
-        li      t0, stocks
-        lw      t1, 0x0000(at)              // t1 = stocks in css stocks picker
-        sw      t1, 0x0000(t0)              // save stocks
-
-        li      at, 0x8013BDA8              // at = teams address
-        li      t0, teams
-        lw      t1, 0x0000(at)              // t1 = teams in css
-        sw      t1, 0x0000(t0)              // save teams
-
-        li      at, 0x8013BDAC              // at = game_mode address
-        lli     t0, 0x0003                  // t0 = TIMED STOCK
-        sw      t0, 0x0000(at)              // set game mode to TIMED STOCK
-
-        li      at, StockMode.stockmode_table // at = stockmode_table address
-        li      t1, stockmode_table         // t1 = Tag Team stockmode_table address
-        lw      t0, 0x0000(at)              // t0 = Tag Team stockmode_table p1
-        sw      t0, 0x0000(t1)              // save stockmode_table p1
-        lw      t0, 0x0004(at)              // t0 = Tag Team stockmode_table p2
-        sw      t0, 0x0004(t1)              // save stockmode_table p2
-        lw      t0, 0x0008(at)              // t0 = Tag Team stockmode_table p3
-        sw      t0, 0x0008(t1)              // save stockmode_table p3
-        lw      t0, 0x000C(at)              // t0 = Tag Team stockmode_table p4
-        sw      t0, 0x000C(t1)              // save stockmode_table p4
-
-        OS.read_word(StockMode.stock_count_table, t0) // t0 = stock_count_table
-        li      t1, stock_count_table
-        sw      t0, 0x0000(t1)              // save Tag Team stock_count_table
-
-        OS.read_word(StockMode.previous_stock_count_table, t0) // t0 = previous_stock_count_table
-        li      t1, previous_stock_count_table
-        sw      t0, 0x0000(t1)              // save Tag Team previous_stock_count_table
-
-        // Loop over all character slots and set randomized char_id for any Randoms
-        li      at, character_queues
-        li      t8, character_queues + (0x4 * 6 * 4) // end of character_queues
-        sw      t8, 0x0008(sp)              // save character_queues end
-        lli     t1, Character.id.PLACEHOLDER
-        lli     t7, 0x0000                  // t7 = slot counter
-        lli     t6, 0x0000                  // t6 = port_id
-        li      t5, CharacterSelect.CSS_PLAYER_STRUCT
-
-        _loop:
-        sw      t7, 0x0010(sp)              // save slot counter
-        sw      t6, 0x0014(sp)              // save port_id
-        sw      t5, 0x0018(sp)              // save css player struct
-        lbu     t0, 0x0000(at)              // t0 = char_id
-        bne     t0, t1, _next               // if not Random, skip
-        sw      at, 0x000C(sp)              // save current slot
-
-        li      a0, CharacterSelect._recent_randoms_lookup.placeholder_port
-        sw      t6, 0x0000(a0)              // store port in flag
-
-        jal     CharacterSelect.get_random_char_id_
+    // Existing Tag Team character selection, queue initialization and resource preparation; contains existing boss dispatch entry.
+    // s0 = native zero-based port; v1 = match record; queue records are four bytes each.
+    // Resolves character ID/costume/shade and initializes state and preloaded character files.
+    // Also contains the historical Master Hand context-table dispatch.
+    use_character_queues_on_load_:
+        lui t9, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t9, VsRemixMenu.vs_mode_flag & 0xFFFF(t9)
+        ori t4, r0, 0x2
+        bne t9, t4, load_queue_native_return
+        sll t9, s0, 0x3
+        sll t4, s0, 0x4
+        addu t9, t9, t4
+        lui t4, (TagTeam.character_queues >> 16)
+        ori t4, t4, (TagTeam.character_queues & 0xFFFF)
+        addu t6, t4, t9
+        lui t9, (StockMode.stockmode_table >> 16)
+        ori t9, t9, (StockMode.stockmode_table & 0xFFFF)
+        sll t0, s0, 0x2
+        addu t9, t9, t0
+        lw t9, 0x0(t9)
+        ori t0, r0, 0x1
+        bne t9, t0, load_queue_resolve_random_character
+        lui t9, (StockMode.previous_stock_count_table >> 16)
+        ori t9, t9, (StockMode.previous_stock_count_table & 0xFFFF)
+        addu t9, t9, s0
+        lb t9, 0x0(t9)
+        bltz t9, load_queue_resolve_random_character
+        lui t0, ((Global.vs.stocks + 0x8000) >> 16)
+        lb t0, Global.vs.stocks & 0xFFFF(t0)
+        subu t9, t0, t9
+        ori t4, r0, 0x6
+        divu t9, t4
+        mfhi t9
+        sll t9, t9, 0x2
+        addu t6, t6, t9
+    load_queue_resolve_random_character:
+        lbu t9, 0x0(t6)
+        ori t0, r0, 0x1b
+        beql t9, t0, load_queue_store_character_costume_shade
+        lbu t9, 0x3(t6)
+    load_queue_store_character_costume_shade:
+        sb t9, 0x23(v1)
+        lbu t5, 0x1(t6)
+        sb t5, 0x26(v1)
+        lbu t5, 0x2(t6)
+        sb t5, 0x27(v1)
+        b load_queue_check_sonic_variant
         nop
-
-        lw      at, 0x000C(sp)              // at = current slot
-        sb      v0, 0x0003(at)              // set randomized char_id
-
-        // randomize costume
-        jal     Costumes.get_random_legal_costume_ // v0 = costume_id
-        or      a0, v0, r0                  // a0 = char_id
-
-        lw      at, 0x000C(sp)              // at = current slot
-        sb      v0, 0x0001(at)              // set randomized costume_id
-        lw      t6, 0x0014(sp)              // t6 = port_id
-
-        OS.read_word(teams, t0)             // t0 = teams
-        beqz    t0, _next                   // if not teams, skip
-        lw      t5, 0x0018(sp)              // t5 = css player struct
-
-        // check team and set team costume
-        lb      a0, 0x0003(at)              // a0 = char_id
-        jal     0x800EC104                  // ftParamGetCostumeTeamID(s32 ft_kind, s32 color)
-        lw      a1, 0x0040(t5)              // t0 = team_index
-
-        lw      at, 0x000C(sp)              // at = current slot
-        sb      v0, 0x0001(at)              // set costume_id
-        lw      t6, 0x0014(sp)              // t6 = port_id
-        lw      t5, 0x0018(sp)              // t5 = css player struct
-
-        // in Teams, we need to adjust shade if a teammate in a previous port has the same char_id
-        lli     a0, 0x0000                  // a0 = loop counter
-        lli     t1, 0x0000                  // t1 = shade to use
-        or      a1, at, r0                  // a1 = current slot address
-        lw      v0, 0x0040(t5)              // v0 = team index
-        lbu     t0, 0x0003(at)              // t0 = char_id
-
-        _teams_loop:
-        beql    a0, t6, _next               // if we've reached our port, use the shade
-        sb      t1, 0x0002(at)              // set shade
-        lbu     t4, -0x0018(a1)             // t4 = previous port's char_id
-        lli     t7, Character.id.PLACEHOLDER
-        beql    t4, t7, pc() + 8            // if Random, get randomized char_id
-        lbu     t4, -0x0015(a1)             // t4 = previous port's char_id
-        addiu   a0, a0, 0x0001              // increment loop counter
-        bne     t4, t0, _teams_next         // if not the same char_id, skip
-        addiu   t5, t5, -0x00BC             // t5 = previous port's panel struct
-
-        lw      t4, 0x0040(t5)              // t4 = previous port's team index
-        beql    t4, v0, _teams_next         // if the same team, increment shade
-        addiu   t1, t1, 0x0001              // t1 = next shade
-
-        _teams_next:
-        b       _teams_loop
-        addiu   a1, a1, -0x0018             // a1 = previous port's slot
-
-        _next:
-        lw      t8, 0x0008(sp)              // t8 = character_queues end
-        lw      t7, 0x0010(sp)              // t7 = slot counter
-        lw      t5, 0x0018(sp)              // t5 = css player struct
-        addiu   t7, t7, 0x0001              // t7 = next slot counter
-        sltiu   t1, t7, 0x0006              // t1 = 0 if we need to move to next port
-        bnez    t1, _do_loop                // if not at 6th slot, skip
-        addiu   at, at, 0x0004              // at = next slot
-
-        addiu   t5, t5, 0x00BC              // t5 = next css player struct
-        addiu   t6, t6, 0x0001              // t6 = next port_id
-        lli     t7, 0x0000                  // t7 = slot counter
-
-        _do_loop:
-        bne     at, t8, _loop               // loop over all slots
-        lli     t1, Character.id.PLACEHOLDER
-
-        lw      ra, 0x0004(sp)              // restore registers
-        jr      ra
-        addiu   sp, sp, 0x0020              // deallocate stack space
+    include "SinglePlayer/MasterHandContextDispatch.asm"
+    load_queue_check_sonic_variant:
+        nop
+        nop
+        ori t0, r0, 0x3b
+        bne t9, t0, load_queue_save_native_registers
+        lbu t9, 0x3(t6)
+        ori t4, r0, 0x1
+        bnel t9, t4, load_queue_store_sonic_variant
+        ori t4, r0, 0x0
+    load_queue_store_sonic_variant:
+        lui t9, (Sonic.classic_table >> 16)
+        ori t9, t9, (Sonic.classic_table & 0xFFFF)
+        addu t9, t9, s0
+        sb t4, 0x0(t9)
+    load_queue_save_native_registers:
+        addiu sp, sp, -0x30
+        sw ra, 0x4(sp)
+        sw at, 0x8(sp)
+        sw t1, 0xc(sp)
+        sw t2, 0x10(sp)
+        sw t3, 0x14(sp)
+        sw v1, 0x18(sp)
+        sw s2, 0x1c(sp)
+        lui t0, (TagTeam.character_queues >> 16)
+        ori t0, t0, (TagTeam.character_queues & 0xFFFF)
+        sll t1, s0, 0x3
+        sll t2, s0, 0x4
+        addu t1, t1, t2
+        addu t0, t0, t1
+        or t4, t0, r0
+        subu t1, t6, t0
+        srl t1, t1, 0x2
+        sltiu t2, t1, 0x6
+        bnez t2, load_queue_store_active_slot
+        nop
+        or t1, r0, r0
+    load_queue_store_active_slot:
+        lui t0, (TagTeam.K76_ACTIVE_SLOT >> 16)
+        ori t0, t0, (TagTeam.K76_ACTIVE_SLOT & 0xFFFF)
+        addu t0, t0, s0
+        sb t1, 0x0(t0)
+        or t5, r0, r0
+        or t7, t4, r0
+    load_queue_count_valid_slots:
+        sltiu t2, t5, 0x6
+        beqz t2, load_queue_enforce_minimum_slot_count
+        nop
+        lbu t2, 0x0(t7)
+        ori t3, r0, 0x1c
+        beq t2, t3, load_queue_enforce_minimum_slot_count
+        nop
+        addiu t5, t5, 0x1
+        b load_queue_count_valid_slots
+        addiu t7, t7, 0x4
+    load_queue_enforce_minimum_slot_count:
+        bnez t5, load_queue_store_slot_count
+        nop
+        ori t5, r0, 0x1
+    load_queue_store_slot_count:
+        lui t0, (TagTeam.hold_counter >> 16)
+        ori t0, t0, (TagTeam.hold_counter & 0xFFFF)
+        addu t0, t0, s0
+        sb t5, 0x0(t0)
+        addiu t2, t1, 0x1
+        sltu t3, t2, t5
+        bnez t3, load_queue_initialize_cooldown_and_respawn
+        nop
+        or t2, r0, r0
+    load_queue_initialize_cooldown_and_respawn:
+        lui t0, (TagTeam.swap_cooldown >> 16)
+        ori t0, t0, (TagTeam.swap_cooldown & 0xFFFF)
+        addu t0, t0, s0
+        sb t2, 0x0(t0)
+        lui t0, (TagTeam.force_respawn >> 16)
+        ori t0, t0, (TagTeam.force_respawn & 0xFFFF)
+        addu t0, t0, s0
+        ori t2, r0, 0xff
+        sb t2, 0x0(t0)
+        bnez s0, load_queue_check_native_port_record
+        nop
+        lui a0, (CharacterSelect.dynamic_css.heap_struct_0 >> 16)
+        ori a0, a0, (CharacterSelect.dynamic_css.heap_struct_0 & 0xFFFF)
+        ori s2, r0, 0x4
+        lui at, 0x8004
+        ori at, at, 0x65e8
+        lw t0, 0xc(at)
+        lui at, ((custom_heap_address) >> 16)
+        ori at, at, ((custom_heap_address) & 0xFFFF)
+        lw a2, 0x0(at)
+        sltu a1, a2, t0
+        bnezl a1, load_queue_allocate_character_heap
+        sw t0, 0x0(at)
+    load_queue_allocate_character_heap:
+        lw a1, 0x0(a0)
+        lui at, ((custom_heap_address) >> 16)
+        ori at, at, ((custom_heap_address) & 0xFFFF)
+        lw a2, 0x0(at)
+        lui a3, 0x4
+        ori a3, a3, 0xc000
+        addu t0, a2, a3
+        jal Global.native.reset_heap_
+        sw t0, 0x0(at)
+        addiu s2, s2, -0x1
+        bnez s2, load_queue_allocate_character_heap
+        addiu a0, a0, 0x10
+        lui at, 0x8004
+        ori at, at, 0x65e8
+        lw t0, 0x8(at)
+        lui t1, 0x8080
+        bne t0, t1, load_queue_initialize_css_heap_slots
+        lui t1, (((custom_heap_address) + 0x8000) >> 16)
+        lw t1, custom_heap_address & 0xFFFF(t1)
+        sw t1, 0xc(at)
+    load_queue_initialize_css_heap_slots:
+        lui at, (CharacterSelect.dynamic_css.heap_slot_0.character_id >> 16)
+        ori at, at, (CharacterSelect.dynamic_css.heap_slot_0.character_id & 0xFFFF)
+        ori t0, r0, 0x1c
+        ori s2, r0, 0x8
+    load_queue_clear_css_heap_slot_loop:
+        sw t0, 0x0(at)
+        sb t0, 0x4(at)
+        sb t0, 0x5(at)
+        sb t0, 0x6(at)
+        sb t0, 0x7(at)
+        addiu s2, s2, -0x1
+        bnez s2, load_queue_clear_css_heap_slot_loop
+        addiu at, at, 0x10
+        addiu s2, r0, -0x1
+        lui at, (CharacterSelect.dynamic_css.slot_used_by_port >> 16)
+        ori at, at, (CharacterSelect.dynamic_css.slot_used_by_port & 0xFFFF)
+        sw s2, 0x0(at)
+        sw s2, 0x4(at)
+        lui at, (TagTeam.character_queues >> 16)
+        ori at, at, (TagTeam.character_queues & 0xFFFF)
+    load_queue_scan_preload_roster_entry:
+        lui t1, (K76TagRosterPreloads.character_files >> 16)
+        ori t1, t1, (K76TagRosterPreloads.character_files & 0xFFFF)
+        ori t4, r0, 0x1b
+        lbu t0, 0x0(at)
+        beql t0, t4, load_queue_resolve_preload_file_list
+        lbu t0, 0x3(at)
+    load_queue_resolve_preload_file_list:
+        sll t0, t0, 0x2
+        addu t0, t1, t0
+        lw t0, 0x0(t0)
+        beqz t0, load_queue_next_preload_entry
+        sw at, 0x20(sp)
+    load_queue_preload_file_loop:
+        lhu a0, 0x0(t0)
+        beqz a0, load_queue_next_preload_entry
+        lw at, 0x20(sp)
+        lui a1, (TagTeam.queue_preload_pointer >> 16)
+        ori a1, a1, (TagTeam.queue_preload_pointer & 0xFFFF)
+        jal Render.load_file_
+        sw t0, 0x24(sp)
+        lw t0, 0x24(sp)
+        b load_queue_preload_file_loop
+        addiu t0, t0, 0x2
+    queue_preload_pointer:
+        dw 0 // existing preload output pointer storage
+    load_queue_next_preload_entry:
+        lui t3, (TagTeam.current_slot >> 16)
+        ori t3, t3, (TagTeam.current_slot & 0xFFFF)
+        addiu at, at, 0x4
+        bne at, t3, load_queue_scan_preload_roster_entry
+        nop
+        lui t0, ((K76ResidualRoutines.cpu_swap_store_request_state + 28) >> 16)
+        ori t0, t0, ((K76ResidualRoutines.cpu_swap_store_request_state + 28) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagSwapStorage.cooldown) >> 16)
+        ori t0, t0, ((K76TagSwapStorage.cooldown) & 0xFFFF)
+        j TagSwapCountdownK76.reset_
+        sw r0, 0x0(t0)
+        resume_tag_size_and_damage_reset:
+        ori t0, t0, ((K76TagSwapStorage.request_lanes) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (TagTeam.saved_damage >> 16)
+        ori t0, t0, (TagTeam.saved_damage & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (TagTeam.K76_LONG_QUEUE_HEAD >> 16)
+        ori t0, t0, (TagTeam.K76_LONG_QUEUE_HEAD & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (TagTeam.K76_LONG_QUEUE_INITIALIZED >> 16)
+        ori t0, t0, (TagTeam.K76_LONG_QUEUE_INITIALIZED & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (TagTeam.K76_LONG_QUEUE_ELIMINATED >> 16)
+        ori t0, t0, (TagTeam.K76_LONG_QUEUE_ELIMINATED & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (TagTeam.K76_LONG_QUEUE_NEXT_SLOT >> 16)
+        ori t0, t0, (TagTeam.K76_LONG_QUEUE_NEXT_SLOT & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagSwapStorage.request_lanes + 4) >> 16)
+        ori t0, t0, ((K76TagSwapStorage.request_lanes + 4) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagSwapStorage.request_lanes + 8) >> 16)
+        ori t0, t0, ((K76TagSwapStorage.request_lanes + 8) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagSwapStorage.request_lanes + 12) >> 16)
+        ori t0, t0, ((K76TagSwapStorage.request_lanes + 12) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (K76TagSwapStorage.base_lanes >> 16)
+        ori t0, t0, (K76TagSwapStorage.base_lanes & 0xFFFF)
+        sw r0, 0x0(t0)
+        sw r0, 0x4(t0)
+        sw r0, 0x8(t0)
+        sw r0, 0xc(t0)
+        lui t0, (K76TagSwapStorage.relation_lanes >> 16)
+        ori t0, t0, (K76TagSwapStorage.relation_lanes & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagSwapStorage.relation_lanes + 4) >> 16)
+        ori t0, t0, ((K76TagSwapStorage.relation_lanes + 4) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagSwapStorage.relation_lanes + 8) >> 16)
+        ori t0, t0, ((K76TagSwapStorage.relation_lanes + 8) & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (TagTeam.initial_slots >> 16)
+        ori t0, t0, (TagTeam.initial_slots & 0xFFFF)
+        ori t1, r0, 0x4
+    load_queue_initialize_slot_and_damage_storage:
+        sb r0, 0x0(t0)
+        ori t2, r0, 0x1
+        sb t2, 0x1(t0)
+        ori t2, r0, 0x2
+        sb t2, 0x2(t0)
+        ori t2, r0, 0x3
+        sb t2, 0x3(t0)
+        ori t2, r0, 0x4
+        sb t2, 0x4(t0)
+        ori t2, r0, 0x5
+        sb t2, 0x5(t0)
+        addiu t1, t1, -0x1
+        bnez t1, load_queue_initialize_slot_and_damage_storage
+        addiu t0, t0, 0x6
+        lui t0, (TagTeam.K76_SAVED_DAMAGE >> 16)
+        ori t0, t0, (TagTeam.K76_SAVED_DAMAGE & 0xFFFF)
+        ori t1, r0, 0x18
+    load_queue_clear_saved_damage_loop:
+        addiu t1, t1, -0x1
+        sw r0, 0x0(t0)
+        bnez t1, load_queue_clear_saved_damage_loop
+        addiu t0, t0, 0x4
+        lui t0, (TagTeam.K76_PENDING_DAMAGE_SLOT >> 16)
+        ori t0, t0, (TagTeam.K76_PENDING_DAMAGE_SLOT & 0xFFFF)
+        ori t1, r0, 0xff
+        sb t1, 0x0(t0)
+        sb t1, 0x1(t0)
+        sb t1, 0x2(t0)
+        sb t1, 0x3(t0)
+        lui t0, (TagTeam.K76_PENDING_DAMAGE_TICKS >> 16)
+        ori t0, t0, (TagTeam.K76_PENDING_DAMAGE_TICKS & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, ((K76TagRuntimeStorage.legacy_queue_storage) >> 16)
+        ori t0, t0, ((K76TagRuntimeStorage.legacy_queue_storage) & 0xFFFF)
+        ori t1, r0, 0x60
+    load_queue_clear_charge_storage_loop:
+        addiu t1, t1, -0x1
+        sw r0, 0x0(t0)
+        bnez t1, load_queue_clear_charge_storage_loop
+        addiu t0, t0, 0x4
+        lui t2, (TagTeam.character_queues >> 16)
+        ori t2, t2, (TagTeam.character_queues & 0xFFFF)
+        lui t3, ((K76TagRuntimeStorage.legacy_queue_storage) >> 16)
+        ori t3, t3, ((K76TagRuntimeStorage.legacy_queue_storage) & 0xFFFF)
+        ori t4, r0, 0x18
+    load_queue_scan_charge_default_characters:
+        lbu t5, 0x0(t2)
+        ori t6, r0, 0x8
+        beq t5, t6, load_queue_set_default_charge_word
+        ori t6, r0, 0x30
+        beq t5, t6, load_queue_set_default_charge_word
+        nop
+        b load_queue_advance_charge_defaults
+        nop
+    load_queue_set_default_charge_word:
+        ori t6, r0, 0x8
+        sw t6, 0x0(t3)
+    load_queue_advance_charge_defaults:
+        addiu t4, t4, -0x1
+        addiu t2, t2, 0x4
+        bnez t4, load_queue_scan_charge_default_characters
+        addiu t3, t3, 0x10
+        addiu a0, r0, 0x3fd
+        lui a1, (K76TagTeamSwap.check_swap_input_ >> 16)
+        ori a1, a1, (K76TagTeamSwap.check_swap_input_ & 0xFFFF)
+        addiu a2, r0, 0xb
+        jal K76TagCPUState.tag_cpu_state_and_reset_
+        lui a3, 0x8000
+    load_queue_check_native_port_record:
+        lw v1, 0x18(sp)
+        lbu t4, 0x22(v1)
+        addiu t4, t4, -0x2
+        beqz t4, load_queue_restore_registers
+        nop
+        jal CharacterSelect.get_heap_slot_for_char_id_
+        lbu a0, 0x23(v1)
+        bltz v0, load_queue_copy_css_heap_record
+        sltiu t4, v0, 0x4
+        bnez t4, load_queue_restore_registers
+        nop
+    load_queue_copy_css_heap_record:
+        lui t4, (CharacterSelect.dynamic_css.heap_slot_0.heap_pointer >> 16)
+        ori t4, t4, (CharacterSelect.dynamic_css.heap_slot_0.heap_pointer & 0xFFFF)
+        sll t9, s0, 0x4
+        addu t1, t4, t9
+        lbu t9, 0x23(v1)
+        sw t9, 0x4(t1)
+        lw t4, 0x0(t1)
+        lui t9, (CharacterSelect.dynamic_css.alt_heap_pointer >> 16)
+        ori t9, t9, (CharacterSelect.dynamic_css.alt_heap_pointer & 0xFFFF)
+        sw t4, 0x0(t9)
+        lui t9, (TagTeam.load_all_files_.always_load >> 16)
+        ori t9, t9, (TagTeam.load_all_files_.always_load & 0xFFFF)
+        ori t4, r0, 0x1
+        sw t4, 0x0(t9)
+        lui t4, 0x800d
+        ori t4, t4, 0x62e0
+        lw t9, 0x18(t4)
+        sw t9, 0xc(t1)
+    load_queue_restore_registers:
+        lw ra, 0x4(sp)
+        lw at, 0x8(sp)
+        lw t1, 0xc(sp)
+        lw t2, 0x10(sp)
+        lw t3, 0x14(sp)
+        lw v1, 0x18(sp)
+        lw s2, 0x1c(sp)
+        addiu sp, sp, 0x30
+    load_queue_native_return:
+        jr ra
+        sll t2, t2, 0x1
+    if pc() - use_character_queues_on_load_ != 0x59C {
+        error "use_character_queues_on_load_ recovered size changed"
     }
 
-    // @ Description
-    // Loads when a match is starting (during scBattle_StartStockBattle)
-    // and allows us to use the character queues' first slots.
-    // Also sets up dynamic heap slots
-    scope use_character_queues_on_load_: {
-        OS.patch_start(0x10A2FC, 0x8018D40C)
-        jal     use_character_queues_on_load_
-        addiu   t3, t3, 0x5228              // original line 1
-        OS.patch_end()
-
-        // resets the alt heap after the files are loaded
-        OS.patch_start(0x10A314, 0x8018D424)
-        jal     use_character_queues_on_load_._reset_alt_heap
-        or      a0, s0, r0                  // original line 2
-        OS.patch_end()
-
-        // resets the alt heap after all chars are loaded to be safe
-        OS.patch_start(0x10A3E4, 0x8018D4F4)
-        j       use_character_queues_on_load_._reset_alt_heap_safeguard
+    // Existing alternate heap handoff, restoration and cleanup.
+    reset_alt_heap_:
+        lui t9, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t9, VsRemixMenu.vs_mode_flag & 0xFFFF(t9)
+        ori t4, r0, 0x2
+        bne t9, t4, reset_alt_heap_native_return
+        sll t9, s0, 0x4
+        addiu sp, sp, -0x10
+        sw ra, 0x4(sp)
+        sw a0, 0x8(sp)
+        lui t4, (CharacterSelect.dynamic_css.heap_slot_0.heap_pointer >> 16)
+        ori t4, t4, (CharacterSelect.dynamic_css.heap_slot_0.heap_pointer & 0xFFFF)
+        jal TagTeam.load_variants_in_same_slot_
+        addu a0, t4, t9
+        lw ra, 0x4(sp)
+        lw a0, 0x8(sp)
+        addiu sp, sp, 0x10
+        sll t9, s0, 0x4
+        lui t4, (CharacterSelect.dynamic_css.heap_slot_0.heap_pointer >> 16)
+        ori t4, t4, (CharacterSelect.dynamic_css.heap_slot_0.heap_pointer & 0xFFFF)
+        addu t4, t4, t9
+        lui t1, 0x800d
+        ori t1, t1, 0x62e0
+        lw t6, 0x18(t1)
+        lw t5, 0xc(t4)
+        subu t6, t6, t5
+        sw t6, 0xc(t4)
+        lui t0, (TagTeam.load_all_files_.always_load >> 16)
+        ori t0, t0, (TagTeam.load_all_files_.always_load & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (CharacterSelect.dynamic_css.alt_heap_pointer >> 16)
+        ori t0, t0, (CharacterSelect.dynamic_css.alt_heap_pointer & 0xFFFF)
+        sw r0, 0x0(t0)
+    reset_alt_heap_native_return:
+        jr ra
+        lw t4, 0x0(s2)
+    reset_alt_heap_safeguard_:
+        lui t0, (TagTeam.load_all_files_.always_load >> 16)
+        ori t0, t0, (TagTeam.load_all_files_.always_load & 0xFFFF)
+        sw r0, 0x0(t0)
+        lui t0, (CharacterSelect.dynamic_css.alt_heap_pointer >> 16)
+        ori t0, t0, (CharacterSelect.dynamic_css.alt_heap_pointer & 0xFFFF)
+        jal Global.native.setup_all_playable_fighter_files_
+        sw r0, 0x0(t0)
+        j Global.native_entry.tag.alternate_heap_reset_resume
         nop
-        _return:
-        OS.patch_end()
-
-        // s0 = port_id
-        // 0x0023(v1) = char_id
-        // 0x0026(v1) = costume_id
-        // 0x0027(v1) = shade
-
-        OS.read_word(VsRemixMenu.vs_mode_flag, t9) // t9 = vs_mode_flag
-        lli     t4, VsRemixMenu.mode.TAG_TEAM
-        bne     t9, t4, _end                // if not Tag Team, skip
-        sll     t9, s0, 0x0003              // t9 = port_id * 0x08
-        sll     t4, s0, 0x0004              // t4 = port_id * 0x10
-        addu    t9, t9, t4                  // t9 = port_id * 0x18 = offset to character queue
-        li      t4, character_queues
-        addu    t6, t4, t9                  // t6 = character queue
-
-        // check if Stock Mode is LAST
-        // initial_stock_count_table values aren't set yet, though
-        li      t9, StockMode.stockmode_table
-        sll     t0, s0, 0x0002              // t0 = offset to stock mode for panel
-        addu    t9, t9, t0                  // t9 = address of stock mode for panel
-        lw      t9, 0x0000(t9)              // t0 = stock mode
-        lli     t0, StockMode.mode.LAST
-        bne     t9, t0, _set_values         // if Stock Mode != LAST, skip
-        li      t9, StockMode.previous_stock_count_table // yes, delay slot
-        addu    t9, t9, s0                  // t9 = previous stock count address
-        lb      t9, 0x0000(t9)              // t9 = previous stock count
-        bltz    t9, _set_values             // if out of stocks, skip
-        OS.read_byte(Global.vs.stocks, t0)  // t0 = global stocks setting
-        subu    t9, t0, t9                  // t9 = skipped stocks
-        sll     t9, t9, 0x0002              // t9 = offset to slot
-        addu    t6, t6, t9
-
-        _set_values:
-        lbu     t9, 0x0000(t6)              // t9 = char_id
-        lli     t0, Character.id.PLACEHOLDER
-        beql    t9, t0, pc() + 8            // if Random, get the randomized char_id
-        lbu     t9, 0x0003(t6)              // t9 = char_id
-        sb      t9, 0x0023(v1)              // set char_id
-        lbu     t5, 0x0001(t6)              // t5 = costume_id
-        sb      t5, 0x0026(v1)              // set costume_id
-        lbu     t5, 0x0002(t6)              // t5 = shade
-        sb      t5, 0x0027(v1)              // set shade
-
-        // Also, let's clear the stolen counts here
-        li      t4, stolen_count
-        sw      r0, 0x0000(t4)              // reset stolen count
-
-        // ...and stolen stocks
-        li      t4, stolen_stocks
-        sw      r0, 0x0000(t4)              // reset stolen stocks p1
-        sw      r0, 0x0004(t4)              // reset stolen stocks p2
-        sw      r0, 0x0008(t4)              // reset stolen stocks p3
-        sw      r0, 0x000C(t4)              // reset stolen stocks p4
-
-        // ...and stolen icons
-        li      t4, stolen_icons
-        sw      r0, 0x0000(t4)              // reset stolen icon image chunk p1
-        sw      r0, 0x0004(t4)              // reset stolen icon palette p1
-        sw      r0, 0x0008(t4)              // reset stolen icon image chunk p2
-        sw      r0, 0x000C(t4)              // reset stolen icon palette p2
-        sw      r0, 0x0010(t4)              // reset stolen icon image chunk p2
-        sw      r0, 0x0014(t4)              // reset stolen icon palette p2
-        sw      r0, 0x0018(t4)              // reset stolen icon image chunk p2
-        sw      r0, 0x001C(t4)              // reset stolen icon palette p2
-
-        lli     t0, Character.id.SONIC
-        bne     t9, t0, _init_heaps         // if not Sonic, skip
-        lbu     t9, 0x0003(t6)              // t9 = is_classic
-
-        lli     t4, OS.TRUE
-        bnel    t9, t4, pc() + 8            // if not true, set to false (it could be randomized sonic)
-        lli     t4, OS.FALSE
-
-        li      t9, Sonic.classic_table
-        addu    t9, t9, s0                  // t9 = px is_classic
-        sb      t4, 0x0000(t9)              // set is_classic
-
-        _init_heaps:
-        // Need to save: at, t1, t2, t3, v1, s0, s1, s2, s3, s4
-        addiu   sp, sp, -0x0030             // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
-        sw      at, 0x0008(sp)              // ~
-        sw      t1, 0x000C(sp)              // ~
-        sw      t2, 0x0010(sp)              // ~
-        sw      t3, 0x0014(sp)              // ~
-        sw      v1, 0x0018(sp)              // ~
-        sw      s2, 0x001C(sp)              // ~
-
-        bnez    s0, _set_heap               // only init on first loop interation
-        nop
-
-        // Initialize the heap structs
-        li      a0, CharacterSelect.dynamic_css.heap_struct_0
-        lli     s2, 0x0004                  // s2 = loop index
-
-        // Make sure custom_heap_address is above or equal to default heap space current address
-        li      at, 0x800465E8              // at = main heap struct
-        lw      t0, 0x000C(at)              // t0 = current free memory address
-        li      at, custom_heap_address     // at = custom_heap_address
-        lw      a2, 0x0000(at)              // a2 = current custom free memory address
-        sltu    a1, a2, t0                  // a1 = 1 if default heap has surpassed custom heap
-        bnezl   a1, pc() + 8                // if it has surpassed, then update custom heap address
-        sw      t0, 0x0000(at)              // update custom_heap_address
-
-        _loop:
-        lw      a1, 0x0000(a0)              // a1 = debug ID
-        li      at, custom_heap_address     // at = custom_heap_address
-        lw      a2, 0x0000(at)              // a2 = current free memory address = initial floor of heap
-        li      a3, 0x0004C000              // a3 = size of heap
-        addu    t0, a2, a3                  // t0 = new main heap struct free memory address
-        jal     0x80006D54                  // reset heap
-        sw      t0, 0x0000(at)              // update main heap struct free memory address
-
-        addiu   s2, s2, -0x0001             // s2 = loop index++
-        bnez    s2, _loop                   // loop until all custom heap structs initialized
-        addiu   a0, a0, 0x0010              // heap_struct++
-
-        // If the default heap was already moved to expansion ram, set it to the current custom heap address
-        li      at, 0x800465E8              // at = main heap struct
-        lw      t0, 0x0008(at)              // t0 = main heap ceiling
-        lui     t1, 0x8080                  // t1 = ceiling if moved to expansion ram
-        bne     t0, t1, _clear_heap_slots   // skip if not expansion ram yet
-        OS.read_word(custom_heap_address, t1) // t1 = current free memory address (yes, delay slot)
-        sw      t1, 0x000C(at)              // update main heap current free memory address
-
-        _clear_heap_slots:
-        // Next, clear characters from the heap slots
-        li      at, CharacterSelect.dynamic_css.heap_slot_0.character_id
-        lli     t0, Character.id.NONE
-        lli     s2, 0x0008                  // s2 = loop index
-        _loop_2:
-        sw      t0, 0x0000(at)              // save NONE for slot X char_id
-        sb      t0, 0x0004(at)              // save NONE for slot X additional_char_ids[0]
-        sb      t0, 0x0005(at)              // save NONE for slot X additional_char_ids[1]
-        sb      t0, 0x0006(at)              // save NONE for slot X additional_char_ids[2]
-        sb      t0, 0x0007(at)              // save NONE for slot X additional_char_ids[3]
-
-        addiu   s2, s2, -0x0001             // s2 = loop index++
-        bnez    s2, _loop_2                 // loop until all custom heap slots initialized
-        addiu   at, at, 0x0010              // heap_slot_x++
-
-        addiu   s2, r0, -0x0001             // s2 = -1
-        li      at, CharacterSelect.dynamic_css.slot_used_by_port
-        sw      s2, 0x0000(at)              // clear previous slot used by port
-        sw      s2, 0x0004(at)              // clear current slot used by port
-
-        // We need to load some files separately to avoid overflows (Kirby) and crashes (projectiles/items/movesets).
-        // So, check for each potentially loaded char if any files should be preloaded outside the custom heap slots.
-        li      at, character_queues
-        _preload_loop:
-        li      t1, preload_map
-        lli     t4, Character.id.PLACEHOLDER
-        lbu     t0, 0x0000(at)              // t0 = char_id
-        beql    t0, t4, pc() + 8            // if Random, get the randomized char_id
-        lbu     t0, 0x0003(at)              // t9 = char_id
-        sll     t0, t0, 0x0002              // t0 = offset to preload map
-        addu    t0, t1, t0                  // t0 = preload map pointer
-        lw      t0, 0x0000(t0)              // t0 = preload map, or 0
-        beqz    t0, _preload_next           // if no preload map, skip
-        sw      at, 0x0020(sp)              // save slot address
-
-        _preload_load_loop:
-        lhu     a0, 0x0000(t0)              // a0 = file number
-        beqz    a0, _preload_next           // if end of file list, continue outer loop
-        lw      at, 0x0020(sp)              // at = slot address
-
-        li      a1, pointer                 // a1 = file_address
-        jal     Render.load_file_
-        sw      t0, 0x0024(sp)              // save address of file_id to load
-
-        lw      t0, 0x0024(sp)              // t0 = address of file_id just loaded
-        b       _preload_load_loop          // loop
-        addiu   t0, t0, 0x0002              // t0 = address of next file_id to load
-
-        // Will use this for loading the file pointer (we don't reference it)
-        pointer:; dw 0
-
-        _preload_next:
-        li      t3, character_queues + 24 * 4 // t3 = end address
-        addiu   at, at, 0x0004              // at = next slot
-        bne     at, t3, _preload_loop       // loop if not at end
-        nop
-
-        // Reset per-port swap cooldowns at match start
-        li      t0, swap_cooldown
-        sw      r0, 0x0000(t0)              // clear all 4 cooldown bytes at once
-
-        // Reset per-port hold counters at match start
-        li      t0, hold_counter
-        sw      r0, 0x0000(t0)              // clear all 4 hold bytes at once
-
-        // Reset saved damage table (4 ports x 6 slots x 4 bytes = 96 bytes = 24 words)
-        li      t0, saved_damage
-        lli     t1, 0x0018                  // 24 iterations
-        _clear_damage_loop:
-        addiu   t1, t1, -0x0001
-        sw      r0, 0x0000(t0)
-        bnez    t1, _clear_damage_loop
-        addiu   t0, t0, 0x0004              // advance pointer (delay slot)
-
-        // Reset saved charge table (4 ports x 6 slots x 16 bytes = 384 bytes = 96 words)
-        li      t0, saved_charge
-        lli     t1, 0x0060                  // 96 iterations
-        _clear_charge_loop:
-        addiu   t1, t1, -0x0001
-        sw      r0, 0x0000(t0)
-        bnez    t1, _clear_charge_loop
-        addiu   t0, t0, 0x0004              // advance pointer (delay slot)
-
-        // For every Kirby / J Kirby slot in the queue, prefill the saved_charge
-        // entry's first word (= 0x0ADC mirror, which the restore writes back to
-        // the player's "copied power char_id" field) with Kirby's own char_id.
-        // A plain zero here would mean "Kirby has Mario's power" because Mario
-        // is char_id 0x00; NONE (0x1C) would index past Kirby's NSP table and
-        // crash on B-press. Kirby's own id (0x08) selects vanilla inhale.
-        li      t2, character_queues
-        li      t3, saved_charge
-        lli     t4, 24                      // total slots (4 ports * 6)
-        _kirby_default_loop:
-        lbu     t5, 0x0000(t2)              // t5 = char_id for this slot
-        lli     t6, Character.id.KIRBY
-        beq     t5, t6, _kirby_default_set
-        lli     t6, Character.id.JKIRBY
-        beq     t5, t6, _kirby_default_set
-        nop
-        b       _kirby_default_next
-        nop
-        _kirby_default_set:
-        lli     t6, Character.id.KIRBY
-        sw      t6, 0x0000(t3)              // saved_charge.slot.0x0ADC = Kirby's own id ("no copied power")
-        _kirby_default_next:
-        addiu   t4, t4, -0x0001
-        addiu   t2, t2, 0x0004              // character_queues stride = 4 bytes per slot
-        bnez    t4, _kirby_default_loop
-        addiu   t3, t3, 0x0010              // saved_charge stride = 16 bytes per slot (delay slot)
-
-        // Register check_swap_input_ as a per-frame GObj routine (once at match start)
-        addiu   a0, r0, 0x03FD              // unique ID for the swap input checker GObj
-        li      a1, check_swap_input_       // routine to run every frame
-        addiu   a2, r0, 0x000B              // linked list (logic-only, same as ComboMeter)
-        jal     0x80009968                  // GObj.proc.add - register GObj routine
-        lui     a3, 0x8000                  // delay slot
-
-        _set_heap:
-        lw      v1, 0x0018(sp)              // restore v1
-        lbu     t4, 0x0022(v1)              // t4 = player type (0 - HMN, 1 - CPU, 2 - NA)
-        addiu   t4, t4, -0x0002             // t4 = 0 if NA
-        beqz    t4, _finish                 // if NA, skip alt heap load
-        nop
-        jal     CharacterSelect.get_heap_slot_for_char_id_ // v0 = heap slot ID, or -1 if char not loaded
-        lbu     a0, 0x0023(v1)              // a0 = char_id
-        bltz    v0, _use_this_heap          // if char is not loaded, use this heap
-        sltiu   t4, v0, 0x0004              // v0 = 1 if valid heap slot in game
-        bnez    t4, _finish                 // if heap slot found, then char is loaded so skip alt heap load
-        nop
-
-        _use_this_heap:
-        li      t4, CharacterSelect.dynamic_css.heap_slot_0
-        sll     t9, s0, 0x0004              // t9 = offset to heap slot
-        addu    t1, t4, t9                  // t1 = heap slot
-        lbu     t9, 0x0023(v1)              // t9 = char_id
-        sw      t9, 0x0004(t1)              // assign char_id to heap slot
-        lw      t4, 0x0000(t1)              // t4 = heap struct
-        li      t9, CharacterSelect.dynamic_css.alt_heap_pointer
-        sw      t4, 0x0000(t9)              // set alt heap
-        li      t9, load_all_files_.always_load
-        lli     t4, OS.TRUE
-        sw      t4, 0x0000(t9)              // set always_load to TRUE
-        li      t4, 0x800D62E0              // t4 = file manager struct
-        lw      t9, 0x0018(t4)              // t9 = total files loaded
-        sw      t9, 0x000C(t1)              // save total files loaded before
-
-        _finish:
-        lw      ra, 0x0004(sp)              // load registers
-        lw      at, 0x0008(sp)              // ~
-        lw      t1, 0x000C(sp)              // ~
-        lw      t2, 0x0010(sp)              // ~
-        lw      t3, 0x0014(sp)              // ~
-        lw      v1, 0x0018(sp)              // ~
-        lw      s2, 0x001C(sp)              // ~
-        addiu   sp, sp, 0x0030              // deallocate stack space
-
-        _end:
-        jr      ra
-        sll     t2, t2, 0x0001              // original line 2
-
-        _reset_alt_heap:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t9) // t9 = vs_mode_flag
-        lli     t4, VsRemixMenu.mode.TAG_TEAM
-        bne     t9, t4, _end_reset_alt_heap // if not Tag Team, skip
-        sll     t9, s0, 0x0004              // t9 = offset to heap slot
-
-        // Load variants
-        addiu   sp, sp, -0x0010             // allocate stack
-        sw      ra, 0x0004(sp)              // save ra
-        sw      a0, 0x0008(sp)              // ~
-
-        li      t4, CharacterSelect.dynamic_css.heap_slot_0
-        jal     load_variants_in_same_slot_
-        addu    a0, t4, t9                  // a0 = heap slot
-
-        lw      ra, 0x0004(sp)              // restore ra
-        lw      a0, 0x0008(sp)              // ~
-        addiu   sp, sp, 0x0010              // deallocate stack
-
-        sll     t9, s0, 0x0004              // t9 = offset to heap slot
-        li      t4, CharacterSelect.dynamic_css.heap_slot_0
-        addu    t4, t4, t9                  // t4 = heap slot
-        li      t1, 0x800D62E0              // t1 = file manager struct
-        lw      t6, 0x0018(t1)              // t6 = total files loaded after
-        lw      t5, 0x000C(t4)              // t5 = total files loaded before
-        subu    t6, t6, t5                  // t6 = total files loaded in heap
-        sw      t6, 0x000C(t4)              // save total files loaded in heap
-
-        li      t0, load_all_files_.always_load
-        sw      r0, 0x0000(t0)              // set always_load to FALSE
-        li      t0, CharacterSelect.dynamic_css.alt_heap_pointer
-        sw      r0, 0x0000(t0)              // reset alt_heap_pointer
-
-        _end_reset_alt_heap:
-        jr      ra
-        lw      t4, 0x0000(s2)              // original line 1
-
-        _reset_alt_heap_safeguard:
-        li      t0, load_all_files_.always_load
-        sw      r0, 0x0000(t0)              // set always_load to FALSE
-        li      t0, CharacterSelect.dynamic_css.alt_heap_pointer
-        jal     0x800D782C                  // original line 1 - ftManagerSetupFilesPlayablesAll()
-        sw      r0, 0x0000(t0)              // reset alt_heap_pointer
-        j       _return
-        nop
+    if pc() - reset_alt_heap_ != 0xA8 {
+        error "reset_alt_heap_ recovered size changed"
     }
+
+
+    // Native start-of-match queue and heap lifecycle hooks.
+    OS.patch_start(0x10A2FC, 0x8018D40C)
+        jal use_character_queues_on_load_
+        addiu t3, t3, 0x5228
+    OS.patch_end()
+    OS.patch_start(0x10A314, 0x8018D424)
+        jal reset_alt_heap_
+        or a0, s0, r0
+    OS.patch_end()
+    OS.patch_start(0x10A3E4, 0x8018D4F4)
+        j reset_alt_heap_safeguard_
+        nop
+    OS.patch_end()
 
     // @ Description
     // This hijacks 0x8013CF60 ftCommonRebirthDownSetStatus(GObj *this_gobj) so that we can
     // load a different character
-    scope load_next_char_: {
+    // Compatibility labels and engine hooks for the authoritative K76 swap implementation.
+    constant load_next_char_(K76TagTeamSwap.restore_capture_references_)
+    scope load_next_char_ {
+        constant _get_slot(K76TagTeamSwap.tag_stock_transition_tick_ + 0x8)
+    }
+    scope load_next_char_ {
+        constant _get_char_id(K76TagTeamSwap.swap_load_read_character_id)
+    }
+    scope load_next_char_ {
+        constant _check_char_id(K76TagTeamSwap.swap_load_check_forced_reload)
+    }
+    scope load_next_char_ {
+        constant _normal_char_check(K76TagTeamSwap.swap_load_compare_current_character)
+    }
+    scope load_next_char_ {
+        constant _load(K76TagTeamSwap.swap_load_reset_display_lists)
+    }
+    scope load_next_char_ {
+        constant _loop(K76TagTeamSwap.swap_load_copy_native_record_loop)
+    }
+    scope load_next_char_ {
+        constant _get_free_heap(K76TagTeamSwap.seed_position_and_facing + 0x28)
+    }
+    scope load_next_char_ {
+        constant _heap_loop(K76TagTeamSwap.swap_load_prepare_heap_search + 0x1C)
+    }
+    scope load_next_char_ {
+        constant _heap_loop_2(K76TagTeamSwap.swap_load_prepare_heap_search + 0x30)
+    }
+    scope load_next_char_ {
+        constant _use_heap_after_reset(K76TagTeamSwap.swap_load_scan_heap_slot + 0x8)
+    }
+    scope load_next_char_ {
+        constant _file_loop(K76TagTeamSwap.swap_load_reset_heap_slot + 0xC)
+    }
+    scope load_next_char_ {
+        constant _file_loop_end(K76TagTeamSwap.swap_load_reset_heap_slot + 0x24)
+    }
+    scope load_next_char_ {
+        constant _heap_next(K76TagTeamSwap.swap_load_scan_loaded_files)
+    }
+    scope load_next_char_ {
+        constant _use_heap(K76TagTeamSwap.swap_load_scan_loaded_files + 0x10)
+    }
+    scope load_next_char_ {
+        constant _spawn(K76TagTeamSwap.swap_load_publish_selected_heap + 0x48)
+    }
+    scope load_next_char_ {
+        constant _kirby_no_power(K76TagTeamSwap.swap_load_publish_selected_heap + 0x84)
+    }
+    scope load_next_char_ {
+        constant _continue_after_adc_clear(K76TagTeamSwap.swap_load_call_replacement_hook + 0x4)
+    }
+    scope load_next_char_ {
+        constant _redraw_icons(K76TagTeamSwap.swap_constructor_read_damage_slot + 0x14)
+    }
+    scope load_next_char_ {
+        constant _item_loop(K76TagTeamSwap.swap_constructor_scan_item_owners)
+    }
+    scope load_next_char_ {
+        constant _item_loop_next(K76TagTeamSwap.swap_constructor_next_item)
+    }
+    scope load_next_char_ {
+        constant _item_loop_end(K76TagTeamSwap.swap_constructor_load_projectile_list)
+    }
+    scope load_next_char_ {
+        constant _projectile_loop(K76TagTeamSwap.swap_constructor_scan_projectile_owners)
+    }
+    scope load_next_char_ {
+        constant _projectile_loop_next(K76TagTeamSwap.swap_constructor_next_projectile)
+    }
+    scope load_next_char_ {
+        constant _end(K76TagTeamSwap.swap_constructor_restore_frame)
+    }
+    scope load_next_char_ {
+        constant _update_costume(K76TagTeamSwap.swap_constructor_update_costume)
+    }
+    constant check_swap_input_(K76TagTeamSwap.track_port_stock_transitions_)
+    scope check_swap_input_ {
+        constant _port_loop(K76TagTeamSwap.read_controller)
+    }
+    scope check_swap_input_ {
+        constant _exclude_reset_combo(K76TagTeamSwap.swap_input_exclude_reset_combo)
+    }
+    scope check_swap_input_ {
+        constant _have_buttons(K76TagTeamSwap.swap_input_check_lz_mask)
+    }
+    scope check_swap_input_ {
+        constant _do_reset_hold(K76TagTeamSwap.swap_input_reset_hold_count)
+    }
+    scope check_swap_input_ {
+        constant _cooldown_check(K76TagTeamSwap.swap_input_check_cooldown)
+    }
+    scope check_swap_input_ {
+        constant _check_held(K76TagTeamSwap.swap_input_increment_manual_hold)
+    }
+    scope check_swap_input_ {
+        constant _find_player(K76TagTeamSwap.lookup_live_fighter)
+    }
+    scope check_swap_input_ {
+        constant _gobj_loop(K76TagTeamSwap.swap_lookup_scan_live_fighters)
+    }
+    scope check_swap_input_ {
+        constant _gobj_next(K76TagTeamSwap.swap_lookup_next_fighter)
+    }
+    scope check_swap_input_ {
+        constant _try_match_struct(K76TagTeamSwap.swap_lookup_read_native_match_record)
+    }
+    scope check_swap_input_ {
+        constant _found_player(K76TagTeamSwap.check_lifecycle)
+    }
+    scope check_swap_input_ {
+        constant _rotate_char_loop(K76TagTeamSwap.check_capture + 0x38)
+    }
+    scope check_swap_input_ {
+        constant _rotate_icon_outer(K76TagTeamSwap.check_capture + 0x7C)
+    }
+    scope check_swap_input_ {
+        constant _rotate_icon_inner(K76TagTeamSwap.swap_admission_check_short_queue_slot_range + 0x4)
+    }
+    scope check_swap_input_ {
+        constant _fixup_tex_ptr_loop(K76TagTeamSwap.swap_admission_wrap_short_queue_slot + 0x4)
+    }
+    scope check_swap_input_ {
+        constant _rotate_dmg_loop(K76TagTeamSwap.swap_admission_read_long_queue_head)
+    }
+    scope check_swap_input_ {
+        constant _rotate_charge_outer(K76TagTeamSwap.swap_admission_read_long_queue_head + 0x3C)
+    }
+    scope check_swap_input_ {
+        constant _rotate_charge_inner(K76TagTeamSwap.swap_admission_wrap_long_queue_slot)
+    }
+    scope check_swap_input_ {
+        constant _do_swap_call(K76TagTeamSwap.swap_countdown_resume + 0x18)
+    }
+    scope check_swap_input_ {
+        constant _find_new_gobj(K76TagTeamSwap.swap_countdown_resume + 0x34)
+    }
+    scope check_swap_input_ {
+        constant _find_new_gobj_next(K76TagTeamSwap.swap_countdown_store_roster_slot + 0xC)
+    }
+    scope check_swap_input_ {
+        constant _try_match_struct_new(K76TagTeamSwap.swap_countdown_store_roster_slot + 0x14)
+    }
+    scope check_swap_input_ {
+        constant _restore_position(K76TagTeamSwap.swap_countdown_save_long_queue_damage_and_charge + 0x2C)
+    }
+    scope check_swap_input_ {
+        constant _restore_facing(K76TagTeamSwap.swap_countdown_save_long_queue_damage_and_charge + 0x6C)
+    }
+    scope check_swap_input_ {
+        constant _restore_held_item(K76TagTeamSwap.swap_countdown_save_long_queue_damage_and_charge + 0x74)
+    }
+    scope check_swap_input_ {
+        constant _restore_charge(K76TagTeamSwap.swap_countdown_save_long_queue_damage_and_charge + 0x74)
+    }
+    scope check_swap_input_ {
+        constant _restore_kirby_hat(K76TagTeamSwap.restore_charge_words + 0x20)
+    }
+    scope check_swap_input_ {
+        constant _kirby_hat_apply(K76TagTeamSwap.restore_kirby_copy)
+    }
+    scope check_swap_input_ {
+        constant _restore_damage(K76TagTeamSwap.swap_restore_reattach_item)
+    }
+    scope check_swap_input_ {
+        constant _restore_item_attach(K76TagTeamSwap.reattach_held_item + 0x30)
+    }
+    scope check_swap_input_ {
+        constant _next_port(K76TagTeamSwap.check_outgoing_seed_ + 0x1C)
+    }
+    scope check_swap_input_ {
+        constant _reset_all_holds(K76TagTeamSwap.clear_rejected_request + 0x10)
+    }
+    scope check_swap_input_ {
+        constant _end(K76TagTeamSwap.clear_rejected_request + 0x1C)
+    }
+    constant apply_stock_heal_tick_(K76TagTeamSwap.next_swap_port + 0x8)
+    scope apply_stock_heal_tick_ {
+        constant _heal_loop(TagTeam.k76_restore_pending_damage_._port_loop + 0x10)
+    }
+    scope apply_stock_heal_tick_ {
+        constant _heal_store(TagTeam.k76_restore_pending_damage_._port_loop + 0x28)
+    }
+    scope apply_stock_heal_tick_ {
+        constant _heal_next(TagTeam.k76_restore_pending_damage_._port_loop + 0x2C)
+    }
+    scope apply_stock_heal_tick_ {
+        constant _end(TagTeam.k76_restore_pending_damage_._port_loop + 0x3C)
+    }
+    scope load_next_char_ {
         OS.patch_start(0xB79A0, 0x8013CF60)
-        addiu   sp, sp, -0x0090             // original line 1
-        sw      ra, 0x0024(sp)              // original line 4
-        jal     load_next_char_
-        sw      s0, 0x001C(sp)              // original line 2
+        j       K76TagTeamSwap.death_load_wrapper_
+        nop
+        nop
+        nop
         OS.patch_end()
+    }
+}
 
-        addiu   sp, sp, -0x00B8             // allocate stack space
-        sw      a0, 0x00AC(sp)              // save player object
-        sw      a0, 0x0008(sp)              // save original player object
+// Exact K76 instruction-level source recovery. Temporary layout anchors.
+// Named entry points and documented state references are recovered from actual K76 callers.
+// Branch labels describe the observed control flow; native field meanings may still need review.
+// Fixed expansion-memory owners and duplicated native emissions still need reconciliation.
+include "Unified/Gameplay/TagTeam/SwapStorage.asm"
+scope K76TagTeamSwap {
+    constant K76_LONG_QUEUE_CHARGE(TagTeam.K76_LONG_QUEUE_CHARGE)
+    constant K76_LONG_QUEUE_ROSTER(TagTeam.K76_LONG_QUEUE_ROSTER)
+    constant K76_LONG_QUEUE_INITIALIZED(TagTeam.K76_LONG_QUEUE_INITIALIZED)
+    constant K76_LONG_QUEUE_ELIMINATED(TagTeam.K76_LONG_QUEUE_ELIMINATED)
+    constant K76_LONG_QUEUE_NEXT_SLOT(TagTeam.K76_LONG_QUEUE_NEXT_SLOT)
+    constant K76_SWAP_COOLDOWN(K76TagSwapStorage.cooldown)
+    constant K76_SWAP_HOLD_COUNT(K76TagSwapStorage.request_lanes)
+    constant K76_SWAP_REQUEST(K76TagSwapStorage.request_lanes + 4)
+    constant K76_SWAP_REQUEST_STATE(K76TagSwapStorage.request_lanes + 8)
+    constant K76_SWAP_PORT_FLAG(K76TagSwapStorage.relation_lanes)
 
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.TAG_TEAM
-        bne     t0, t1, _end                // if not Tag Team, skip
-        sw      ra, 0x00B0(sp)              // save ra
+    // Logical source modules share this scope; preserve native emission order.
+    include "Unified/Gameplay/TagTeam/SwapCaptureAndStockTransitions.asm"
+    include "Unified/Gameplay/TagTeam/DeathReplacement.asm"
+    include "Unified/Gameplay/TagTeam/ManualReplacement.asm"
+    include "Unified/Gameplay/TagTeam/SwapRequestTracking.asm"
+    include "Unified/Gameplay/TagTeam/LongRosterLifecycle.asm"
+    include "Unified/Gameplay/TagTeam/SwapInputAndDispatch.asm"
+}
 
-        lw      a1, 0x0084(a0)              // a1 = player struct
-        lbu     t0, 0x000D(a1)              // t0 = port_id
-
-        li      at, StockMode.initial_stock_count_table
-        addu    at, at, t0                  // at = initital stock count for port address
-        lbu     at, 0x0000(at)              // at = stocks setting
-
-        // Get next char_id
-        sll     t1, t0, 0x0003              // t1 = port_id * 0x08
-        sll     t2, t0, 0x0004              // t2 = port_id * 0x10
-        addu    t1, t1, t2                  // t1 = port_id * 0x18 = offset to character queue
-        li      t8, character_queues
-        addu    t8, t8, t1                  // t8 = character queue
-
-        lbu     s0, 0x0014(a1)              // s0 = stocks remaining
-
-        subu    at, at, s0                  // at = stocks setting - stocks remaining = queue index
-        li      t2, stolen_stocks
-        sll     t1, t0, 0x0002              // t1 = offset to stolen stock
-        addu    t2, t2, t1                  // t2 = stolen stock address
-        lw      t2, 0x0000(t2)              // t2 = stolen stock
-        bnezl   t2, _get_char_id            // if this is a stolen stock, use the stolen stock details
-        or      t8, t2, r0                  // t8 = stolen stock character slot
-
-        li      t2, stolen_count
-        addu    t2, t2, t0                  // t2 = address of stolen count
-        lbu     t2, 0x0000(t2)              // t2 = stolen count
-        subu    at, at, t2                  // at = real queue index
-
-        // check if Stock Mode is LAST
-        li      t2, StockMode.stockmode_table
-        sll     t1, t0, 0x0002              // t1 = offset to stock mode for panel
-        addu    t2, t2, t1                  // t2 = address of stock mode for panel
-        lw      t2, 0x0000(t2)              // t0 = stock mode
-        lli     t1, StockMode.mode.LAST
-        bne     t2, t1, _get_slot           // if Stock Mode != LAST, skip
-        li      t2, StockMode.initial_stock_count_table // yes, delay slot
-        addu    t2, t2, t0                  // t2 = initial stock count address
-        lbu     t2, 0x0000(t2)              // t2 = initial stock count
-        OS.read_byte(Global.vs.stocks, t1)  // t1 = global stocks setting
-        subu    t2, t1, t2                  // t2 = skipped stocks
-        addu    at, at, t2                  // at = real queue index
-
-        _get_slot:
-        sll     at, at, 0x0002              // at = offset to slot
-        addu    t8, t8, at                  // t8 = character slot
-
-        _get_char_id:
-        lbu     t1, 0x0000(t8)              // t1 = char_id
-        lli     t2, Character.id.PLACEHOLDER
-        beql    t1, t2, pc() + 8            // if Random, get the randomized char_id
-        lbu     t1, 0x0003(t8)              // t1 = char_id
-        lbu     t3, 0x0002(t8)              // t3 = shade
-
-        // check if Sonic
-        lli     t7, Character.id.SONIC
-        bne     t1, t7, _check_char_id      // if not Sonic, skip
-        lbu     t7, 0x0003(t8)              // t7 = is_classic
-
-        lli     t4, OS.TRUE
-        bnel    t7, t4, pc() + 8            // if not true, set to false (it could be randomized sonic)
-        lli     t4, OS.FALSE
-
-        li      t9, Sonic.classic_table
-        addu    t9, t9, t0                  // t9 = px is_classic
-        lbu     t7, 0x0000(t9)              // t7 = current is_classic value
-        sb      t4, 0x0000(t9)              // set is_classic
-        bne     t4, t7, _load               // if is_classic changed, then we will have to load
-        lbu     t2, 0x0001(t8)              // t2 = costume_id
-
-        _check_char_id:
-        // Manual tag swaps set force_respawn so the fighter is always
-        // destroyed+respawned, even when the incoming queue slot holds the same
-        // char_id as the current fighter. Without this, two slots sharing a
-        // character would take the _update_costume shortcut (no respawn) and the
-        // live damage would ride along instead of the slot's own saved_damage.
-        li      t9, force_respawn
-        lbu     t9, 0x0000(t9)
-        beqz    t9, _normal_char_check      // not a forced swap → normal shortcut
-        lbu     t2, 0x0001(t8)              // t2 = costume_id (delay slot; _load needs it)
-        b       _load                       // forced → always reload/respawn
+scope TagTeam {
+    scope k76_restore_pending_damage_: {
+        // Restore saved damage on the live fighter while its per-port retry counter remains active.
+        addiu sp, sp, -0x30
+        sw ra, 0x4(sp)
+        sw s0, 0x8(sp)
+        sw s1, 0xc(sp)
+        sw s2, 0x10(sp)
+        sw s3, 0x14(sp)
+        ori s0, r0, 0x0
+    _port_loop:
+        // Skip ports without a pending restore; short queues have six entries.
+        li t0, K76_PENDING_DAMAGE_TICKS
+        addu t0, t0, s0
+        lbu t1, 0x0(t0)
+        beqz t1, _next_port
         nop
-
-        _normal_char_check:
-        lw      t2, 0x0008(a1)              // t2 = current char_id
-        beq     t1, t2, _update_costume     // if already the right character, just update costume/shade
-        lbu     t2, 0x0001(t8)              // t2 = costume_id
-
-        _load:
-        // Consume the force_respawn flag here so it can never leak into a later
-        // normal-death load_next_char_ call (every respawn path passes through _load).
-        li      t9, force_respawn
-        sb      r0, 0x0000(t9)
-        // Clear out flags for CharEnvColor stuff to avoid DISASTROUS CONSEQUENCES
-        jal     CharEnvColor.reset_custom_display_lists_
-        lw      a0, 0x0008(a1)              // a0 = char_id
-
-        lw      a0, 0x00AC(sp)              // a0 = player object
-        lw      a1, 0x0084(a0)              // a1 = player struct
-
-        addiu   t8, sp, 0x005C              // t8 = player_spawn address
-        li      t5, 0x80116DD0              // t5 = dFTManagerDefaultFighterDesc
-        addiu   t9, t5, 0x003C              // t9 = end of dFTManagerDefaultFighterDesc struct
-
-        // the following loop is: player_spawn = dFTManagerDefaultFighterDesc;
-        _loop:
-        lw      t7, 0x0000(t5)
-        addiu   t5, t5, 0x000C
-        addiu   t8, t8, 0x000C
-        sw      t7, 0xFFF4(t8)
-        lw      t6, 0xFFF8(t5)
-        sw      t6, 0xFFF8(t8)
-        lw      t7, 0xFFFC(t5)
-        bne     t5, t9, _loop
-        sw      t7, 0xFFFC(t8)
-        lw      t7, 0x0000(t5)
-        sw      t7, 0x0000(t8)
-
-        // copy values from current player to player_spawn
-        sw      t1, 0x005C(sp)              // player_spawn.ft_kind = char_id
-        lbu     t7, 0x000C(a1)              // t7 = team
-        sb      t7, 0x0070(sp)              // player_spawn.team = team
-        sb      t0, 0x0071(sp)              // player_spawn.player = port_id
-        lbu     t7, 0x000E(a1)              // t7 = hi/lo poly
-        sb      t7, 0x0072(sp)              // player_spawn.detail = hi/lo poly
-        sb      t2, 0x0073(sp)              // player_spawn.costume = costume_id
-        sb      t3, 0x0074(sp)              // player_spawn.shade = shade
-        lbu     t7, 0x0012(a1)              // t7 = handicap
-        sb      t7, 0x0075(sp)              // player_spawn.handicap = handicap
-        lbu     t7, 0x0013(a1)              // t7 = cp_level
-        sb      t7, 0x0076(sp)              // player_spawn.cp_level = cp_level
-        sb      s0, 0x0077(sp)              // player_spawn.stock_count = stock_count
-        lli     t7, 0x00C0                  // player_spawn.is_skip_shadow_setup = TRUE and player_spawn.is_skip_entry = TRUE
-        sb      t7, 0x007B(sp)              // player_spawn.is_skip_shadow_setup = TRUE and player_spawn.is_skip_entry = TRUE
-        sw      r0, 0x0080(sp)              // player_spawn.damage = 0
-        lw      t7, 0x0020(a1)              // t7 = pl_kind
-        sw      t7, 0x0084(sp)              // player_spawn.pl_kind = pl_kind
-        lw      t7, 0x01B0(a1)              // t7 = controller
-        sw      t7, 0x0088(sp)              // player_spawn.controller = controller
-
-        // reuse the heap slot
-        lw      t7, 0x09D0(a1)              // t7 = anim_heap
-        sw      t7, 0x0094(sp)              // player_spawn.anim_heap = anim_heap
-
-        lw      t7, 0x0000(a1)              // t7 = next player struct
-
-        jal     0x800D78E8                  // ftManagerDestroyFighter(GObj *fighter_gobj)
-        sw      t7, 0x00B4(sp)              // save next player struct
-
-        lw      a0, 0x00AC(sp)              // a0 = player object
-        lw      a1, 0x0084(a0)              // a1 = player struct
-        lw      t7, 0x00B4(sp)              // t7 = next player struct
-        sw      t7, 0x0000(a1)              // restore next player struct
-
-        jal     CharacterSelect.get_heap_slot_for_char_id_ // v0 = heap slot ID, or -1 if char not loaded
-        lw      a0, 0x005C(sp)              // a0 = char_id
-        bltz    v0, _get_free_heap          // if char is not loaded, need to load into a free heap
-        sltiu   t4, v0, 0x0004              // v0 = 1 if valid heap slot in game
-        bnez    t4, _spawn                  // if heap slot found, then char is loaded so skip loading
+        li t2, K76_PENDING_DAMAGE_SLOT
+        addu t2, t2, s0
+        lbu s1, 0x0(t2)
+        OS.read_word(K76_LONG_QUEUE_MODE, t3)
+        bnez t3, _find_fighter
         nop
-
-        _get_free_heap:
-        // update match struct's char_id so it's easier to tell if a heap is free
-        lw      a0, 0x00AC(sp)              // a0 = player object
-        lw      a1, 0x0084(a0)              // a1 = player struct
-        lbu     t0, 0x000D(a1)              // t0 = port_id
-        li      t6, Global.vs.p1
-        lli     t8, Global.vs.P_DIFF        // t8 = size of struct
-        multu   t0, t8
-        mflo    t7                          // t7 = offset to match player struct
-        addu    t6, t6, t7                  // t6 = match player struct
-        lw      t1, 0x005C(sp)              // t1 = char_id
-        sb      t1, 0x0003(t6)              // update char_id
-
-        // now get free heap slot
-        li      at, CharacterSelect.dynamic_css.heap_slot_0
-        lli     t0, Character.id.NONE
-        lli     t5, 0x0000                  // t5 = heap slot
-        OS.read_byte(Global.vs.p1 + 0x0003, t1) // t1 = port 1 char_id
-        OS.read_byte(Global.vs.p2 + 0x0003, t2) // t2 = port 2 char_id
-        OS.read_byte(Global.vs.p3 + 0x0003, t3) // t3 = port 3 char_id
-        OS.read_byte(Global.vs.p4 + 0x0003, t4) // t4 = port 4 char_id
-
-        _heap_loop:
-        lw      t6, 0x0004(at)              // t6 = heap slot X character_id
-        addiu   t7, at, 0x0008              // t7 = heap slot X additional_char_ids address
-        lli     t8, 4                       // t8 = size of additional_char_ids array
-
-        beql    t0, t6, _use_heap           // if no character assigned, use this
-        or      v0, at, r0                  // v0 = heap_slot_X
-
-        _heap_loop_2:
-        beq     t6, t1, _heap_next          // if p1 is using this char, go to next heap
+        sltiu t3, s1, 0x6
+        beqz t3, _clear_pending
         nop
-        beq     t6, t2, _heap_next          // if p2 is using this char, go to next heap
+    _find_fighter:
+        // Resolve the live fighter from the match record and confirm its port.
+        li t4, Global.vs.p1
+        ori t5, r0, 0x74
+        multu s0, t5
+        mflo t5
+        addu t4, t4, t5
+        lw t4, 0x58(t4)
+        beqz t4, _next_port
         nop
-        beq     t6, t3, _heap_next          // if p3 is using this char, go to next heap
+        lw s2, 0x84(t4)
+        bgez s2, _next_port
         nop
-        beq     t6, t4, _heap_next          // if p4 is using this char, go to next heap
+        lbu t6, 0xd(s2)
+        bne t6, s0, _next_port
         nop
-
-        // Also need to check the additional char_ids loaded in this slot, so loop some more!
-        addiu   t8, t8, -0x0001             // t8--
-        bltz    t8, _use_heap_after_reset   // if done checking all additional char_ids, then can use
-        lb      t6, 0x0000(t7)              // t6 = next additional_char_id to check
-        bne     t0, t6, _heap_loop_2        // if we didn't reach the end of the array, confirm the additional char_id is not in use
-        addiu   t7, t7, 0x0001              // t7 = next additional_char_ids element address
-
-        _use_heap_after_reset:
-        // if here, this heap slot can be used, but needs to be reset
-        jal     CharacterSelect.reset_heap_slot_ // v0 = heap slot
-        or      a0, t5, r0                  // a0 = heap index
-
-        // adjust the file table so it's as if the files were never loaded
-        li      t3, 0x800D62E0              // t3 = file manager struct
-        lw      t6, 0x0018(t3)              // t6 = total files loaded
-        sll     t5, t6, 0x0003              // t5 = size of files loaded list
-        li      t0, file_table
-        addu    t5, t0, t5                  // t5 = end of loaded files address
-        lw      at, 0x0000(v0)              // at = heap struct
-        lw      t1, 0x0004(at)              // t1 = heap start RAM
-        addiu   t2, r0, 0xFFF0              // t2 = 0xFFFFFFF0
-        addiu   t1, t1, 0x000F              // t1 = heap start RAM plus 0xF
-        and     t1, t1, t2                  // t1 = heap start RAM aligned to 0x10
-        lw      t2, 0x0008(at)              // t2 = heap end RAM
-        lli     t7, 0x0000                  // t7 = start address
-        lw      t8, 0x000C(v0)              // t2 = total files in heap
-        subu    t6, t6, t8                  // t6 = files loaded after
-        sw      t6, 0x0018(t3)              // update total files loaded
-
-        _file_loop:
-        beq     t0, t5, _file_loop_end      // if at the end of files loaded, finish
-        lw      t3, 0x0004(t0)              // t3 = RAM address of file
-        beql    t3, t1, _file_loop_end      // if file RAM address is heap start, we have it!
-        or      t7, t0, r0                  // t7 = start address
-
-        b       _file_loop                  // loop
-        addiu   t0, t0, 0x0008              // t0 = next file address
-
-        _file_loop_end:
-        sll     t1, t8, 0x0003              // t1 = size of file table space to overwrite
-        addu    a0, t7, t1                  // a0 = start of space to copy
-        subu    a2, t5, a0                  // a2 = size of space to copy
-        beqz    a2, _use_heap               // if the heap was at the end of the file list, skip copying lol
-        or      at, v0, r0                  // at = heap slot
-
-        sw      v0, 0x0004(sp)              // save heap slot
-        jal     0x80035430                  // bcopy - copy from a0 to a1, size a2
-        or      a1, t7, r0                  // a1 = start address of heap's loaded files
-
-        b       _use_heap
-        lw      at, 0x0004(sp)              // at = heap slot
-
-        _heap_next:
-        addiu   at, at, 0x0010              // at = next heap_slot character_id address
-        addiu   t5, t5, 0x0001              // t5++ = increment heap index
-        bnez    t5, _heap_loop              // loop until t5 is 0
+        OS.read_word(K76_LONG_QUEUE_MODE, t3)
+        bnez t3, _long_queue
         nop
-
-        _use_heap:
-        li      t0, CharacterSelect.dynamic_css.alt_heap_pointer
-        lw      t1, 0x0000(at)              // t1 = heap struct
-        sw      t1, 0x0000(t0)              // set alt heap
-        lw      a0, 0x005C(sp)              // a0 = char_id
-        sw      a0, 0x0004(at)              // set char_id in heap
-        li      t0, load_all_files_.always_load
-        lli     t1, OS.TRUE
-        sw      t1, 0x0000(t0)              // set always_load to TRUE
-        li      t1, 0x800D62E0              // t1 = file manager struct
-        lw      t6, 0x0018(t1)              // t6 = total files loaded
-        sw      t6, 0x000C(at)              // save total files loaded before
-        sw      at, 0x0004(sp)              // save heap slot
-
-        jal     0x800D786C                  // ftManagerSetupFilesAllKind
-        lw      a0, 0x005C(sp)              // a0 = char_id
-
-        // Here, we will load in any variants as well. This avoids having to preload them outside
-        // the custom heaps, saving space. I could be more efficient, but this shouldn't add too
-        // much overhead.
-        jal     load_variants_in_same_slot_
-        lw      a0, 0x0004(sp)              // a0 = heap slot
-
-        li      t0, CharacterSelect.dynamic_css.alt_heap_pointer
-        sw      r0, 0x0000(t0)              // reset alt_heap_pointer
-        li      t0, load_all_files_.always_load
-        sw      r0, 0x0000(t0)              // set always_load to FALSE
-        lw      at, 0x0004(sp)              // at = heap slot
-        li      t1, 0x800D62E0              // t1 = file manager struct
-        lw      t6, 0x0018(t1)              // t6 = total files loaded after
-        lw      t5, 0x000C(at)              // t5 = total files loaded before
-        subu    t6, t6, t5                  // t6 = total files loaded in heap
-        sw      t6, 0x000C(at)              // save total files loaded in heap
-
-        // This is probably inefficient, but we need to be sure the file pointers for the char and it's parent are set
-        jal     0x800D782C                  // ftManagerSetupFilesPlayablesAll
+        // Read the six-slot saved damage table.
+        li t4, K76_SAVED_DAMAGE
+        ori t5, r0, 0x18
+        multu s0, t5
+        mflo t5
+        sll t6, s1, 0x2
+        addu t4, t4, t5
+        addu t4, t4, t6
+        lw s3, 0x0(t4)
+        b _apply_saved_damage
         nop
-
-        _spawn:
-        jal     0x800D7F3C                  // v0 = ftManagerMakeFighter(ftCreateDesc *ft_desc)
-        addiu   a0, sp, 0x005C              // a0 = player_spawn
-
-        or      a0, v0, r0                  // a0 = new player object
-        jal     0x800E7F68                  // ftParamUnlockPlayerControl
-        sw      a0, 0x00AC(sp)              // save player object
-
-        lw      a0, 0x00AC(sp)              // a0 = player object
-        lw      a1, 0x0084(a0)              // a1 = player struct
-        // Clear 0x0ADC (free space used by ammo/timer/etc.). For Kirby & J Kirby
-        // this slot holds the *char_id* of the currently copied power, indexing
-        // into kirby_air_nsp.table / kirby_ground_nsp.table when B is pressed.
-        // 0x00 = Mario (fireball) so a plain clear would give Kirby Mario's power.
-        // Character.id.NONE (0x1C) is also wrong: it indexes past the NSP table
-        // and the resulting bogus pointer crashes the game on B-press.
-        // The correct "no power" sentinel is Kirby's own char_id (0x08) — that
-        // slot in the NSP table points at vanilla Kirby's inhale routine.
-        lw      t0, 0x0008(a1)              // t0 = new char_id
-        lli     t9, Character.id.KIRBY
-        beq     t0, t9, _kirby_no_power
-        lli     t9, Character.id.JKIRBY
-        beql    t0, t9, _kirby_no_power
+    _long_queue:
+        // Long-queue mode uses 256 damage words per port.
+        li t4, K76_LONG_QUEUE_DAMAGE
+        sll t5, s0, 0xa
+        addu t4, t4, t5
+        sll t6, s1, 0x2
+        addu t4, t4, t6
+        lw s3, 0x0(t4)
+    _apply_saved_damage:
+        // Apply only the difference between saved and live percent.
+        lw t7, 0x2c(s2)
+        subu t8, s3, t7
+        beqz t8, _decrement_retry
         nop
-        b       _continue_after_adc_clear
-        sw      r0, 0x0ADC(a1)              // (delay slot) non-Kirby → zero
-        _kirby_no_power:
-        lli     t9, Character.id.KIRBY
-        sw      t9, 0x0ADC(a1)              // Kirby/JKirby → own char_id = no copied power
-        _continue_after_adc_clear:
-        lbu     t0, 0x000D(a1)              // t0 = port_id
-
-        // Change damage series icon
-        li      t7, 0x80131598              // t7 = sIFCommonPlayerDamageInterface[]
-        lli     t8, 0x006C                  // t8 = size of entry
-        multu   t0, t8
-        mflo    t0                          // t0 = offset to port's damage interface struct
-        addu    t7, t7, t0                  // t7 = port's damage interface struct
-        lw      t7, 0x0060(t7)              // t7 = damage indicator object
-        lw      t7, 0x0074(t7)              // t7 = damage series icon struct
-        lw      t0, 0x09C8(a1)              // t0 = attributes struct
-        lw      t0, 0x0340(t0)              // t0 = ftSprites struct address
-        lw      t8, 0x0008(t0)              // t8 = series icon footer address
-        lw      t0, 0x0034(t8)              // t0 = series icon address
-        sw      t0, 0x0044(t7)              // update series icon
-
-        // Fix position of series icon
-        lh      t1, 0x0014(t7)              // t1 = old sprite width
-        mtc1    t1, f2                      // f2 = old sprite width
-        cvt.s.w f2, f2                      // f2 = old sprite width, float
-        lh      t0, 0x0016(t7)              // t0 = old sprite height
-        mtc1    t0, f4                      // f4 = old sprite height
-        cvt.s.w f4, f4                      // f4 = old sprite height, float
-        lh      t0, 0x0004(t8)              // t0 = new sprite width
-        // To account for Dragon King HUD, don't update width if DK HUD set it to 0
-        bnezl   t1, pc() + 8                // if old sprite width was not 0, then update sprite width
-        sh      t0, 0x0014(t7)              // update sprite width
-        beqzl   t1, pc() + 8                // if old sprite width was 0 (DK HUD), then clear out X scale to remove artifacts
-        sw      r0, 0x0018(t7)              // update sprite width
-        mtc1    t0, f12                     // f12 = new sprite width
-        cvt.s.w f12, f12                    // f12 = new sprite width, float
-        lh      t0, 0x0006(t8)              // t0 = new sprite height
-        sh      t0, 0x0016(t7)              // update sprite height
-        mtc1    t0, f14                     // f14 = new sprite height
-        cvt.s.w f14, f14                    // f14 = new sprite height, float
-        lui     t0, 0x3F00                  // t0 = 0.5F
-        mtc1    t0, f6                      // f6 = 0.5F
-        sub.s   f2, f2, f12                 // f2 = old width - new width
-        sub.s   f4, f4, f14                 // f4 = old height - new height
-        mul.s   f2, f2, f6                  // f2 = delta width
-        mul.s   f4, f4, f6                  // f4 = delta height
-        lwc1    f12, 0x0058(t7)             // f12 = current x
-        lwc1    f14, 0x005C(t7)             // f14 = current y
-        add.s   f2, f12, f2                 // f2 = new x
-        add.s   f4, f14, f4                 // f4 = new y
-        swc1    f2, 0x0058(t7)              // update x
-        swc1    f4, 0x005C(t7)              // update y
-        lw      t0, 0x002C(t8)              // t0 = old sprite heights
-        sw      t0, 0x003C(t7)              // update sprite heights
-
-        _redraw_icons:
-        // Trigger redraw of stock icons
-        li      t7, 0x801317CC
-        lw      a0, 0x00AC(sp)              // a0 = player object
-        lw      a1, 0x0084(a0)              // a1 = player struct
-        lbu     t0, 0x000D(a1)              // t0 = port_id
-        addu    t7, t7, t0                  // t7 = holds number of icons per port
-        sb      r0, 0x0000(t7)              // trigger redraw
-
-        // update match struct
-        li      t6, Global.vs.p1
-        lli     t8, Global.vs.P_DIFF        // t8 = size of struct
-        multu   t0, t8
-        mflo    t7                          // t7 = offset to match player struct
-        addu    t6, t6, t7                  // t6 = match player struct
-        sw      a0, 0x0058(t6)              // update player object
-        lw      t1, 0x005C(sp)              // t1 = char_id
-        sb      t1, 0x0003(t6)              // update char_id
-        lbu     t2, 0x0073(sp)              // t2 = costume_id
-        sb      t2, 0x0006(t6)              // update costume_id
-        lbu     t3, 0x0074(sp)              // t3 = shade
-        sb      t3, 0x0007(t6)              // update shade
-
-        // Reset any owned items/projectiles
-        lw      t0, 0x0008(sp)              // t0 = original player object
-        OS.read_word(0x80046700, at)        // at = item object linked list head
-        _item_loop:
-        beqz    at, _item_loop_end          // if no item, end
+        or a0, s2, r0
+        jal Character.add_percent_
+        or a1, t8, r0
+    _decrement_retry:
+        // Decrement the existing retry count, then clear its slot when exhausted.
+        li t0, K76_PENDING_DAMAGE_TICKS
+        addu t0, t0, s0
+        lbu t1, 0x0(t0)
+        addiu t1, t1, -0x1
+        sb t1, 0x0(t0)
+        bnez t1, _next_port
         nop
-        lw      t1, 0x0084(at)              // t1 = item struct
-        beqz    t1, _item_loop_next         // if no item struct (can this happen?), skip
+    _clear_pending:
+        li t0, K76_PENDING_DAMAGE_TICKS
+        addu t0, t0, s0
+        sb r0, 0x0(t0)
+        li t0, K76_PENDING_DAMAGE_SLOT
+        addu t0, t0, s0
+        ori t1, r0, 0xff
+        sb t1, 0x0(t0)
+    _next_port:
+        addiu s0, s0, 0x1
+        sltiu t0, s0, 0x4
+        bnez t0, _port_loop
         nop
-        lw      t2, 0x0008(t1)              // t2 = owner
-        beql    t2, t0, pc() + 8            // if the owner is the old player object, update it
-        sw      a0, 0x0008(t1)              // update owner
-
-        // Blue Shell stores a pointer to the player object
-        lw      t2, 0x0180(t1)              // t2 = player object
-        beql    t2, t0, pc() + 8            // if the player object is the old player object, update it
-        sw      a0, 0x0180(t1)              // update player object
-
-        // Flashbang, Waddle Dee, Waddle Doo and Gordo store a pointer to the player object
-        lw      t2, 0x01C4(t1)              // t2 = player object
-        beql    t2, t0, pc() + 8            // if the player object is the old player object, update it
-        sw      a0, 0x01C4(t1)              // update player object
-
-        _item_loop_next:
-        b       _item_loop
-        lw      at, 0x0004(at)              // at = next item
-
-        _item_loop_end:
-
-        OS.read_word(0x80046838, at)        // at = projectile linked list head
-        _projectile_loop:
-        beqz    at, _end                    // if no projectile, end
-        nop
-        lw      t1, 0x0084(at)              // t1 = projectile struct
-        beqz    t1, _projectile_loop_next   // if no projectile struct (can this happen?), skip
-        nop
-        lw      t2, 0x0008(t1)              // t2 = owner
-        beql    t2, t0, pc() + 8            // if the owner is the old player object, update it
-        sw      a0, 0x0008(t1)              // update owner
-
-        _projectile_loop_next:
-        b       _projectile_loop
-        lw      at, 0x0020(at)              // at = next projectile
-
-        _end:
-        lw      ra, 0x00B0(sp)              // restore ra
-        addiu   sp, sp, 0x00B8              // deallocate stack space
-        jr      ra
-        lui     t7, 0x8011                  // original line 3
-
-        _update_costume:
-        sw      t1, 0x005C(sp)              // save char_id
-        sb      t2, 0x0073(sp)              // save costume_id
-        sb      t3, 0x0074(sp)              // save shade
-
-        // a0 = player object
-        sw      a0, 0x00AC(sp)              // save player object
-        or      a1, t2, r0                  // a2 = costume_id
-        jal     0x800E9248                  // update costume/shade (ftParamInitModelTexturePartsAll)
-        or      a2, t3, r0                  // a2 = shade
-
-        b       _redraw_icons               // redraw icons in case this was a random slot
-        nop
+        lw ra, 0x4(sp)
+        lw s0, 0x8(sp)
+        lw s1, 0xc(sp)
+        lw s2, 0x10(sp)
+        lw s3, 0x14(sp)
+        jr ra
+        addiu sp, sp, 0x30
+    }
+    if pc() - k76_restore_pending_damage_ != 0x180 {
+        error "K76 pending damage recovery size mismatch"
     }
 
-    // @ Description
-    // Per-frame GObj routine: checks L+Z pressed together to trigger a Marvel-vs-Capcom-style
-    // Tag Team character swap. Rotates the character queue without consuming a stock, and saves
-    // and restores accumulated damage percentages across tags.
-    // Registered once per match by use_character_queues_on_load_.
-    // @ Arguments
-    // a0 - checker GObj (not used)
-    scope check_swap_input_: {
-        addiu   sp, sp, -0x0040             // allocate stack frame
-        sw      ra, 0x0004(sp)              // save ra
-        sw      s0, 0x0008(sp)              // save caller s0
-        sw      s1, 0x000C(sp)              // save caller s1
-        sw      s2, 0x0010(sp)              // save caller s2
-
-        // Only run in Tag Team mode
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0)
-        lli     t1, VsRemixMenu.mode.TAG_TEAM
-        bne     t0, t1, _end
+    scope k76_bench_heal_tick_: {
+        // Heal only reserves, using the original 128-frame cadence and configured heal rate.
+        addiu sp, sp, -0x20
+        sw ra, 0x4(sp)
+        sw t0, 0x8(sp)
+        sw t1, 0xc(sp)
+        sw t2, 0x10(sp)
+        sw t3, 0x14(sp)
+        sw t4, 0x18(sp)
+        sw v0, 0x1c(sp)
+        // Check heal toggle and ongoing match status.
+        OS.read_word(Toggles.entry_tag_team_heal + 4, t0)
+        beqz t0, _end
         nop
-
-        // ── Reserve-heal sidecar ────────────────────────────────────────────
-        // Drive the Tag Team Heal feature off the same per-frame routine.
-        // Placed BEFORE the manual-swap toggle gate so users can enable Heal
-        // independently of L+Z Swap. apply_stock_heal_tick_ does its own
-        // gating (toggle, game_status, tick cadence), so calling it here is
-        // cheap on the no-op path.
-        jal     apply_stock_heal_tick_
-        nop
-
-        // Bail out if the user disabled manual swapping in the Gameplay toggles.
-        // The toggle is read each frame so it picks up changes mid-match (e.g. for
-        // testing); the cost is one extra load + branch per port iteration.
-        Toggles.read(entry_tag_team_manual_swap, t0)
-        beqz    t0, _reset_all_holds         // OFF → wipe counters and exit
-        nop
-
-        // Skip the entire swap check while the game is paused or otherwise not
-        // actively running. Without this, holding Z as part of the A+B+Z+R
-        // in-game reset combo (or just leaving L+Z held while the pause menu is
-        // up) would keep ticking the hold counter and fire a swap on unpause.
-        // game_status: 0=wait, 1=ongoing, 2=paused, 3=unpausing, 5=match end, 7=reset
         OS.read_byte(Global.vs.game_status, t0)
-        lli     t1, 0x0001
-        bne     t0, t1, _reset_all_holds     // not running → wipe hold counters and bail
-        lli     s0, 0x0000                  // s0 = port = 0 (delay slot)
-
-        _port_loop:
-        // ── Step 1: Read L+Z held state (every frame, regardless of cooldown) ────
-        // Joypad struct: base 0x80045228, 10 bytes/port, +0x00 = held this frame.
-        // We use the HELD state (not the rising edge) so the swap fires reliably
-        // when both buttons settle, and tolerates a few frames of finger skew.
-        li      t0, 0x80045228
-        lli     t1, 0x000A                  // 10 bytes per port
-        multu   s0, t1
-        mflo    t1                          // t1 = port * 10
-        addu    t0, t0, t1                  // t0 = joypad entry for this port
-        lhu     t0, 0x0000(t0)              // t0 = held-this-frame buttons
-        // ── Exclude the in-game reset combo (A+B+Z+R, with or without Start) ────
-        // If any of A, B, or R is also held, this is not a tag-swap intent —
-        // it's the player setting up the soft-reset combo. We zero out the mask
-        // so the "both held" check fails and the hold counter resets.
-        lli     t1, 0xC010                  // A (0x8000) | B (0x4000) | R (0x0010)
-        and     t2, t0, t1
-        bnez    t2, _exclude_reset_combo    // any of A/B/R held → not a swap
+        ori t1, r0, 0x1
+        bne t0, t1, _end
         nop
-        b       _have_buttons
+        // Gate the tick on nonzero elapsed match time.
+        li t0, Global.match_info
+        lw t0, 0x0(t0)
+        beqz t0, _end
         nop
-        _exclude_reset_combo:
-        or      t0, r0, r0                  // clobber buttons to 0 so the L+Z check fails
-
-        _have_buttons:
-        lli     t1, 0x2020                  // L (0x0020) | Z (0x2000)
-        and     t9, t0, t1                  // t9 = masked buttons (preserved across cooldown step)
-        sw      t1, 0x002C(sp)              // stash expected mask in scratch slot
-
-        // ── Step 2: If L+Z not both held, reset hold counter NOW (even in cooldown).
-        // Without this, releasing during the post-swap cooldown leaves the counter
-        // pinned at HOLD_THRESHOLD; the next hold then starts at threshold and
-        // never fires (since we clamp to prevent refire-while-held).
-        bne     t9, t1, _do_reset_hold
+        lw t0, 0x18(t0)
+        beqz t0, _end
         nop
-        b       _cooldown_check
+        andi t0, t0, 0x7f
+        bnez t0, _end
         nop
-
-        _do_reset_hold:
-        li      t0, hold_counter
-        addu    t0, t0, s0
-        sb      r0, 0x0000(t0)              // counter = 0
-
-        _cooldown_check:
-        // ── Step 3: Cooldown decrement ───────────────────────────────────────────
-        li      t0, swap_cooldown
-        addu    t1, t0, s0                  // t1 = &swap_cooldown[port]
-        lbu     t2, 0x0000(t1)              // t2 = cooldown counter
-        beqz    t2, _check_held             // if 0, proceed to held check
+        OS.read_word(Toggles.entry_tag_team_heal_rate + 4, t0)
+        addiu t0, t0, 0x1
+        OS.read_word(K76_LONG_QUEUE_MODE, t1)
+        bnez t1, _long_queue
         nop
-        addiu   t2, t2, -0x0001             // decrement cooldown
-        b       _next_port
-        sb      t2, 0x0000(t1)              // store decremented value (delay slot)
-
-        _check_held:
-        // ── Step 4: Increment hold counter while held; fire at threshold ─────────
-        lw      t1, 0x002C(sp)              // t1 = expected L|Z mask (reload — bcopy in step 7.5 clobbers temps)
-        bne     t9, t1, _next_port          // not both held → nothing to count this frame
+        // Short queues: skip active slot and clamp each reserve damage at zero.
+        li t1, K76_SAVED_DAMAGE
+        ori t2, r0, 0x0
+    _short_port:
+        li t3, K76_ACTIVE_SLOT
+        addu t3, t3, t2
+        lbu t3, 0x0(t3)
+        ori t4, r0, 0x0
+    _short_slot:
+        beq t4, t3, _short_next
         nop
-
-        li      t0, hold_counter
-        addu    t0, t0, s0                  // t0 = &hold_counter[port]
-        lbu     t1, 0x0000(t0)              // t1 = current hold counter
-        lli     t2, HOLD_THRESHOLD
-        sltu    t3, t1, t2                  // t3 = 1 if counter < threshold
-        beqz    t3, _next_port              // already fired this hold — wait for release
+        lw v0, 0x0(t1)
+        beqz v0, _short_next
         nop
-        addiu   t1, t1, 0x0001              // counter++
-        sb      t1, 0x0000(t0)              // store new counter
-        bne     t1, t2, _next_port          // not yet at threshold → keep waiting
+        subu v0, v0, t0
+        bgez v0, _short_store
         nop
-        b       _find_player                // threshold reached → trigger swap
+        or v0, r0, r0
+    _short_store:
+        sw v0, 0x0(t1)
+    _short_next:
+        addiu t1, t1, 0x4
+        addiu t4, t4, 0x1
+        sltiu v0, t4, 0x6
+        bnez v0, _short_slot
         nop
-
-        _find_player:
-        // ── Step 3: Find player GObj for this port ────────────────────────────────
-        li      t0, 0x800466FC
-        lw      s1, 0x0000(t0)              // s1 = first player GObj
-
-        _gobj_loop:
-        beqz    s1, _try_match_struct       // end of list; fall back to match struct
+        addiu t2, t2, 0x1
+        sltiu v0, t2, 0x4
+        bnez v0, _short_port
         nop
-        lw      t0, 0x0084(s1)              // t0 = player struct
-        beqz    t0, _gobj_next              // skip GObjs without a player struct
+        b _end
         nop
-        lbu     t1, 0x000D(t0)              // t1 = port_id
-        beq     t1, s0, _found_player       // matched
+    _long_queue:
+        // Long queues: resolve each live player and walk reserves after the circular head.
+        ori t2, r0, 0x0
+    _long_port:
+        li t1, Global.vs.p1
+        ori t3, r0, 0x74
+        multu t2, t3
+        mflo t3
+        addu t1, t1, t3
+        jal K76TagPortState.tag_port_and_team_query_
+        or a0, t1, r0
+        or t1, v0, r0
+        beqz t1, _long_next
         nop
-        _gobj_next:
-        b       _gobj_loop
-        lw      s1, 0x0004(s1)              // s1 = next GObj (delay slot)
-
-        _try_match_struct:
-        // Fallback: look up player object via the match player struct table.
-        // This handles cases where the GObj linked list doesn't expose port 4 reliably.
-        li      t0, Global.vs.p1
-        lli     t1, Global.vs.P_DIFF        // size of per-port struct
-        multu   s0, t1
-        mflo    t1
-        addu    t0, t0, t1                  // t0 = match player struct for this port
-        lw      s1, 0x0058(t0)              // s1 = player object (gobj)
-        beqz    s1, _next_port              // no player object → nothing to swap
+        lw t1, 0x84(t1)
+        bgez t1, _long_next
         nop
-        lw      t0, 0x0084(s1)              // t0 = player struct
-        beqz    t0, _next_port              // sanity
+        lb t3, 0x14(t1)
+        blez t3, _long_next
         nop
-        // fall through with s1 = player gobj, t0 = player struct
-
-        _found_player:
-        // s1 = player GObj, t0 = player struct
-        or      s2, t0, r0                  // s2 = player struct
-
-        // ── Step 4: Guard — need a reserve to swap to ────────────────────────────
-        // 0x0014 holds "stocks_remaining" = (#live chars - 1): 4 chars→3, 3→2,
-        // 2→1, 1→0. A reserve exists whenever it is >= 1, i.e. at least two live
-        // characters remain. The old "< 2" test wrongly blocked the swap when only
-        // two characters were left (stocks_remaining == 1); only block when the
-        // active char is the last one (stocks_remaining == 0).
-        lbu     t2, 0x0014(s2)              // t2 = stocks_remaining (#live chars - 1)
-        beqz    t2, _next_port              // only the active char left → no reserve
         nop
-
-        // ── Step 5: queue_index = stocks_setting - stocks_remaining ───────────────
-        li      t0, StockMode.initial_stock_count_table
-        addu    t0, t0, s0
-        lbu     t0, 0x0000(t0)              // t0 = stocks_setting (N)
-        subu    t3, t0, t2                  // t3 = queue_index (t2 = stocks_remaining)
-
-        // ── Step 6: Save outgoing char's damage to saved_damage[port][queue_index] ─
-        lw      t4, 0x002C(s2)              // t4 = current damage percent (raw integer)
-        li      t0, saved_damage
-        lli     t5, 0x0018                  // 6 slots * 4 bytes = 24 bytes per port
-        multu   s0, t5
-        mflo    t5                          // t5 = port * 24
-        sll     t6, t3, 0x0002              // t6 = queue_index * 4
-        addu    t0, t0, t5
-        addu    t0, t0, t6                  // t0 = &saved_damage[port][queue_index]
-        sw      t4, 0x0000(t0)              // save outgoing char's damage
-
-        // ── Step 6.5: Save outgoing char's B-special charge state ─────────────────
-        // Copy 16 bytes from player_struct+0x0ADC to saved_charge[port][queue_index].
-        // Different characters store charge/ammo at different offsets within this
-        // range; we capture the whole block so it round-trips per character.
-        li      t0, saved_charge
-        lli     t5, 0x0060                  // 6 slots * 16 bytes = 96 bytes per port
-        multu   s0, t5
-        mflo    t5                          // t5 = port * 96
-        sll     t6, t3, 0x0004              // t6 = queue_index * 16
-        addu    t0, t0, t5
-        addu    t0, t0, t6                  // t0 = &saved_charge[port][queue_index]
-        lw      t4, 0x0ADC(s2)
-        sw      t4, 0x0000(t0)
-        lw      t4, 0x0AE0(s2)
-        sw      t4, 0x0004(t0)
-        lw      t4, 0x0AE4(s2)
-        sw      t4, 0x0008(t0)
-        lw      t4, 0x0AE8(s2)
-        sw      t4, 0x000C(t0)
-
-        // ── Step 7: Rotate character_queues[port][queue_index..+stocks_remaining-1] left ─
-        // Start address: &character_queues[port] + queue_index*4
-        li      t0, character_queues
-        sll     t1, s0, 0x0003              // port * 8
-        sll     t4, s0, 0x0004              // port * 16
-        addu    t1, t1, t4                  // port * 24 (= port * 0x18)
-        addu    t0, t0, t1                  // &character_queues[port]
-        sll     t1, t3, 0x0002              // queue_index * 4
-        addu    t0, t0, t1                  // &character_queues[port][queue_index]
-        lw      t1, 0x0000(t0)              // save outgoing slot (goes to back)
-        // NOTE: 0x0014(player_struct) holds "reserves" (= stocks left to lose,
-        // excluding the currently alive char). With 4 chars selected we get 3
-        // here, so to rotate all 4 live slots we need stocks_remaining shifts,
-        // not stocks_remaining-1. The original "-1" off-by-one made the last
-        // queued char (e.g. Bowser at slot 3) untouchable.
-        or      t4, t2, r0                  // t4 = loop count (stocks_remaining = #live chars - 1)
-        or      t5, t0, r0                  // t5 = write pointer
-
-        _rotate_char_loop:
-        lw      t6, 0x0004(t5)              // read next slot
-        sw      t6, 0x0000(t5)              // shift it one position left
-        addiu   t4, t4, -0x0001
-        bnez    t4, _rotate_char_loop
-        addiu   t5, t5, 0x0004             // advance write ptr (delay slot)
-        sw      t1, 0x0000(t5)              // place outgoing char at back of live queue
-
-        // ── Step 7.5: Rotate icon_cache[port][queue_index..stocks-1] left ────────
-        // The HUD's stock-icon strip reads from icon_cache by index. Without this
-        // rotation, the icons stay tied to the original slot positions, so after
-        // a tag swap the wrong characters appear (and the outgoing char's icon
-        // never shows up at the end of the queue).
-        //
-        // Strategy: rotate word-by-word so we don't need a scratch buffer.
-        // For each word offset within ICON_CACHE_SLOT_SIZE, save the outgoing
-        // slot's word, shift the rest left, then drop the saved word at the back.
-        // Afterward, fix up each affected slot's image_chunk.tex_ptr — those
-        // pointers reference the slot's own texture base, so they must point at
-        // the slot they now sit in, not the slot the data came from.
-        li      t8, icon_cache
-        lli     t4, ICON_CACHE_PORT_SIZE
-        multu   s0, t4
-        mflo    t4
-        addu    t8, t8, t4                  // t8 = &icon_cache[port][0]
-        lli     t4, ICON_CACHE_SLOT_SIZE
-        multu   t3, t4
-        mflo    t4
-        addu    t8, t8, t4                  // t8 = &icon_cache[port][queue_index]
-
-        lli     t7, 0x0000                  // t7 = word offset within slot
-
-        _rotate_icon_outer:
-        addu    t6, t8, t7                  // t6 = &slot[queue_index] + word_offset
-        lw      t9, 0x0000(t6)              // t9 = saved word from outgoing slot
-        or      t4, t2, r0                  // t4 = inner loop count (= stocks_remaining; matches Step 7's count to cover all live slots)
-        or      t5, t6, r0                  // t5 = write ptr
-
-        _rotate_icon_inner:
-        lw      a0, ICON_CACHE_SLOT_SIZE(t5) // a0 = next slot's word at this offset
-        sw      a0, 0x0000(t5)              // shift it one position left
-        addiu   t4, t4, -0x0001
-        bnez    t4, _rotate_icon_inner
-        addiu   t5, t5, ICON_CACHE_SLOT_SIZE // advance write ptr (delay slot)
-        sw      t9, 0x0000(t5)              // place saved word at back of live queue
-
-        addiu   t7, t7, 0x0004              // word_offset += 4
-        lli     t6, ICON_CACHE_SLOT_SIZE
-        bne     t7, t6, _rotate_icon_outer
         nop
-
-        // Fix up self-referential tex_ptrs for the rotated slots so each one
-        // points to its own texture base instead of the slot it copied from.
-        // We rotated stocks_remaining+1 slots in total (the live char count), so
-        // fix that many tex_ptrs.
-        or      t5, t8, r0                  // t5 = &slot[queue_index]
-        addiu   t4, t2, 0x0001              // t4 = stocks_remaining + 1 (= live char count)
-
-        _fixup_tex_ptr_loop:
-        sw      t5, 0x00B0(t5)              // slot.image_chunk.tex_ptr = slot addr (ICON_IMAGE_CHUNK_OFFSET + 0x08)
-        addiu   t4, t4, -0x0001
-        bnez    t4, _fixup_tex_ptr_loop
-        addiu   t5, t5, ICON_CACHE_SLOT_SIZE // advance to next slot (delay slot)
-
-        // ── Step 8: Rotate saved_damage[port][queue_index..+stocks_remaining-1] left ─
-        li      t0, saved_damage
-        lli     t4, 0x0018
-        multu   s0, t4
-        mflo    t4                          // port * 24
-        sll     t5, t3, 0x0002              // queue_index * 4
-        addu    t0, t0, t4
-        addu    t0, t0, t5                  // &saved_damage[port][queue_index]
-        lw      t1, 0x0000(t0)              // outgoing char's damage (saved in step 6)
-        or      t4, t2, r0                  // loop count = stocks_remaining (matches Step 7's count to keep damage aligned with chars)
-        or      t5, t0, r0
-
-        _rotate_dmg_loop:
-        lw      t6, 0x0004(t5)
-        sw      t6, 0x0000(t5)
-        addiu   t4, t4, -0x0001
-        bnez    t4, _rotate_dmg_loop
-        addiu   t5, t5, 0x0004
-
-        sw      t1, 0x0000(t5)              // outgoing char's damage → back slot
-
-        // ── Step 8.5: Rotate saved_charge[port][queue_index..stocks-1] left ──────
-        // Each slot is 16 bytes (4 words). Same word-by-word rotation pattern as
-        // the icon cache but without a tex_ptr fixup (no self-referential pointers).
-        li      t0, saved_charge
-        lli     t4, 0x0060                  // 6 slots * 16 bytes = 96 bytes per port
-        multu   s0, t4
-        mflo    t4
-        addu    t0, t0, t4                  // t0 = &saved_charge[port][0]
-        sll     t4, t3, 0x0004              // queue_index * 16
-        addu    t0, t0, t4                  // t0 = &saved_charge[port][queue_index]
-
-        lli     t7, 0x0000                  // t7 = word offset within slot (0..15)
-
-        _rotate_charge_outer:
-        addu    t6, t0, t7                  // t6 = &slot[queue_index] + word_offset
-        lw      t9, 0x0000(t6)              // t9 = saved word from outgoing slot
-        or      t4, t2, r0                  // t4 = loop count = stocks_remaining
-        or      t5, t6, r0                  // t5 = write ptr
-
-        _rotate_charge_inner:
-        lw      a0, 0x0010(t5)              // a0 = next slot's word at this offset (16 bytes ahead)
-        sw      a0, 0x0000(t5)              // shift left
-        addiu   t4, t4, -0x0001
-        bnez    t4, _rotate_charge_inner
-        addiu   t5, t5, 0x0010              // advance write ptr (delay slot)
-        sw      t9, 0x0000(t5)              // place saved word at back of live queue
-
-        addiu   t7, t7, 0x0004              // word_offset += 4
-        sltiu   t6, t7, 0x0010              // t6 = 1 if still within slot
-        bnez    t6, _rotate_charge_outer
+        ori v0, r0, 0x1
+    _long_slot:
+        // Translate logical reserve offset to a wrapped 8-bit physical queue index.
+        li t1, K76_LONG_QUEUE_DAMAGE
+        sll t4, t2, 0xa
+        addu t1, t1, t4
+        li t4, K76_LONG_QUEUE_HEAD
+        addu t4, t4, t2
+        lbu t4, 0x0(t4)
+        addu t4, t4, v0
+        andi t4, t4, 0xff
+        sll t4, t4, 0x2
+        addu t4, t1, t4
+        lw t1, 0x0(t4)
+        beqz t1, _long_advance
         nop
-
-        // ── Step 9: Set 60-frame cooldown ────────────────────────────────────────
-        li      t0, swap_cooldown
-        addu    t0, t0, s0
-        lli     t1, 60
-        sb      t1, 0x0000(t0)
-
-        // ── Step 10: Save outgoing player's position & facing before destroy ──────
-        // The position struct lives at gobj+0x0074. Coordinates are at
-        // +0x001C (x), +0x0020 (y), +0x0024 (z). Facing direction is a float
-        // at +0x0044 of the player struct (-1.0 = left, 1.0 = right).
-        lw      t0, 0x0074(s1)              // t0 = old position struct
-        lw      t4, 0x001C(t0)              // t4 = x
-        lw      t5, 0x0020(t0)              // t5 = y
-        lw      t6, 0x0024(t0)              // t6 = z
-        lw      t7, 0x0044(s2)              // t7 = facing direction (float, from player struct)
-        sw      t4, 0x001C(sp)              // save x
-        sw      t5, 0x0020(sp)              // save y
-        sw      t6, 0x0024(sp)              // save z
-        sw      t7, 0x0028(sp)              // save facing
-
-        // Also stash the held-item pointer so the new fighter inherits whatever
-        // item the outgoing char was carrying (Bumper, Hammer, projectile pickup,
-        // etc.). The item's owner pointer is already retargeted to the new GObj
-        // by load_next_char_'s item loop; we just need to wire it into the new
-        // player struct's held-item slot too.
-        lw      t4, 0x084C(s2)              // t4 = held_item pointer (0 if none)
-        sw      t4, 0x0030(sp)              // save held_item for post-jal restore
-
-        // ── Step 11: Trigger swap ─────────────────────────────────────────────────
-        // stocks_remaining is UNCHANGED → load_next_char_ picks the same queue_index,
-        // which now holds the next character after the left-rotation above.
-        // Save port + queue_index first — load_next_char_ clobbers s0.
-        sw      s0, 0x0014(sp)              // save port for post-jal restore
-        sw      t3, 0x0018(sp)              // save queue_index for post-jal restore
-
-        // Force a full respawn so the incoming fighter starts at 0% and step 13
-        // restores the slot's own saved damage (no carry-over when two slots share
-        // a character). load_next_char_ consumes (clears) the flag.
-        li      t4, force_respawn
-        lli     t5, OS.TRUE
-        sb      t5, 0x0000(t4)
-
-        // Cleanly release the held item from the OUTGOING fighter while it still
-        // exists, using the engine's own release path (tears the hold-joint down).
-        // The new fighter takes a FRESH hold in Step 14. Releasing first is required:
-        // re-holding without it stacks a duplicate hold-joint and the item floats off.
-        // itMainSetFighterRelease(item, &zero_vel, 0.0F, 0, 0):
-        //   a0=item, a1=&vel, a2=throw_mul, a3=stat_flags, [sp+0x10]=stat_count.
-        lw      t0, 0x0030(sp)              // t0 = held item GObj (0 if none)
-        beqz    t0, _do_swap_call           // nothing held → skip release
+        subu t1, t1, t0
+        bgez t1, _long_store
         nop
-        addiu   sp, sp, -0x0040             // reserve arg/scratch (5th arg is on stack)
-        sw      r0, 0x0010(sp)              // stat_count = 0
-        sw      r0, 0x0028(sp)              // zero_vel.x
-        sw      r0, 0x002C(sp)              // zero_vel.y
-        sw      r0, 0x0030(sp)              // zero_vel.z
-        or      a0, t0, r0                  // a0 = item GObj
-        addiu   a1, sp, 0x0028             // a1 = &zero_vel
-        or      a2, r0, r0                  // a2 = throw_mul (0.0F bits)
-        jal     0x80172984                  // itMainSetFighterRelease
-        or      a3, r0, r0                  // a3 = stat_flags (0) (delay slot)
-        addiu   sp, sp, 0x0040             // restore sp
-
-        _do_swap_call:
-        jal     load_next_char_
-        or      a0, s1, r0                  // a0 = player GObj (delay slot)
-
-        // ── Step 12: Find newly-spawned player GObj for this port ────────────────
-        lw      t8, 0x0014(sp)              // t8 = port (s0 was clobbered by load_next_char_)
-        lw      t9, 0x0018(sp)              // t9 = queue_index
-
-        li      t0, 0x800466FC
-        lw      t0, 0x0000(t0)              // t0 = first GObj
-
-        _find_new_gobj:
-        beqz    t0, _try_match_struct_new   // GObj list exhausted → match struct fallback
+        or t1, r0, r0
+    _long_store:
+        sw t1, 0x0(t4)
+    _long_advance:
+        addiu v0, v0, 0x1
+        sltu t1, t3, v0
+        bnez t1, _long_next
         nop
-        lw      t1, 0x0084(t0)              // t1 = player struct
-        beqz    t1, _find_new_gobj_next     // skip GObjs without a player struct
+        // Retain the original redundant head read before repeating the loop.
+        li t4, K76_LONG_QUEUE_HEAD
+        addu t4, t4, t2
+        lbu t4, 0x0(t4)
+        b _long_slot
         nop
-        lbu     t2, 0x000D(t1)              // t2 = port_id
-        beq     t2, t8, _restore_position   // found our port
+    _long_next:
+        addiu t2, t2, 0x1
+        sltiu t1, t2, 0x4
+        bnez t1, _long_port
         nop
-        _find_new_gobj_next:
-        b       _find_new_gobj
-        lw      t0, 0x0004(t0)              // t0 = next GObj (delay slot)
-
-        _try_match_struct_new:
-        // Fallback to match struct (same pattern as _try_match_struct above)
-        li      t1, Global.vs.p1
-        lli     t2, Global.vs.P_DIFF
-        multu   t8, t2
-        mflo    t2
-        addu    t1, t1, t2                  // t1 = match player struct
-        lw      t0, 0x0058(t1)              // t0 = player object
-        beqz    t0, _end                    // nothing found → give up
-        nop
-        lw      t1, 0x0084(t0)              // t1 = player struct
-        beqz    t1, _end
-        nop
-
-        _restore_position:
-        // t0 = new player gobj, t1 = new player struct
-        sw      t0, 0x0038(sp)              // stash new player GObj for the item re-attach (Step 14)
-        // Restore position into the new player's position struct.
-        lw      t2, 0x0074(t0)              // t2 = new position struct
-        beqz    t2, _restore_held_item      // sanity — no position struct, still do item/charge/damage
-        nop
-        lw      t4, 0x001C(sp)              // t4 = saved x
-        lw      t5, 0x0020(sp)              // t5 = saved y
-        lw      t6, 0x0024(sp)              // t6 = saved z
-        sw      t4, 0x001C(t2)              // write x
-        sw      t5, 0x0020(t2)              // write y
-        sw      t6, 0x0024(t2)              // write z
-        // The player struct holds a separate copy of x in 0x0078's pointee — keep it
-        // in sync so collision/clipping don't snap the fighter back to the spawn point.
-        lw      t3, 0x0078(t1)              // t3 = player struct x/y/z pointer
-        beqz    t3, _restore_facing         // if not present, just skip
-        nop
-        sw      t4, 0x0000(t3)              // mirror x
-        sw      t5, 0x0004(t3)              // mirror y
-        sw      t6, 0x0008(t3)              // mirror z
-
-        _restore_facing:
-        lw      t7, 0x0028(sp)              // t7 = saved facing
-        sw      t7, 0x0044(t1)              // restore facing
-
-        _restore_held_item:
-        // The held item is fully re-wired later in Step 14 (_restore_item_attach)
-        // by re-running the engine's pickup routine, which sets the new fighter's
-        // held-item pointer AND rebuilds the hand attachment. We deliberately do
-        // NOT pre-set 0x084C here: if the pickup routine treats a non-zero
-        // held-item slot as "already holding", pre-setting it could make it skip
-        // the re-attach and leave the item visually detached. load_next_char_'s
-        // item loop already re-pointed the item's owner at the new GObj.
-
-        _restore_charge:
-        // Restore the new (incoming) char's B-special charge state from the slot
-        // that landed at queue_index after the left-rotation in Step 8.5.
-        li      t2, saved_charge
-        lli     t3, 0x0060                  // 96 bytes per port
-        multu   t8, t3
-        mflo    t3
-        sll     t4, t9, 0x0004              // queue_index * 16
-        addu    t2, t2, t3
-        addu    t2, t2, t4                  // t2 = &saved_charge[port][queue_index]
-        lw      t3, 0x0000(t2)
-        sw      t3, 0x0ADC(t1)              // t3 also = restored Kirby power id (used below)
-        lw      t5, 0x0004(t2)
-        sw      t5, 0x0AE0(t1)
-        lw      t5, 0x0008(t2)
-        sw      t5, 0x0AE4(t1)
-        lw      t5, 0x000C(t2)
-        sw      t5, 0x0AE8(t1)
-
-        _restore_kirby_hat:
-        // If the new fighter is Kirby / J Kirby and the restored power id at
-        // 0x0ADC is a real character (i.e. not NONE = no power), the hat model
-        // has to be physically re-attached — load_next_char_ just spawns the
-        // default model, and unlike a fresh inhale-and-swallow there's no game
-        // routine that lays the hat on the head bone automatically.
-        //
-        // We replicate the snippet from Kirby.asm that runs after a Magic Hat
-        // randomizer roll: look up the hat id in kirby_inhale_struct.table for
-        // the absorbed char_id, call set-part (0x800E8EAC) + swap-part
-        // (0x800E8ECC) on the player object with part id 6.
-        lw      t4, 0x0008(t1)              // t4 = new char_id
-        lli     t5, Character.id.KIRBY
-        beq     t4, t5, _kirby_hat_apply
-        lli     t5, Character.id.JKIRBY
-        beq     t4, t5, _kirby_hat_apply
-        nop
-        b       _restore_damage             // not Kirby → skip hat work
-        nop
-
-        _kirby_hat_apply:
-        // t3 already holds the restored power char_id (saved above).
-        // Kirby's own id (0x08) is the "no copied power" sentinel — its inhale
-        // table entry sets hat_id to NONE, but we skip the set-part/swap-part
-        // calls entirely to avoid pointlessly retriggering the default model.
-        lli     t5, Character.id.KIRBY
-        beq     t3, t5, _restore_damage     // own id → no hat, nothing to attach
-        nop
-
-        // Stash the player gobj for after the jals (a0-a3 + t-regs get clobbered).
-        // port and queue_index are already on the stack at 0x14/0x18 so we just
-        // re-load them after the calls instead of saving them again.
-        sw      t0, 0x0034(sp)              // save new player gobj
-
-        // hat_id = kirby_inhale_struct.table[char_id * 12 + 2]
-        li      t5, Character.kirby_inhale_struct.table
-        sll     t6, t3, 0x0002              // t6 = char_id * 4
-        subu    t6, t6, t3                  // t6 = char_id * 3
-        sll     t6, t6, 0x0002              // t6 = char_id * 12
-        addu    t5, t5, t6
-        lh      a2, 0x0002(t5)              // a2 = hat_id
-
-        or      a0, t0, r0                  // a0 = player gobj
-        jal     0x800E8EAC                  // set part
-        lli     a1, 0x0006                  // a1 = part ID (Kirby hat) (delay slot)
-
-        lw      a0, 0x0034(sp)              // a0 = player gobj (reload)
-        jal     0x800E8ECC                  // swap part
-        nop
-
-        // Refresh t0 / t1 / t8 / t9 for the damage step that follows.
-        lw      t0, 0x0034(sp)              // t0 = player gobj
-        lw      t1, 0x0084(t0)              // t1 = player struct
-        lw      t8, 0x0014(sp)              // t8 = port
-        lw      t9, 0x0018(sp)              // t9 = queue_index
-
-        _restore_damage:
-        // ── Step 13: Restore incoming char's saved damage ────────────────────────
-        // After the left-rotation in step 8, saved_damage[port][queue_index] now holds
-        // what was at [queue_index+1] before — the incoming char's prior damage. ✓
-        li      t2, saved_damage
-        lli     t3, 0x0018
-        multu   t8, t3
-        mflo    t3                          // port * 24
-        sll     t4, t9, 0x0002              // queue_index * 4
-        addu    t2, t2, t3
-        addu    t2, t2, t4                  // &saved_damage[port][queue_index]
-        lw      t3, 0x0000(t2)              // t3 = incoming char's saved damage
-
-        beqz    t3, _restore_item_attach    // if 0%, nothing to restore — still re-attach item
-        nop
-
-        // t1 = new player struct, t3 = damage to add (new char spawned at 0%, add saved amount)
-        or      a0, t1, r0                  // a0 = player struct
-        jal     Character.add_percent_      // safe wrapper around 0x800EA248
-        or      a1, t3, r0                  // a1 = damage to restore (delay slot)
-
-        _restore_item_attach:
-        // ── Step 14: Re-hold the carried item on the NEW fighter ──────────────────
-        // Step 11 cleanly released the item from the outgoing fighter, so it is now
-        // a free item. itMainSetFighterHold rebuilds a fresh hold-joint, anchors it
-        // to the new fighter's hand joint (it picks the correct per-character joint
-        // id internally), sets the owner + the fighter's held-item pointer, and
-        // seats it in the hand. No item-specific payload (ammo/charges) is touched.
-        lw      a0, 0x0030(sp)              // a0 = held item GObj (0 if none)
-        beqz    a0, _end                    // nothing was held → done
-        lw      a1, 0x0038(sp)              // a1 = new player GObj (delay slot)
-        beqz    a1, _end                    // sanity: no new GObj → skip
-        nop
-        jal     0x80172CA4                  // itMainSetFighterHold(item, new fighter)
-        addiu   sp, sp, -0x0030             // unsafe call — reserve scratch (delay slot)
-        addiu   sp, sp, 0x0030              // reclaim scratch
-
-        // The Step 11 release armed the item's throw attack-collision; make sure the
-        // now-held item carries no active hitbox until it is actually swung.
-        lw      a0, 0x0030(sp)              // a0 = item GObj
-        lw      t0, 0x0084(a0)              // t0 = item special struct
-        sw      r0, 0x010C(t0)              // hitbox type = NONE
-
-        b       _end
-        nop
-
-        _next_port:
-        addiu   s0, s0, 0x0001             // port++
-        lli     t0, 0x0004
-        bne     s0, t0, _port_loop          // loop while port < 4
-        nop
-        b       _end
-        nop
-
-        _reset_all_holds:
-        // Game isn't actively running (paused, ending, resetting…). Wipe all
-        // per-port hold counters so a fresh hold is required once play resumes.
-        // Cooldowns are left alone — they tick down on their own and shouldn't
-        // be cleared just because the user opened the pause menu.
-        li      t0, hold_counter
-        sw      r0, 0x0000(t0)              // clear all 4 hold counter bytes
-        // fall through to _end
-
-        _end:
-        lw      ra, 0x0004(sp)
-        lw      s0, 0x0008(sp)              // restore caller s0
-        lw      s1, 0x000C(sp)              // restore caller s1
-        lw      s2, 0x0010(sp)              // restore caller s2
-        jr      ra
-        addiu   sp, sp, 0x0040              // deallocate (delay slot)
+    _end:
+        lw ra, 0x4(sp)
+        lw t0, 0x8(sp)
+        lw t1, 0xc(sp)
+        lw t2, 0x10(sp)
+        lw t3, 0x14(sp)
+        lw t4, 0x18(sp)
+        lw v0, 0x1c(sp)
+        jr ra
+        addiu sp, sp, 0x20
     }
-
-    // @ Description
-    // Tag Team "Reserve Heal" tick. Runs once per frame as a sidecar to
-    // check_swap_input_'s GObj routine. On every Nth frame it nudges the
-    // saved damage of every reserve (benched) character down by the user-
-    // configured rate so they slowly regenerate while waiting for their tag.
-    //
-    // The active player is naturally excluded: saved_damage[] only tracks
-    // *reserve* HP — the active char's live percent lives in
-    // player_struct.0x002C and is never touched by this routine.
-    //
-    // Toggles consulted (both in Toggles.asm):
-    //   entry_tag_team_heal       — master on/off (default OFF)
-    //   entry_tag_team_heal_rate  — 0..4 ⇒ "1".."5" % per tick (default 2%)
-    //
-    // Cadence: every 128 match-timer frames (~2.13s @ 60Hz), matching the
-    // PoisonDmg "every two seconds" rhythm so the two systems feel
-    // consistent to the player.
-    //
-    // No arguments / no return value. Stack-safe (saves all registers it
-    // touches). The function is a no-op outside of an actively-running
-    // Tag Team match.
-    scope apply_stock_heal_tick_: {
-        addiu   sp, sp, -0x0020
-        sw      ra, 0x0004(sp)
-        sw      t0, 0x0008(sp)
-        sw      t1, 0x000C(sp)
-        sw      t2, 0x0010(sp)
-        sw      t3, 0x0014(sp)
-        sw      t4, 0x0018(sp)
-
-        // ── Toggle gate: feature enabled? ────────────────────────────────────
-        Toggles.read(entry_tag_team_heal, t0)
-        beqz    t0, _end                    // OFF → no-op
-        nop
-
-        // ── Game status: only tick during an actively-running match ─────────
-        // 0=wait, 1=ongoing, 2=paused, 3=unpausing, 5=match end, 7=reset.
-        // Skipping non-ongoing avoids healing during pause / end-screens.
-        OS.read_byte(Global.vs.game_status, t0)
-        lli     t1, 0x0001
-        bne     t0, t1, _end
-        nop
-
-        // ── Tick gate: only every 128 frames (~2s) of elapsed match time ───
-        // We use the *exact same* elapsed-time source as
-        // CharacterSelectDebugMenu.PoisonDmg.apply_damage so the two systems
-        // are in lockstep cadence. Reading 0x801313F8 directly (as Poison.asm
-        // does) did not produce a stable tick in Tag Team matches during
-        // testing — the player would tag out at 13% damage, sit on the bench
-        // for 10 seconds and come back at 13%. Global.match_info+0x18 is the
-        // elapsed-time word that the engine actively ticks every frame of
-        // every match (1P, VS, Tag Team), so the gate fires reliably.
-        li      t0, Global.match_info       // t0 = &match_info_ptr (= 0x800A50E8)
-        lw      t0, 0x0000(t0)              // t0 = match_info struct pointer
-        beqz    t0, _end                    // no match active → skip
-        nop
-        lw      t0, 0x0018(t0)              // t0 = elapsed time (word)
-        beqz    t0, _end                    // frame 0 → skip (also covers pre-match)
-        nop
-        andi    t0, t0, 0x007F              // every 128 frames (~2.13s @ 60Hz)
-        bnez    t0, _end                    // not a tick frame → skip
-        nop
-
-        // ── Read heal rate (0..4) and convert to actual percent (1..5) ─────
-        Toggles.read(entry_tag_team_heal_rate, t0)
-        addiu   t0, t0, 0x0001               // t0 = heal amount in % (1..5)
-
-        // ── Heal every saved_damage entry, clamped at 0 ─────────────────────
-        // Layout: 4 ports * 6 slots * 4 bytes = 96 bytes (24 word entries).
-        // We iterate all 24 because:
-        //   • Unused ports (CPU/NA) sit at 0 — beqz skips them (saves a write)
-        //   • Dead-stock slots are inert (the char won't be tagged back in)
-        //   • The active char's HP is in player_struct.0x002C, not here, so
-        //     the active player is automatically excluded.
-        li      t1, saved_damage
-        lli     t2, 24                       // entries remaining
-
-        _heal_loop:
-        lw      t3, 0x0000(t1)               // t3 = current saved damage
-        beqz    t3, _heal_next               // already 0 → skip; avoids underflow
-        subu    t4, t3, t0                   // t4 = damage - heal_amount (delay slot is OK here, t4 only read on next instr)
-        bgez    t4, _heal_store              // result still >= 0 → store as-is
-        nop
-        or      t4, r0, r0                   // else clamp at 0
-
-        _heal_store:
-        sw      t4, 0x0000(t1)
-
-        _heal_next:
-        addiu   t1, t1, 0x0004
-        addiu   t2, t2, -0x0001
-        bnez    t2, _heal_loop
-        nop
-
-        _end:
-        lw      ra, 0x0004(sp)
-        lw      t0, 0x0008(sp)
-        lw      t1, 0x000C(sp)
-        lw      t2, 0x0010(sp)
-        lw      t3, 0x0014(sp)
-        lw      t4, 0x0018(sp)
-        jr      ra
-        addiu   sp, sp, 0x0020
+    if pc() - k76_bench_heal_tick_ != 0x200 {
+        error "K76 bench healing recovery size mismatch"
     }
-
-    // @ Description
-    // Loads any variants of the given heap slot's char_id into the heap slot
-    // @ Params
-    // a0 - heap slot
     scope load_variants_in_same_slot_: {
         addiu   sp, sp, -0x0010             // allocate stack space
         sw      ra, 0x0004(sp)              // save registers
@@ -2487,198 +1910,369 @@ scope TagTeam {
 
     // @ Description
     // Shows all the icons like on the CSS but in reverse
-    scope show_all_icons_: {
+    constant show_all_icons_(K76TagStockIcons.stock_icon_count_gate_)
+    scope show_all_icons_ {
         OS.patch_start(0x8B0B0, 0x8010F8B0)
-        jal     show_all_icons_._get_falls
+        jal     K76TagStockIcons.stock_icon_native_fields_ // K76 recovered call target
         lb      s1, 0x002B(v0)              // original line 1 - s1 = remaining stocks
         OS.patch_end()
 
         // set texture/palette
         OS.patch_start(0x8B190, 0x8010F990)
-        jal     show_all_icons_._set_icon
+        jal     K76TagStockIcons.tag_roster_stock_icon_ // K76 recovered call target
         sw      t5, 0x0030(v0)              // original line 1 - set palette
         OS.patch_end()
 
-        _get_falls:
-        lw      t9, 0x0030(v0)              // t9 = falls
-        sw      t9, 0x0054(sp)              // save falls to unused stack
-        jr      ra
-        lw      t9, 0x0078(v0)              // original line 2
-
-        _set_icon:
-        // v0 = image struct
-        // a2 = player struct
-        // v1 = slot
-        // t2 = port_id
-        // s1 = remaining stocks
-
-        OS.read_word(VsRemixMenu.vs_mode_flag, t7) // t7 = vs_mode_flag
-        lli     t8, VsRemixMenu.mode.TAG_TEAM
-        bne     t7, t8, _end                // if not Tag Team, skip
-        subu    t9, s1, v1                  // t9 = remaining stocks - slot + 1
-        addiu   t9, t9, -0x0001             // t9 = remaining stocks - slot
-        lw      t8, 0x0054(sp)              // t8 = falls
-        addu    t9, t9, t8                  // t9 = icon index in queue
-
-        // check if Stock Mode is LAST
-        li      t7, StockMode.stockmode_table
-        sll     t5, t2, 0x0002              // t5 = offset to stock mode for panel
-        addu    t7, t7, t5                  // t7 = address of stock mode for panel
-        lw      t7, 0x0000(t7)              // t0 = stock mode
-        lli     t5, StockMode.mode.LAST
-        bne     t7, t5, _check_last         // if Stock Mode != LAST, skip
-        li      t7, StockMode.initial_stock_count_table // yes, delay slot
-        addu    t7, t7, t2                  // t7 = initial stock count address
-        lbu     t7, 0x0000(t7)              // t7 = initial stock count
-        OS.read_byte(Global.vs.stocks, t5)  // t5 = global stocks setting
-        subu    t7, t5, t7                  // t7 = skipped stocks
-        addu    t9, t9, t7                  // t9 = real icon index
-
-        _check_last:
-        bne     t9, t8, _use_slot           // if not the last icon, use slot icon
-        lli     t8, ICON_CACHE_PORT_SIZE
-
-        // check if it's a stolen stock
-        li      t7, stolen_icons
-        sll     t8, t2, 0x0003              // t8 = offset to stolen icon info
-        addu    t7, t7, t8                  // t7 = stolen icon info
-        lw      t8, 0x0004(t7)              // t8 = stolen icon palette, if exists
-        // I'm not sure why I did this below, but I don't think it's needed
-        // bnez    t8, _update_icon            // if it exists, use it!
-        // lw      t7, 0x0000(t7)              // t7 = stolen icon image chunk
-        bnez    t8, _end                    // if it exists, use loaded char's stock icon
-        nop
-
-        // it is the last icon, so check if the loaded char matches the slot char_id
-        li      t7, character_queues
-        sll     t5, t2, 0x0004              // t5 = port_id * 0x10
-        sll     t8, t2, 0x0003              // t8 = port_id * 0x08
-        addu    t5, t5, t8                  // t5 = offset to queue
-        addu    t7, t7, t5                  // t7 = queue
-        sll     t8, t9, 0x0002              // t8 = offset to slot
-        addu    t7, t7, t8                  // t7 = slot
-
-        lbu     t5, 0x0000(t7)              // t5 = char_id
-        lli     t8, Character.id.PLACEHOLDER
-        beql    t5, t8, pc() + 8            // if Random, get the randomized char_id
-        lbu     t5, 0x0003(t7)              // t5 = char_id
-        lw      t8, 0x0008(a2)              // t8 = current char_id
-        bne     t5, t8, _use_slot           // if the right character is not loaded, use slot
-        lbu     t5, 0x0001(t7)              // t5 = costume_id
-
-        // check costume too
-        lbu     t8, 0x0010(a2)              // t8 = current costume_id
-        bne     t5, t8, _use_slot           // if not the same costume, use slot
-        lli     t8, Character.id.SONIC
-
-        // check if Sonic
-        lw      t5, 0x0008(a2)              // t5 = current char_id
-        bne     t5, t8, _end                // if not Sonic, skip (use loaded char's icon)
-        lbu     t5, 0x0003(t7)              // t5 = is_classic
-
-        // it's Sonic, so check is_classic
-        lli     t7, OS.TRUE
-        bnel    t5, t7, pc() + 8            // if not true, set to false (it could be randomized sonic)
-        lli     t7, OS.FALSE
-
-        li      t8, Sonic.classic_table
-        addu    t8, t8, t2                  // t8 = px is_classic
-        lbu     t8, 0x0000(t8)              // t8 = current is_classic value
-
-        beq     t7, t8, _end                // if is_classic matches, skip (use loaded char's icon)
-        nop
-
-        _use_slot:
-        lli     t8, ICON_CACHE_PORT_SIZE
-        mflo    t5                          // save mflo
-        li      t7, icon_cache
-        multu   t8, t2                      // mflo = offset to port's icon cache
-        mflo    t8                          // t8 = offset to port's icon cache
-        addu    t7, t7, t8                  // t7 = port's icon cache
-        lli     t8, ICON_CACHE_SLOT_SIZE
-        multu   t8, t9                      // mflo = offset to port's icon cache slot
-        mflo    t8                          // t8 = offset to port's icon cache slot
-        addu    t7, t7, t8                  // t7 = port's icon cache slot
-        addiu   t8, t7, ICON_PALETTE_OFFSET // t8 = address of palette
-        addiu   t7, t7, ICON_IMAGE_CHUNK_OFFSET // t8 = address of image chunk
-        mtlo    t5                          // restore mflo
-
-        _update_icon:
-        sw      t8, 0x0030(v0)              // set palette
-        sw      t7, 0x0044(v0)              // set image chunk
-
-        _end:
-        lli     t7, 0x0201                  // t7 = flags
-        sh      t7, 0x0024(v0)              // ensure proper flags are set
-        jr      ra
-        lw      t7, 0x0008(a1)              // original line 2
+        constant _get_falls(K76TagStockIcons.stock_icon_count_gate_ + 0x0)
+        constant _set_icon(K76TagStockIcons.stock_icon_count_gate_ + 0x10)
+        constant _check_last(K76TagStockIcons.stock_icon_count_gate_ + 0x6C)
+        constant _use_slot(K76TagStockIcons.stock_icon_count_gate_ + 0x108)
+        constant _update_icon(K76TagStockIcons.stock_icon_count_gate_ + 0x140)
+        constant _end(K76TagStockIcons.stock_icon_count_gate_ + 0x148)
     }
-
-    // @ Description
-    // Handles stock stealing in teams
-    scope handle_stock_stealing_: {
+    constant handle_stock_stealing_(K76TagStockIcons.stock_icon_count_gate_ + 0x158)
+    scope handle_stock_stealing_ {
         OS.patch_start(0x8BBC0, 0x801103C0)
-        jal     handle_stock_stealing_
+        jal     K76ResidualRoutines.stock_steal_gate_
         sw      t4, 0x0030(v1)              // original line 1 - set palette
         OS.patch_end()
 
-        OS.read_word(VsRemixMenu.vs_mode_flag, t7) // t7 = vs_mode_flag
-        lli     t8, VsRemixMenu.mode.TAG_TEAM
-        bne     t7, t8, _end                // if not Tag Team, skip
+    }
+}
+// Native assembly from exact K76 source; layout remains transitional.
+// Named routines and state use their existing scopes; no binary overlay.
+
+// Sequential recovered TagTugResident region. Initial placement is transitional.
+scope K76TagStockIcons {
+    stock_icon_count_gate_:
+        slti at, s1, 0x7
+        beq s1, t6, stock_icon_count_resume_native
+        nop
+        jr ra
+        nop
+    stock_icon_count_resume_native:
+        j Global.native_entry.hud.stock_icon_count_resume
+        nop
+    if pc() - stock_icon_count_gate_ != 0x1C {
+        error "stock_icon_count_gate_ recovered size changed"
+    }
+
+    // Index the existing stock display dispatch table, retaining the scene adjustment.
+    // Existing stock-icon dispatch shares the Master Hand context table.
+    // Its historical table offset is retained to preserve the exact ROM.
+    stock_icon_dispatch_:
+        addiu t6, t6, -0x1
+        bnez t6, stock_icon_dispatch_boss_table
+        sll t7, t7, 0x2
+        lui t6, 0x800a
+        lbu t6, 0x4ae4(t6)
+        addiu t6, t6, -0xc
+        bnez t6, stock_icon_dispatch_boss_table
+        nop
+        addiu t7, t7, 0xc
+    stock_icon_dispatch_boss_table:
+        lui t6, ((SinglePlayerModes.mh_context_dispatch_table + 24) >> 16)
+        ori t6, t6, ((SinglePlayerModes.mh_context_dispatch_table + 24) & 0xFFFF)
+        addu t6, t6, t7
+        lw t6, 0x0(t6)
+        jr t6
+        nop
+    if pc() - stock_icon_dispatch_ != 0x3C {
+        error "stock_icon_dispatch_ recovered size changed"
+    }
+
+    // Preserve the original sprite and stack fields.
+    stock_icon_native_fields_:
+        lw t9, 0x30(v0)
+        sw t9, 0x54(sp)
+        jr ra
+        lw t9, 0x78(v0)
+    if pc() - stock_icon_native_fields_ != 0x10 {
+        error "stock_icon_native_fields_ recovered size changed"
+    }
+
+    // Resolve the existing reserve slot, skipped slots, character stockhead, scale and sprite fields for Tag Team/Tag Tug.
+    tag_roster_stock_icon_:
+        addiu sp, sp, -0x10
+        sw t4, 0x0(sp)
+        sw t6, 0x4(sp)
+        lui t7, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t7, VsRemixMenu.vs_mode_flag & 0xFFFF(t7)
+        ori t8, r0, 0x2
+        bne t7, t8, restore_sprite_state
+        nop
+        lui t7, (TagTeam.hold_counter >> 16)
+        ori t7, t7, (TagTeam.hold_counter & 0xFFFF)
+        addu t7, t7, t2
+        lbu t7, 0x0(t7)
+        bnez t7, check_active_slot
+        nop
+        ori t7, r0, 0x1
+    check_active_slot:
+        lui t8, (TagTeam.K76_ACTIVE_SLOT >> 16)
+        ori t8, t8, (TagTeam.K76_ACTIVE_SLOT & 0xFFFF)
+        addu t8, t8, t2
+        lbu t8, 0x0(t8)
+        sltu t5, t8, t7
+        bnez t5, compute_reserve_index
+        nop
+        or t8, r0, r0
+    compute_reserve_index:
+        subu t9, s1, v1
+        addiu t9, t9, -0x1
+        beqz t9, stock_icon_scale_active_boss
+        nop
+        lui t5, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t5, VsRemixMenu.tag_tug_flag & 0xFFFF(t5)
+        bnez t5, long_queue_slot
+        nop
+        nop
+        nop
+        nop
+        nop
+        lui t5, (StockMode.initial_stock_count_table >> 16)
+        ori t5, t5, (StockMode.initial_stock_count_table & 0xFFFF)
+        addu t5, t5, t2
+        lbu t5, 0x0(t5)
+        addiu t5, t5, 0x1
+        sltu t5, t7, t5
+        bnez t5, stock_icon_add_long_queue_head
+        nop
+        lui t4, (TagTeam.saved_damage >> 16)
+        ori t4, t4, (TagTeam.saved_damage & 0xFFFF)
+        addu t4, t4, t2
+        lbu t4, 0x0(t4)
+        or t6, t9, r0
+        or t9, t8, r0
+    skip_eliminated_slot:
+        addiu t9, t9, 0x1
+        sltu t5, t9, t7
+        bnez t5, stock_icon_check_eliminated_mask
+        nop
+        or t9, r0, r0
+    stock_icon_check_eliminated_mask:
+        ori t5, r0, 0x1
+        sllv t5, t5, t9
+        and t5, t4, t5
+        bnez t5, skip_eliminated_slot
+        nop
+        addiu t6, t6, -0x1
+        bnez t6, skip_eliminated_slot
+        nop
+        b read_character_queue
+        nop
+    long_queue_slot:
+        lui t4, (TagTeam.K76_LONG_QUEUE_HEAD >> 16)
+        ori t4, t4, (TagTeam.K76_LONG_QUEUE_HEAD & 0xFFFF)
+        addu t4, t4, t2
+        lbu t4, 0x0(t4)
+        addu t4, t4, t9
+        andi t4, t4, 0xff
+        lui t5, (K76_LONG_QUEUE_ROSTER >> 16)
+        ori t5, t5, (K76_LONG_QUEUE_ROSTER & 0xFFFF)
+        sll t6, t2, 0x8
+        addu t5, t5, t6
+        addu t5, t5, t4
+        lbu t9, 0x0(t5)
+        b read_character_queue
+        nop
+    stock_icon_add_long_queue_head:
+        addu t9, t9, t8
+    stock_icon_wrap_long_queue_index:
+        sltu t5, t9, t7
+        bnez t5, read_character_queue
+        nop
+        b stock_icon_wrap_long_queue_index
+        subu t9, t9, t7
+    stock_icon_scale_active_boss:
+        lw t5, 0x8(a2)
+        ori t7, r0, 0xc
+        bne t5, t7, restore_sprite_state
+        lui t5, 0x3f20
+        sw t5, 0x18(v0)
+        b restore_sprite_state
+        sw t5, 0x1c(v0)
+    read_character_queue:
+        lui t4, (TagTeam.character_queues >> 16)
+        ori t4, t4, (TagTeam.character_queues & 0xFFFF)
+        sll t5, t2, 0x4
+        sll t6, t2, 0x3
+        addu t5, t5, t6
+        addu t4, t4, t5
+        sll t5, t9, 0x2
+        addu t4, t4, t5
+        lbu t5, 0x0(t4)
+        ori t6, r0, 0x1b
+        beql t5, t6, stock_icon_select_default_or_boss_scale
+        lbu t5, 0x3(t4)
+    stock_icon_select_default_or_boss_scale:
+        lui t6, 0x3f80
+        ori t4, r0, 0xc
+        beql t5, t4, stock_icon_load_cached_sprite
+        lui t6, 0x3f20
+    stock_icon_load_cached_sprite:
+        sw t6, 0x8(sp)
+        lui t7, ((K76TagRuntimeStorage.historical_icon_cache) >> 16)
+        ori t7, t7, ((K76TagRuntimeStorage.historical_icon_cache) & 0xFFFF)
+        sll t5, t2, 0x6
+        subu t5, t5, t2
+        sll t4, t5, 0x1
+        addu t5, t5, t4
+        sll t5, t5, 0x4
+        addu t7, t7, t5
+        sll t5, t9, 0x6
+        subu t5, t5, t9
+        sll t5, t5, 0x3
+        addu t7, t7, t5
+        addiu t8, t7, 0x80
+        addiu t7, t7, 0xa8
+        lh t4, 0x0(t7)
+        sh t4, 0x14(v0)
+        lh t4, 0xc(t7)
+        sh t4, 0x16(v0)
+        sh t4, 0x3c(v0)
+        lw t4, 0x8(sp)
+        sw t4, 0x18(v0)
+        sw t4, 0x1c(v0)
+        sw t8, 0x30(v0)
+        sw t7, 0x44(v0)
+    restore_sprite_state:
+        ori t7, r0, 0x201
+        sh t7, 0x24(v0)
+        lw t4, 0x0(sp)
+        lw t6, 0x4(sp)
+        addiu sp, sp, 0x10
+        jr ra
+        lw t7, 0x8(a1)
+    if pc() - restore_sprite_state != 0x1C {
+        error "tag_roster_stock_icon_ recovered size changed"
+    }
+
+    // Call the original renderer and resume its stack return.
+    stock_icon_render_resume_:
+        or a0, v0, r0
+        jal Global.native.enable_fighter_control_
+        nop
+        lw ra, 0xa8(sp)
+        jr ra
+        nop
+        nop
+    if pc() - stock_icon_render_resume_ != 0x1C {
+        error "stock_icon_render_resume_ recovered size changed"
+    }
+}
+
+scope K76ResidualRoutines {
+    adjust_stock_icon_:
+        addiu sp, sp, -0x18
+        sw t4, 0x0(sp)
+        sw t5, 0x4(sp)
+        swc1 f2, 0x8(sp)
+        swc1 f4, 0xc(sp)
+        lw t4, 0x18(v0)
+        lui t5, 0x3f20
+        bne t4, t5, stock_icon_restore_registers
+        nop
+        lh t4, 0x14(v0)
+        mtc1 t4, f2
+        cvt.s.w f2, f2
+        lui t5, 0x3e40
+        mtc1 t5, f4
+        mul.s f2, f2, f4
+        lwc1 f4, 0x58(v0)
+        add.s f4, f4, f2
+        swc1 f4, 0x58(v0)
+    stock_icon_restore_registers:
+        lwc1 f2, 0x8(sp)
+        lwc1 f4, 0xc(sp)
+        lw t4, 0x0(sp)
+        lw t5, 0x4(sp)
+        addiu sp, sp, 0x18
+        jr ra
+        trunc.w.s f6, f10
+    if pc() - adjust_stock_icon_ != 0x64 {
+        error "adjust_stock_icon_ recovered size changed"
+    }
+
+    // Existing mode gate and shared return path.
+    stock_steal_gate_:
+        lui t7, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t7, VsRemixMenu.vs_mode_flag & 0xFFFF(t7)
+        ori t8, r0, 0x2
+        bne t7, t8, TagTeam.handle_stock_stealing_._end
+        nop
+        b TagTeam.handle_stock_stealing_._end
+        nop
+    if pc() - stock_steal_gate_ != 0x1C {
+        error "stock_steal_gate_ recovered size changed"
+    }
+
+    // Existing CPU tag request control flow, including hold counter and deferred retry.
+    cpu_swap_request_:
+        lw t6, 0x40(s2)
+        bnez t6, cpu_swap_resume_admission
+        nop
+        ori t7, r0, 0xdd
+        beq t4, t7, cpu_swap_validate_panel_cache
+        nop
+        lui t6, ((K76TagSwapStorage.request_lanes + 4) >> 16)
+        ori t6, t6, ((K76TagSwapStorage.request_lanes + 4) & 0xFFFF)
+        addu t6, t6, s0
+        lbu t7, 0x0(t6)
+        beqz t7, cpu_swap_reject_request
+        ori t5, r0, 0x1
+        sb t5, 0x0(t6)
+        j K76TagPanelCache.tag_panel_cache_lookup_port_entry
+        nop
+    cpu_swap_reject_request:
+        j K76TagTeamSwap.clear_rejected_request
+        nop
+    cpu_swap_resume_admission:
+        j K76TagTeamSwap.cpu_swap_continuation
+        nop
+    cpu_swap_validate_panel_cache:
+        jal K76TagPanelCache.css_cached_panel_validation_
+        nop
+        beqz v0, cpu_swap_store_request_state
+        nop
+        lui t6, ((K76TagSwapStorage.request_lanes + 4) >> 16)
+        ori t6, t6, ((K76TagSwapStorage.request_lanes + 4) & 0xFFFF)
+        addu t6, t6, s0
+        lbu t7, 0x0(t6)
+        sltiu at, t7, 0x3
+        beqz at, cpu_swap_resume_lifecycle_check
+        addiu t7, t7, 0x1
+        sb t7, 0x0(t6)
+        j K76TagTeamSwap.next_swap_port
+        nop
+    cpu_swap_resume_lifecycle_check:
+        j K76TagTeamSwap.swap_lifecycle_check_remaining_stock
+        nop
+    cpu_swap_store_request_state:
+        lui t6, ((K76TagSwapStorage.request_lanes + 4) >> 16)
+        ori t6, t6, ((K76TagSwapStorage.request_lanes + 4) & 0xFFFF)
+        addu t6, t6, s0
+        ori t7, r0, 0x1
+        sb t7, 0x0(t6)
+        j K76TagTeamSwap.next_swap_port
+        nop
+    if pc() - cpu_swap_request_ != 0xA8 {
+        error "cpu_swap_request_ recovered size changed"
+    }
+
+    nop // original zero word
+    retired_swap_callback_1:
+        jr ra
+        nop
+    retired_swap_callback_2:
+        jr ra
         nop
 
-        // Need to set this to the icon that got stolen
-        lw      a0, 0x0034(sp)              // a0 = stolen port_id
-        li      t4, icon_cache
-        lli     a2, ICON_CACHE_PORT_SIZE
-        multu   a2, a0                      // mflo = offset to icon cache for stolen port
-        mflo    t7                          // t7 = offset to icon cache for stolen port
-        addu    t4, t4, t7                  // t4 = icon cache for stolen port
-        // current_slot should be correct, unless this port was stolen from previously
-        li      a2, stolen_count
-        addu    a2, a2, a0                  // a2 = address of stolen count
-        lbu     t7, 0x0000(a2)              // t7 = number of times the port had a stock stolen
-        addiu   a1, t7, 0x0001              // a1 = new stolen count
-        sb      a1, 0x0000(a2)              // update stolen count
-        li      a2, current_slot
-        addu    a2, a2, a0                  // a2 = address of current slot
-        lbu     a0, 0x0000(a2)              // a0 = current slot
-        subu    a0, a0, t7                  // a0 = current slot - stolen count = icon index
-        lli     a2, ICON_CACHE_SLOT_SIZE
-        multu   a2, a0                      // mflo = offset to icon slot to use
-        mflo    a2                          // a2 = offset to icon slot to use
-        addu    t4, t4, a2                  // t4 = icon to use
-        addiu   t7, t4, ICON_IMAGE_CHUNK_OFFSET // t7 = image chunk
-        sw      t7, 0x0044(v1)              // set image chunk
-        addiu   t7, t4, ICON_PALETTE_OFFSET // t7 = palette
-        sw      t7, 0x0030(v1)              // set palette
-
-        // Now update stolen_stocks
-        lw      a2, 0x0034(sp)              // a2 = stolen port_id
-        li      a1, character_queues
-        sll     t7, a2, 0x0003              // t7 = index * 0x08
-        sll     a2, a2, 0x0004              // a2 = index * 0x10
-        addu    a2, a2, t7                  // a2 = offset to character queue
-        addu    a1, a1, a2                  // a1 = character queue
-        sll     a0, a0, 0x0002              // a0 = offset to slot
-        addu    a0, a1, a0                  // a0 = character slot
-
-        li      a2, stolen_stocks
-        lw      a1, 0x0030(sp)              // a1 = thief port_id
-        sll     a1, a1, 0x0002              // a1 = offset to stolen stock pointer
-        addu    a2, a2, a1                  // a2 = stolen stock pointer
-        sw      a0, 0x0000(a2)              // set stolen stock pointer
-
-        // Now update stolen_icons
-        li      a2, stolen_icons
-        lw      a1, 0x0030(sp)              // a1 = thief port_id
-        sll     a1, a1, 0x0003              // a1 = offset to stolen icon info
-        addu    a2, a2, a1                  // a2 = stolen icon info
-        lw      t7, 0x0044(v1)              // t7 = image chunk
-        sw      t7, 0x0000(a2)              // set image chunk
-        lw      t7, 0x0030(v1)              // t7 = palette
-        sw      t7, 0x0004(a2)              // set palette
-
+    // Read the native place and replace it with the existing nonzero per-port result override.
+}
+fill 0xC, 0 // original padding before native stock-steal return
+scope TagTeam {
+    scope handle_stock_stealing_ {
         _end:
         jr      ra
         lh      t4, 0x0014(v1)              // original line 2
@@ -2943,7 +2537,7 @@ scope TagTeam {
 
             _update_icon_cache:
             // Now, cache the stock icon and palette
-            li      at, icon_cache
+            li at, K76TagRuntimeStorage.historical_icon_cache // K76 existing icon-cache storage
             lli     t4, ICON_CACHE_PORT_SIZE    // t4 = ICON_CACHE_PORT_SIZE
             multu   t4, a1                      // mflo = ICON_CACHE_PORT_SIZE * port_id
             mflo    t5                          // t5 = offset to icon cache slots for port
@@ -3134,7 +2728,7 @@ scope TagTeam {
             addiu   a2, a2, -0x0018             // a2 = previous port's slot
 
             _icons:
-            li      at, icon_cache
+            li at, K76TagRuntimeStorage.historical_icon_cache // K76 existing icon-cache storage
             lli     t4, ICON_CACHE_PORT_SIZE    // t4 = ICON_CACHE_PORT_SIZE
             multu   t4, a1                      // mflo = ICON_CACHE_PORT_SIZE * port_id
             mflo    t5                          // t5 = offset to icon cache slots for port
@@ -3184,16 +2778,21 @@ scope TagTeam {
             sll     t1, a0, 0x0002              // t1 = offset to stock mode for panel
             addu    t0, t0, t1                  // t0 = address of stock mode for panel
             lw      t0, 0x0000(t0)              // t0 = stock mode
-            beqz    t0, _end                    // if stock mode is DEFAULT, then use stocks value from picker
+            beqz t0, _clamp_stock_count
             lli     t1, StockMode.mode.LAST
             li      t2, StockMode.stock_count_table // t2 = table with stock count
-            beq     t0, t1, _end                // if Stock Mode == LAST, then use stocks value from picker
+            beq t0, t1, _clamp_stock_count
             addu    t0, t2, a0                  // a2 = address of stock count
             lbu     t0, 0x0000(t0)              // t0 = stock count
             sltu    t2, v0, t0                  // t2 = 1 if manual stock count is too high
-            beqzl   t2, _end                    // if manual stock count is not too high, use it
+            beqzl t2, _clamp_stock_count
             or      v0, t0, r0                  // v0 = stock count
 
+            _clamp_stock_count:
+            sltiu t2, v0, 6
+            bnez t2, _end
+            nop
+            ori v0, r0, 5
             _end:
             lw      t0, 0x0004(sp)              // restore registers
             lw      t1, 0x0008(sp)              // ~
@@ -3396,12 +2995,16 @@ scope TagTeam {
 
             // a0 - stock count
 
-            OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
+            j K76NativeHudCamera.br_native_css_gate_
+            nop
+            resume_tag_stock_picker_clamp:
             lli     t3, VsRemixMenu.mode.TAG_TEAM
             bne     t0, t3, _end                // if not Tag Team, skip
-            lli     t0, 0x0000                  // t0 = port
-            li      at, current_slot
-            li      t8, character_queues
+            nop
+            include "Unified/Gameplay/TagTeam/StockPickerBounds.asm"
+            ori t0, r0, 0
+            li at, current_slot
+            li t8, character_queues
             _loop:
             addu    t1, at, t0                  // t1 = current_slot address
             lbu     t3, 0x0000(t1)              // t3 = current slot
@@ -3615,7 +3218,7 @@ scope TagTeam {
 
             li      at, CharacterSelect.CSS_PLAYER_STRUCT // at = css player struct
             li      t7, character_queues
-            li      t8, icon_cache
+            li t8, K76TagRuntimeStorage.historical_icon_cache // K76 existing icon-cache storage
             sw      r0, 0x0018(sp)              // store port_id
 
             lui     s2, 0x42EA                  // s2 = y = 117
@@ -3719,6 +3322,59 @@ scope TagTeam {
         file_0019_pointer:
         dw 0
     }
+
+
+    // K76 exact recovery of reserve healing and deferred damage restoration.
+    // The original source placement and queue-state ownership are not yet fully
+    // recovered. The declarations below identify the existing K76 storage,
+    // not new allocations. No instruction, delay slot, or gameplay rule is changed.
+    // Existing K76 queue storage, not additional allocation. The positions
+    // are transitional until the rest of the original queue layout is recovered.
+    constant K76_LONG_QUEUE_MODE(VsRemixMenu.tag_tug_flag)
+
+
+
+    // Existing per-frame sidecar calls. Only the two recovered targets below
+    // can be symbolically named yet; remaining helpers still need recovery.
+
+
+
+
+    OS.patch_start(0x0005A654, 0x800DEE54)
+        j boss_native_entry_guard_
+        nop
+    OS.patch_end()
+
 }
 
 } // __TAG_TEAM__
+
+// K76 exact recovery; native ownership/layout reconciliation remains pending.
+// Exact K76 instruction-level source recovery. Temporary layout anchors.
+// Named entry points and documented state references are recovered from actual K76 callers.
+// Branch labels describe the observed control flow; native field meanings may still need review.
+// Fixed expansion-memory owners and duplicated native emissions still need reconciliation.
+pushvar origin, base
+scope K76TagStockIcons {
+    constant K76_LONG_QUEUE_CHARGE(TagTeam.K76_LONG_QUEUE_CHARGE)
+    constant K76_LONG_QUEUE_ROSTER(TagTeam.K76_LONG_QUEUE_ROSTER)
+    constant K76_LONG_QUEUE_INITIALIZED(TagTeam.K76_LONG_QUEUE_INITIALIZED)
+    constant K76_LONG_QUEUE_ELIMINATED(TagTeam.K76_LONG_QUEUE_ELIMINATED)
+    constant K76_LONG_QUEUE_NEXT_SLOT(TagTeam.K76_LONG_QUEUE_NEXT_SLOT)
+
+    // Existing stock icon count gate and native continuation.
+// Existing implementation emitted in sequential recovered resident source.
+}
+pullvar base, origin
+
+// Existing K76 native engine hook: K76TagStockIcons.stock_icon_count_gate_.
+OS.patch_start(0x0008B0D4, 0x8010F8D4)
+    jal K76TagStockIcons.stock_icon_count_gate_
+    nop
+OS.patch_end()
+
+// Existing K76 engine hook: adjust_stock_icon_
+OS.patch_start(0x0008B1E4, 0x8010F9E4)
+    jal K76ResidualRoutines.adjust_stock_icon_
+    swc1 f18, 0x0058(v0)
+OS.patch_end()

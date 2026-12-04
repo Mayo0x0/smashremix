@@ -2101,7 +2101,7 @@ scope CrashDSP {
         lw      t3, 0x0084(a1)              // t3 = effect struct
         lw      t4, 0x0004(t3)              // t4 = player object
         lw      t3, 0x0084(t4)              // t3 = player struct
-        li      t8, Size.multiplier_table
+        li      t8, K76RecoveredState.size_multiplier
         lbu     t7, 0x000D(t3)              // t7 = port
         sll     t7, t7, 0x0002              // t7 = port * 4 = offset to multiplier
         addu    t8, t8, t7                  // t8 = size multiplier address

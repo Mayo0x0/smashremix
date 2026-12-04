@@ -286,7 +286,7 @@ scope Training {
         sb      t5, 0x0003(t0)              // save char id
 
         _initialize_p1:
-        li      t4, char_id_to_entry_id     // t4 = char_id_to_entry_id table address
+        li      t4, Training.roster_char_id_to_entry_id // K76 recovered table owner
         addiu   t0, Global.vs.P_OFFSET      // t0 = p1 info
         lbu     t1, 0x0003(t0)              // t1 = char id
         addu    t5, t1, t4                  // t5 = address of training char id
@@ -424,7 +424,7 @@ scope Training {
         nop
 
         _update_spawn_dir:
-        li      t0, struct.table            // t0 = struct table
+        li      t0, K76RecoveredState.training_port_table // t0 = struct table
         lbu     t1, 0x000D(v1)              // ~
         sll     t1, t1, 0x2                 // t1 = offset (player port * 4)
         add     t2, t0, t1                  // t2 = struct table + offset
@@ -475,7 +475,7 @@ scope Training {
         bne     t0, t1, _normal             // if not training mode, proceed normally
         lbu     t1, 0x000D(s5)              // t1 = port
 
-        li      t0, struct.table            // t0 = struct table
+        li      t0, K76RecoveredState.training_port_table // t0 = struct table
         sll     t1, t1, 0x2                 // t1 = offset (player port * 4)
         add     t2, t0, t1                  // t2 = struct table + offset
         lw      t2, 0x0000(t2)              // t2 = port struct address
@@ -1094,7 +1094,7 @@ scope Training {
         b       _skip_input                 // skip checking for other dpad presses
         nop
 
-        // TODO: Experimental quick reset function, disabled since it's not stable for now.
+        // TODO: Disabled quick reset function; currently not considered stable.
         // TODO: If you run this function while a player is dead, their percent will no longer be drawn.
         // It is unclear how stable this function will be on hardware etc.
         // this loop destroys all of the GFX objects (type 1011)
@@ -1386,7 +1386,7 @@ scope Training {
         sw      v0, 0x0014(sp)              // save registers
 
         // set custom spawn
-        li      t2, struct.table            // t2 = struct table address
+        li      t2, K76RecoveredState.training_port_table // t2 = struct table address
         lbu     t0, 0x000D(a0)              // ~
         sll     t0, t0, 0x2                 // t0 = offset (player port * 4)
         add     t2, t2, t0                  // t2 = struct table + offset
@@ -1691,6 +1691,9 @@ scope Training {
         jal     Render.REGISTER_OBJECT_ROUTINE_
         addiu   sp, sp, -0x0030             // create stack space
         addiu   sp, sp, 0x0030              // restore stack
+
+        // Existing K76 training shield-break callback.
+        Render.register_routine(shield_break_frame_update_, 1, 0xFFFF)
 
         lw      a0, 0x0010(sp)              // a0 = object
         li      a1, spam_practice_timer_    // a1 = routine
@@ -2450,45 +2453,151 @@ scope Training {
         lb      v1, 0x0006(v0)              // original line 2
     }
 
-    // @ Description
-    // Runs every frame advance in order to force characters into hitlag
-    // @ Arguments
-    // a0 - action & frame control object
-    scope di_practice_mode_: {
-        OS.read_byte(Global.current_screen, a1) // a1 = screen_id
-        lli     t0, Global.screen.TRAINING_MODE
-        bne     a1, t0, _end                // skip if screen_id != training mode
+    // Existing K76 training shield-break frame callback and DI traversal.
+    shield_break_frame_update_:
+        addiu sp, sp, -0x70
+        sw at, 0x4(sp)
+        sw v0, 0x8(sp)
+        sw v1, 0xc(sp)
+        sw a0, 0x10(sp)
+        sw a1, 0x14(sp)
+        sw a2, 0x18(sp)
+        sw a3, 0x1c(sp)
+        sw t0, 0x20(sp)
+        sw t1, 0x24(sp)
+        sw t2, 0x28(sp)
+        sw t3, 0x2c(sp)
+        sw t4, 0x30(sp)
+        sw t5, 0x34(sp)
+        sw t6, 0x38(sp)
+        sw t7, 0x3c(sp)
+        sw t8, 0x40(sp)
+        sw t9, 0x44(sp)
+        sw s0, 0x48(sp)
+        sw s1, 0x4c(sp)
+        sw s2, 0x50(sp)
+        sw s3, 0x54(sp)
+        sw s4, 0x58(sp)
+        sw s5, 0x5c(sp)
+        sw s6, 0x60(sp)
+        sw s7, 0x64(sp)
+        sw s8, 0x68(sp)
+        sw ra, 0x6c(sp)
+        lui t0, ((Global.current_screen + 0x8000) >> 16)
+        lb t0, Global.current_screen & 0xFFFF(t0)
+        ori t1, r0, 0x36
+        bne t0, t1, shield_break_restore_frame
         nop
-
-        li      a1, entry_di_practice_mode
-        lw      a1, 0x0004(a1)              // a1 = DI practice mode
-        beqz    a1, _end                    // skip if DI practice mode off
+        lui s0, ((Global.p_struct_head) >> 16)
+        ori s0, s0, (Global.p_struct_head & 0xFFFF)
+        lw s0, 0x0(s0)
+    shield_break_iterate_fighter:
+        beqz s0, shield_break_restore_frame
         nop
-
-        li      t0, Global.p_struct_head
-        lw      t0, 0x0000(t0)              // t0 = 1st player struct
-
-        _loop:
-        lw      t1, 0x0004(t0)              // t1 = player object
-        beqz    t1, _next                   // if no player object, skip
-        lw      t2, 0x0024(t0)              // t2 = action ID
-
-        sltiu   at, t2, Action.Idle         // at = 1 if dead or reviving
-        bnezl   at, _next                   // if dead or reviving, skip
-        lli     t2, 0x0002                  // t2 = 2
-
-        sw      t2, 0x0040(t0)              // set hitlag to 2
-        li      at, 0x80140878              // at = routine for DI (ftCommon_DamageCommon_ProcLagUpdate)
-        sw      at, 0x0A00(t0)              // set DI routine in player struct (this_fp->proc_lagupdate = ftCommon_DamageCommon_ProcLagUpdate;)
-
-        _next:
-        lw      t0, 0x0000(t0)              // t0 = next player struct
-        bnez    t0, _loop                   // go to next player if there is one
+        lw t0, 0x4(s0)
+        beqz t0, shield_break_next_fighter
         nop
-
-        _end:
-        jr      ra
+        lw t1, 0x8(s0)
+        ori t2, r0, 0xc
+        bne t1, t2, shield_break_next_fighter
         nop
+        lbu t1, 0xd(s0)
+        sll t1, t1, 0x2
+        lui t2, (K76RecoveredState.training_port_table >> 16)
+        ori t2, t2, (K76RecoveredState.training_port_table & 0xFFFF)
+        addu t2, t2, t1
+        lw t2, 0x0(t2)
+        beqz t2, shield_break_next_fighter
+        nop
+        lw t1, 0x4(t2)
+        ori t2, r0, 0x1
+        bne t1, t2, shield_break_next_fighter
+        nop
+        lui t1, 0x8019
+        ori t1, t1, 0xb6c
+        lw t1, 0x0(t1)
+        ori t2, r0, 0x4
+        bne t1, t2, shield_break_clear_state_byte
+        nop
+        ori t1, r0, 0x1
+        b shield_break_next_fighter
+        sb t1, 0x23(s0)
+    shield_break_clear_state_byte:
+        sb r0, 0x23(s0)
+    shield_break_next_fighter:
+        lw s0, 0x0(s0)
+        bnez s0, shield_break_iterate_fighter
+        nop
+    shield_break_restore_frame:
+        lw at, 0x4(sp)
+        lw v0, 0x8(sp)
+        lw v1, 0xc(sp)
+        lw a0, 0x10(sp)
+        lw a1, 0x14(sp)
+        lw a2, 0x18(sp)
+        lw a3, 0x1c(sp)
+        lw t0, 0x20(sp)
+        lw t1, 0x24(sp)
+        lw t2, 0x28(sp)
+        lw t3, 0x2c(sp)
+        lw t4, 0x30(sp)
+        lw t5, 0x34(sp)
+        lw t6, 0x38(sp)
+        lw t7, 0x3c(sp)
+        lw t8, 0x40(sp)
+        lw t9, 0x44(sp)
+        lw s0, 0x48(sp)
+        lw s1, 0x4c(sp)
+        lw s2, 0x50(sp)
+        lw s3, 0x54(sp)
+        lw s4, 0x58(sp)
+        lw s5, 0x5c(sp)
+        lw s6, 0x60(sp)
+        lw s7, 0x64(sp)
+        lw s8, 0x68(sp)
+        lw ra, 0x6c(sp)
+        addiu sp, sp, 0x70
+        jr ra
+        nop
+    if pc() - shield_break_frame_update_ != 0x190 {
+        error "shield_break_frame_update_ recovered size changed"
+    }
+
+    // Original training-mode fighter traversal and action-state update.
+    di_practice_mode_:
+        lui a1, ((Global.current_screen + 0x8000) >> 16)
+        lb a1, Global.current_screen & 0xFFFF(a1)
+        ori t0, r0, 0x36
+        bne a1, t0, di_practice_return
+        nop
+        lui a1, (Training.entry_di_practice_mode >> 16)
+        ori a1, a1, (Training.entry_di_practice_mode & 0xFFFF)
+        lw a1, 0x4(a1)
+        beqz a1, di_practice_return
+        nop
+        lui t0, ((Global.p_struct_head) >> 16)
+        ori t0, t0, (Global.p_struct_head & 0xFFFF)
+        lw t0, 0x0(t0)
+    di_practice_iterate_fighter:
+        lw t1, 0x4(t0)
+        beqz t1, di_practice_next_fighter
+        lw t2, 0x24(t0)
+        sltiu at, t2, 0xa
+        bnezl at, di_practice_next_fighter
+        ori t2, r0, 0x2
+        sw t2, 0x40(t0)
+        lui at, 0x8014
+        ori at, at, 0x878
+        sw at, 0xa00(t0)
+    di_practice_next_fighter:
+        lw t0, 0x0(t0)
+        bnez t0, di_practice_iterate_fighter
+        nop
+    di_practice_return:
+        jr ra
+        nop
+    if pc() - di_practice_mode_ != 0x70 {
+        error "di_practice_mode_ recovered size changed"
     }
 
     // @ Description
@@ -3043,211 +3152,713 @@ scope Training {
 
     // @ Description
     // Character Strings
-    string_mario:; string_Mario:; char_0x00:; db "Mario" , 0x00
-    string_fox:; char_0x01:; db "Fox", 0x00
-    string_dk:; char_0x02:; db "Donkey Kong", 0x00
-    string_samus:; char_0x03:; db "Samus", 0x00
-    string_luigi:; char_0x04:; db "Luigi", 0x00
-    string_link:; char_0x05:; db "Link", 0x00
-    string_yoshi:; char_0x06:; db "Yoshi", 0x00
-    string_cfalcon:; char_0x07:; db "Captain Falcon", 0x00
-    string_kirby:; char_0x08:; db "Kirby", 0x00
-    string_pikachu:; char_0x09:; db "Pikachu", 0x00
-    string_jigglypuff:; char_0x0A:; db "Jigglypuff", 0x00
-    string_ness:; char_0x0B:; db "Ness", 0x00
-    //string_boss:; char_0x0C:; db "Master Hand", 0x00
-    string_metal:; char_0x0D:; db "Metal Mario", 0x00
-    string_nmario:; char_0x0E:; db "Poly Mario", 0x00
-    string_nfox:; char_0x0F:; db "Poly Fox", 0x00
-    string_ndk:; char_0x10:; db "Poly DK", 0x00
-    string_nsamus:; char_0x11:; db "Poly Samus", 0x00
-    string_nluigi:; char_0x12:; db "Poly Luigi", 0x00
-    string_nlink:; char_0x13:; db "Poly Link", 0x00
-    string_nyoshi:; char_0x14:; db "Poly Yoshi", 0x00
-    string_nfalcon:; char_0x15:; db "Poly Falcon", 0x00
-    string_nkirby:; char_0x16:; db "Poly Kirby", 0x00
-    string_npikachu:; char_0x17:; db "Poly Pikachu", 0x00
-    string_npuff:; char_0x18:; db "Poly Puff", 0x00
-    string_nness:; char_0x19:; db "Poly Ness", 0x00
-    string_nwario:; char_Px05:; db "Poly Wario", 0x00
-    string_nlucas:; char_Px07:; db "Poly Lucas", 0x00
-    string_nbowser:; char_Px08:; db "Poly Bowser", 0x00
-    string_nwolf:; char_Px09:; db "Poly Wolf", 0x00
-    string_ndrmario:; char_Px04:; db "Poly Dr. Mario", 0x00
-    string_nsonic:; char_Px0D:; db "Poly Sonic", 0x00
-    string_nsheik:; char_Px0E:; db "Poly Sheik", 0x00
-    string_nmarina:; char_Px0F:; db "Poly Marina", 0x00
-    string_nfalco:; char_Px01:; db "Poly Falco", 0x00
-    string_nganondorf:; char_Px02:; db "Poly Ganondorf", 0x00
-    string_ndarksamus:; char_Px06:; db "Poly Dark Samus", 0x00
-    string_nmewtwo:; char_Px0B:; db "Poly Mewtwo", 0x00
-    string_nmarth:; char_Px0C:; db "Poly Marth", 0x00
-    string_ndedede:; char_Px10:; db "Poly Dedede", 0x00
-    string_nyounglink:; char_Px03:; db "Poly Young Link", 0x00
-    string_ngoemon:; char_Px11:; db "Poly Goemon", 0x00
-    string_nconker:; char_Px0A:; db "Poly Conker", 0x00
-    string_nbanjo:; char_Px12:; db "Poly Banjo", 0x00
-    string_npeach:; char_Px14:; db "Poly Crash", 0x00
-    string_ncrash:; char_Px13:; db "Poly Peach", 0x00
-    string_gdk:; char_0x1A:; db "Giant DK", 0x00
-    //char_0x1B:; db "NONE", 0x00
-    //char_0x1C:; db "NONE", 0x00
-    string_falco:; char_0x1D:; db "Falco", 0x00
-    string_ganondorf:; char_0x1E:; db "Ganondorf", 0x00
-    string_younglink:; char_0x1F:; db "Young Link", 0x00
-    string_drmario:; char_0x20:; db "Dr. Mario", 0x00
-    string_wario:; char_0x21:; db "Wario", 0x00
-    string_dsamus:; char_0x22:; db "Dark Samus", 0x00
-    string_elink:; char_0x23:; db "E Link", 0x00
-    string_jsamus:; char_0x24:; db "J Samus", 0x00
-    string_jness:; char_0x25:; db "J Ness", 0x00
-    string_lucas:; char_0x26:; db "Lucas", 0x00
-    string_jlink:; char_0x27:; db "J Link", 0x00
-    string_jfalcon:; char_0x28:; db "J Falcon", 0x00
-    string_jfox:; char_0x29:; db "J Fox", 0x00
-    string_jmario:; char_0x2A:; db "J Mario", 0x00
-    string_jluigi:; char_0x2B:; db "J Luigi", 0x00
-    string_jdk:; char_0x2C:; db "J DK", 0x00
-    string_epikachu:; char_0x2D:; db "E Pikachu", 0x00
-    string_purin:; char_0x2E:; db "Purin", 0x00
-    string_pummeluff:; char_0x2F:; db "Pummeluff", 0x00
-    string_jkirby:; char_0x30:; db "J Kirby", 0x00
-    string_jyoshi:; char_0x31:; db "J Yoshi", 0x00
-    string_jpikachu:; char_0x32:; db "J Pikachu", 0x00
-    string_esamus:; char_0x33:; db "E Samus", 0x00
-    string_bowser:; char_0x34:; db "Bowser", 0x00
-    string_gbowser:; char_0x35:; db "Giga Bowser", 0x00
-    string_piano:; char_0x36:; db "Mad Piano", 0x00
-    string_wolf:; char_0x37:; db "Wolf", 0x00
-    string_conker:; char_0x38:; db "Conker", 0x00
-    string_mewtwo:; char_0x39:; db "Mewtwo", 0x00
-    string_marth:; char_0x3A:; db "Marth", 0x00
-    string_sonic:; char_0x3B:; db "Sonic", 0x00
-    string_sandbag:; char_0x3C:; db "Sandbag", 0x00
-    string_ssonic:; char_0x3D:; db "Super Sonic", 0x00
-    string_sheik:; char_0x3E:; db "Sheik", 0x00
-    string_marina:; char_0x3F:; db "Marina", 0x00
-    string_dedede:; char_0x40:; db "Dedede", 0x00
-    string_goemon:; char_0x41:; db "Goemon", 0x00
-    string_peppy:; char_0x42:; db "Peppy", 0x00
-    string_slippy:; char_0x43:; db "Slippy", 0x00
-    string_banjo:; char_0x44:; db "Banjo & Kazooie", 0x00
-    string_mluigi:; char_0x45:; db "Metal Luigi", 0x00
-    string_ebi:; char_0x46:; db "Ebisumaru", 0x00
-    string_dragonking:; char_0x47:; db "Dragon King", 0x00
-    string_crash:; char_0x48:; db "Crash", 0x00
-    string_peach:; char_0x49:; db "Peach", 0x00
-    string_roy:; char_0x4A:; db "Roy", 0x00
-    string_drluigi:; char_0x4B:; db "Dr. Luigi", 0x00
-    string_lanky:; char_0x4C:; db "Lanky Kong", 0x00
-    OS.align(4)
+    // K76 roster strings and lookup tables, emitted once in their native owner.
+    roster_name_mario:
+    db "Mario", 0
+    roster_name_fox:
+    db "Fox", 0
+    roster_name_donkey_kong:
+    db "Donkey Kong", 0
+    roster_name_samus:
+    db "Samus", 0
+    roster_name_luigi:
+    db "Luigi", 0
+    roster_name_link:
+    db "Link", 0
+    roster_name_yoshi:
+    db "Yoshi", 0
+    roster_name_captain_falcon:
+    db "Captain Falcon", 0
+    roster_name_kirby:
+    db "Kirby", 0
+    roster_name_pikachu:
+    db "Pikachu", 0
+    roster_name_jigglypuff:
+    db "Jigglypuff", 0
+    roster_name_ness:
+    db "Ness", 0
+    roster_name_master_hand:
+    db "Master Hand", 0
+    roster_name_metal_mario:
+    db "Metal Mario", 0
+    roster_name_poly_mario:
+    db "Poly Mario", 0
+    roster_name_poly_fox:
+    db "Poly Fox", 0
+    roster_name_poly_dk:
+    db "Poly DK", 0
+    roster_name_poly_samus:
+    db "Poly Samus", 0
+    roster_name_poly_luigi:
+    db "Poly Luigi", 0
+    roster_name_poly_link:
+    db "Poly Link", 0
+    roster_name_poly_yoshi:
+    db "Poly Yoshi", 0
+    roster_name_poly_falcon:
+    db "Poly Falcon", 0
+    roster_name_poly_kirby:
+    db "Poly Kirby", 0
+    roster_name_poly_pikachu:
+    db "Poly Pikachu", 0
+    roster_name_poly_puff:
+    db "Poly Puff", 0
+    roster_name_poly_ness:
+    db "Poly Ness", 0
+    roster_name_poly_wario:
+    db "Poly Wario", 0
+    roster_name_poly_lucas:
+    db "Poly Lucas", 0
+    roster_name_poly_bowser:
+    db "Poly Bowser", 0
+    roster_name_poly_wolf:
+    db "Poly Wolf", 0
+    roster_name_poly_dr_mario:
+    db "Poly Dr. Mario", 0
+    roster_name_poly_sonic:
+    db "Poly Sonic", 0
+    roster_name_poly_sheik:
+    db "Poly Sheik", 0
+    roster_name_poly_marina:
+    db "Poly Marina", 0
+    roster_name_poly_falco:
+    db "Poly Falco", 0
+    roster_name_poly_ganondorf:
+    db "Poly Ganondorf", 0
+    roster_name_poly_dark_samus:
+    db "Poly Dark Samus", 0
+    roster_name_poly_mewtwo:
+    db "Poly Mewtwo", 0
+    roster_name_poly_marth:
+    db "Poly Marth", 0
+    roster_name_poly_dedede:
+    db "Poly Dedede", 0
+    roster_name_poly_young_link:
+    db "Poly Young Link", 0
+    roster_name_poly_goemon:
+    db "Poly Goemon", 0
+    roster_name_poly_conker:
+    db "Poly Conker", 0
+    roster_name_poly_banjo:
+    db "Poly Banjo", 0
+    roster_name_poly_crash:
+    db "Poly Crash", 0
+    roster_name_poly_peach:
+    db "Poly Peach", 0
+    roster_name_giant_dk:
+    db "Giant DK", 0
+    roster_name_falco:
+    db "Falco", 0
+    roster_name_ganondorf:
+    db "Ganondorf", 0
+    roster_name_young_link:
+    db "Young Link", 0
+    roster_name_dr_mario:
+    db "Dr. Mario", 0
+    roster_name_wario:
+    db "Wario", 0
+    roster_name_dark_samus:
+    db "Dark Samus", 0
+    roster_name_e_link:
+    db "E Link", 0
+    roster_name_j_samus:
+    db "J Samus", 0
+    roster_name_j_ness:
+    db "J Ness", 0
+    roster_name_lucas:
+    db "Lucas", 0
+    roster_name_j_link:
+    db "J Link", 0
+    roster_name_j_falcon:
+    db "J Falcon", 0
+    roster_name_j_fox:
+    db "J Fox", 0
+    roster_name_j_mario:
+    db "J Mario", 0
+    roster_name_j_luigi:
+    db "J Luigi", 0
+    roster_name_j_dk:
+    db "J DK", 0
+    roster_name_e_pikachu:
+    db "E Pikachu", 0
+    roster_name_purin:
+    db "Purin", 0
+    roster_name_pummeluff:
+    db "Pummeluff", 0
+    roster_name_j_kirby:
+    db "J Kirby", 0
+    roster_name_j_yoshi:
+    db "J Yoshi", 0
+    roster_name_j_pikachu:
+    db "J Pikachu", 0
+    roster_name_e_samus:
+    db "E Samus", 0
+    roster_name_bowser:
+    db "Bowser", 0
+    roster_name_giga_bowser:
+    db "Giga Bowser", 0
+    roster_name_mad_piano:
+    db "Mad Piano", 0
+    roster_name_wolf:
+    db "Wolf", 0
+    roster_name_conker:
+    db "Conker", 0
+    roster_name_mewtwo:
+    db "Mewtwo", 0
+    roster_name_marth:
+    db "Marth", 0
+    roster_name_sonic:
+    db "Sonic", 0
+    roster_name_sandbag:
+    db "Sandbag", 0
+    roster_name_super_sonic:
+    db "Super Sonic", 0
+    roster_name_sheik:
+    db "Sheik", 0
+    roster_name_marina:
+    db "Marina", 0
+    roster_name_dedede:
+    db "Dedede", 0
+    roster_name_goemon:
+    db "Goemon", 0
+    roster_name_peppy:
+    db "Peppy", 0
+    roster_name_slippy:
+    db "Slippy", 0
+    roster_name_banjo_kazooie:
+    db "Banjo & Kazooie", 0
+    roster_name_metal_luigi:
+    db "Metal Luigi", 0
+    roster_name_ebisumaru:
+    db "Ebisumaru", 0
+    roster_name_dragon_king:
+    db "Dragon King", 0
+    roster_name_crash:
+    db "Crash", 0
+    roster_name_peach:
+    db "Peach", 0
+    roster_name_roy:
+    db "Roy", 0
+    roster_name_dr_luigi:
+    db "Dr. Luigi", 0
+    roster_name_lanky_kong:
+    db "Lanky Kong", 0
+    fill 3, 0
+    // Training display order.
+    roster_character_names:
+    dw roster_name_mario
+    dw roster_name_fox
+    dw roster_name_donkey_kong
+    dw roster_name_samus
+    dw roster_name_luigi
+    dw roster_name_link
+    dw roster_name_yoshi
+    dw roster_name_captain_falcon
+    dw roster_name_kirby
+    dw roster_name_pikachu
+    dw roster_name_jigglypuff
+    dw roster_name_ness
+    dw roster_name_falco
+    dw roster_name_ganondorf
+    dw roster_name_young_link
+    dw roster_name_dr_mario
+    dw roster_name_wario
+    dw roster_name_bowser
+    dw roster_name_wolf
+    dw roster_name_conker
+    dw roster_name_mewtwo
+    dw roster_name_marth
+    dw roster_name_sonic
+    dw roster_name_sheik
+    dw roster_name_marina
+    dw roster_name_dedede
+    dw roster_name_goemon
+    dw roster_name_banjo_kazooie
+    dw roster_name_peach
+    dw roster_name_crash
+    dw roster_name_j_mario
+    dw roster_name_j_fox
+    dw roster_name_j_dk
+    dw roster_name_j_samus
+    dw roster_name_j_luigi
+    dw roster_name_j_link
+    dw roster_name_j_yoshi
+    dw roster_name_j_falcon
+    dw roster_name_j_kirby
+    dw roster_name_j_pikachu
+    dw roster_name_purin
+    dw roster_name_j_ness
+    dw roster_name_e_samus
+    dw roster_name_e_link
+    dw roster_name_e_pikachu
+    dw roster_name_pummeluff
+    dw roster_name_dark_samus
+    dw roster_name_lucas
+    dw roster_name_peppy
+    dw roster_name_slippy
+    dw roster_name_roy
+    dw roster_name_dr_luigi
+    dw roster_name_lanky_kong
+    dw roster_name_dragon_king
+    dw roster_name_ebisumaru
+    dw roster_name_mad_piano
+    dw roster_name_metal_mario
+    dw roster_name_metal_luigi
+    dw roster_name_giant_dk
+    dw roster_name_giga_bowser
+    dw roster_name_super_sonic
+    dw roster_name_master_hand
+    dw roster_name_sandbag
+    dw roster_name_poly_mario
+    dw roster_name_poly_fox
+    dw roster_name_poly_dk
+    dw roster_name_poly_samus
+    dw roster_name_poly_luigi
+    dw roster_name_poly_link
+    dw roster_name_poly_yoshi
+    dw roster_name_poly_falcon
+    dw roster_name_poly_kirby
+    dw roster_name_poly_pikachu
+    dw roster_name_poly_puff
+    dw roster_name_poly_ness
+    dw roster_name_poly_falco
+    dw roster_name_poly_ganondorf
+    dw roster_name_poly_young_link
+    dw roster_name_poly_dr_mario
+    dw roster_name_poly_wario
+    dw roster_name_poly_dark_samus
+    dw roster_name_poly_lucas
+    dw roster_name_poly_bowser
+    dw roster_name_poly_wolf
+    dw roster_name_poly_conker
+    dw roster_name_poly_mewtwo
+    dw roster_name_poly_marth
+    dw roster_name_poly_sonic
+    dw roster_name_poly_sheik
+    dw roster_name_poly_marina
+    dw roster_name_poly_dedede
+    dw roster_name_poly_goemon
+    dw roster_name_poly_banjo
+    dw roster_name_poly_peach
+    dw roster_name_poly_crash
+    dw Training.string_random
+    // Native character ID for each display entry.
+    roster_entry_id_to_char_id:
+    db 0x00 // 0: roster_name_mario
+    db 0x01 // 1: roster_name_fox
+    db 0x02 // 2: roster_name_donkey_kong
+    db 0x03 // 3: roster_name_samus
+    db 0x04 // 4: roster_name_luigi
+    db 0x05 // 5: roster_name_link
+    db 0x06 // 6: roster_name_yoshi
+    db 0x07 // 7: roster_name_captain_falcon
+    db 0x08 // 8: roster_name_kirby
+    db 0x09 // 9: roster_name_pikachu
+    db 0x0A // 10: roster_name_jigglypuff
+    db 0x0B // 11: roster_name_ness
+    db 0x1D // 12: roster_name_falco
+    db 0x1E // 13: roster_name_ganondorf
+    db 0x1F // 14: roster_name_young_link
+    db 0x20 // 15: roster_name_dr_mario
+    db 0x21 // 16: roster_name_wario
+    db 0x34 // 17: roster_name_bowser
+    db 0x37 // 18: roster_name_wolf
+    db 0x38 // 19: roster_name_conker
+    db 0x39 // 20: roster_name_mewtwo
+    db 0x3A // 21: roster_name_marth
+    db 0x3B // 22: roster_name_sonic
+    db 0x3E // 23: roster_name_sheik
+    db 0x3F // 24: roster_name_marina
+    db 0x40 // 25: roster_name_dedede
+    db 0x41 // 26: roster_name_goemon
+    db 0x44 // 27: roster_name_banjo_kazooie
+    db 0x49 // 28: roster_name_peach
+    db 0x48 // 29: roster_name_crash
+    db 0x2A // 30: roster_name_j_mario
+    db 0x29 // 31: roster_name_j_fox
+    db 0x2C // 32: roster_name_j_dk
+    db 0x24 // 33: roster_name_j_samus
+    db 0x2B // 34: roster_name_j_luigi
+    db 0x27 // 35: roster_name_j_link
+    db 0x31 // 36: roster_name_j_yoshi
+    db 0x28 // 37: roster_name_j_falcon
+    db 0x30 // 38: roster_name_j_kirby
+    db 0x32 // 39: roster_name_j_pikachu
+    db 0x2E // 40: roster_name_purin
+    db 0x25 // 41: roster_name_j_ness
+    db 0x33 // 42: roster_name_e_samus
+    db 0x23 // 43: roster_name_e_link
+    db 0x2D // 44: roster_name_e_pikachu
+    db 0x2F // 45: roster_name_pummeluff
+    db 0x22 // 46: roster_name_dark_samus
+    db 0x26 // 47: roster_name_lucas
+    db 0x42 // 48: roster_name_peppy
+    db 0x43 // 49: roster_name_slippy
+    db 0x4A // 50: roster_name_roy
+    db 0x4B // 51: roster_name_dr_luigi
+    db 0x4C // 52: roster_name_lanky_kong
+    db 0x47 // 53: roster_name_dragon_king
+    db 0x46 // 54: roster_name_ebisumaru
+    db 0x1C // 55: roster_name_mad_piano
+    db 0x0D // 56: roster_name_metal_mario
+    db 0x45 // 57: roster_name_metal_luigi
+    db 0x1A // 58: roster_name_giant_dk
+    db 0x35 // 59: roster_name_giga_bowser
+    db 0x3D // 60: roster_name_super_sonic
+    db 0x0C // 61: roster_name_master_hand
+    db 0x3C // 62: roster_name_sandbag
+    db 0x0E // 63: roster_name_poly_mario
+    db 0x0F // 64: roster_name_poly_fox
+    db 0x10 // 65: roster_name_poly_dk
+    db 0x11 // 66: roster_name_poly_samus
+    db 0x12 // 67: roster_name_poly_luigi
+    db 0x13 // 68: roster_name_poly_link
+    db 0x14 // 69: roster_name_poly_yoshi
+    db 0x15 // 70: roster_name_poly_falcon
+    db 0x16 // 71: roster_name_poly_kirby
+    db 0x17 // 72: roster_name_poly_pikachu
+    db 0x18 // 73: roster_name_poly_puff
+    db 0x19 // 74: roster_name_poly_ness
+    db 0x55 // 75: roster_name_poly_falco
+    db 0x56 // 76: roster_name_poly_ganondorf
+    db 0x5B // 77: roster_name_poly_young_link
+    db 0x51 // 78: roster_name_poly_dr_mario
+    db 0x4D // 79: roster_name_poly_wario
+    db 0x57 // 80: roster_name_poly_dark_samus
+    db 0x4E // 81: roster_name_poly_lucas
+    db 0x4F // 82: roster_name_poly_bowser
+    db 0x50 // 83: roster_name_poly_wolf
+    db 0x5D // 84: roster_name_poly_conker
+    db 0x59 // 85: roster_name_poly_mewtwo
+    db 0x58 // 86: roster_name_poly_marth
+    db 0x52 // 87: roster_name_poly_sonic
+    db 0x53 // 88: roster_name_poly_sheik
+    db 0x54 // 89: roster_name_poly_marina
+    db 0x5A // 90: roster_name_poly_dedede
+    db 0x5C // 91: roster_name_poly_goemon
+    db 0x5E // 92: roster_name_poly_banjo
+    db 0x5F // 93: roster_name_poly_peach
+    db 0x60 // 94: roster_name_poly_crash
+    db 0x1B // 95: Training.string_random
+    // Original inverse lookup, indexed by native character ID.
+    roster_char_id_to_entry_id:
+    db 0 // ID 0x00: roster_name_mario
+    db 1 // ID 0x01: roster_name_fox
+    db 2 // ID 0x02: roster_name_donkey_kong
+    db 3 // ID 0x03: roster_name_samus
+    db 4 // ID 0x04: roster_name_luigi
+    db 5 // ID 0x05: roster_name_link
+    db 6 // ID 0x06: roster_name_yoshi
+    db 7 // ID 0x07: roster_name_captain_falcon
+    db 8 // ID 0x08: roster_name_kirby
+    db 9 // ID 0x09: roster_name_pikachu
+    db 10 // ID 0x0A: roster_name_jigglypuff
+    db 11 // ID 0x0B: roster_name_ness
+    db 61 // ID 0x0C: roster_name_master_hand
+    db 56 // ID 0x0D: roster_name_metal_mario
+    db 63 // ID 0x0E: roster_name_poly_mario
+    db 64 // ID 0x0F: roster_name_poly_fox
+    db 65 // ID 0x10: roster_name_poly_dk
+    db 66 // ID 0x11: roster_name_poly_samus
+    db 67 // ID 0x12: roster_name_poly_luigi
+    db 68 // ID 0x13: roster_name_poly_link
+    db 69 // ID 0x14: roster_name_poly_yoshi
+    db 70 // ID 0x15: roster_name_poly_falcon
+    db 71 // ID 0x16: roster_name_poly_kirby
+    db 72 // ID 0x17: roster_name_poly_pikachu
+    db 73 // ID 0x18: roster_name_poly_puff
+    db 74 // ID 0x19: roster_name_poly_ness
+    db 58 // ID 0x1A: roster_name_giant_dk
+    db 95 // ID 0x1B: Training.string_random
+    db 28 // ID 0x1C: roster_name_peach
+    db 12 // ID 0x1D: roster_name_falco
+    db 13 // ID 0x1E: roster_name_ganondorf
+    db 14 // ID 0x1F: roster_name_young_link
+    db 15 // ID 0x20: roster_name_dr_mario
+    db 16 // ID 0x21: roster_name_wario
+    db 46 // ID 0x22: roster_name_dark_samus
+    db 43 // ID 0x23: roster_name_e_link
+    db 33 // ID 0x24: roster_name_j_samus
+    db 41 // ID 0x25: roster_name_j_ness
+    db 47 // ID 0x26: roster_name_lucas
+    db 35 // ID 0x27: roster_name_j_link
+    db 37 // ID 0x28: roster_name_j_falcon
+    db 31 // ID 0x29: roster_name_j_fox
+    db 30 // ID 0x2A: roster_name_j_mario
+    db 34 // ID 0x2B: roster_name_j_luigi
+    db 32 // ID 0x2C: roster_name_j_dk
+    db 44 // ID 0x2D: roster_name_e_pikachu
+    db 40 // ID 0x2E: roster_name_purin
+    db 45 // ID 0x2F: roster_name_pummeluff
+    db 38 // ID 0x30: roster_name_j_kirby
+    db 36 // ID 0x31: roster_name_j_yoshi
+    db 39 // ID 0x32: roster_name_j_pikachu
+    db 42 // ID 0x33: roster_name_e_samus
+    db 17 // ID 0x34: roster_name_bowser
+    db 59 // ID 0x35: roster_name_giga_bowser
+    db 55 // ID 0x36: roster_name_mad_piano
+    db 18 // ID 0x37: roster_name_wolf
+    db 19 // ID 0x38: roster_name_conker
+    db 20 // ID 0x39: roster_name_mewtwo
+    db 21 // ID 0x3A: roster_name_marth
+    db 22 // ID 0x3B: roster_name_sonic
+    db 62 // ID 0x3C: roster_name_sandbag
+    db 60 // ID 0x3D: roster_name_super_sonic
+    db 23 // ID 0x3E: roster_name_sheik
+    db 24 // ID 0x3F: roster_name_marina
+    db 25 // ID 0x40: roster_name_dedede
+    db 26 // ID 0x41: roster_name_goemon
+    db 48 // ID 0x42: roster_name_peppy
+    db 49 // ID 0x43: roster_name_slippy
+    db 27 // ID 0x44: roster_name_banjo_kazooie
+    db 57 // ID 0x45: roster_name_metal_luigi
+    db 54 // ID 0x46: roster_name_ebisumaru
+    db 53 // ID 0x47: roster_name_dragon_king
+    db 29 // ID 0x48: roster_name_crash
+    db 28 // ID 0x49: roster_name_peach
+    db 50 // ID 0x4A: roster_name_roy
+    db 51 // ID 0x4B: roster_name_dr_luigi
+    db 52 // ID 0x4C: roster_name_lanky_kong
+    db 79 // ID 0x4D: roster_name_poly_wario
+    db 81 // ID 0x4E: roster_name_poly_lucas
+    db 82 // ID 0x4F: roster_name_poly_bowser
+    db 83 // ID 0x50: roster_name_poly_wolf
+    db 78 // ID 0x51: roster_name_poly_dr_mario
+    db 87 // ID 0x52: roster_name_poly_sonic
+    db 88 // ID 0x53: roster_name_poly_sheik
+    db 89 // ID 0x54: roster_name_poly_marina
+    db 75 // ID 0x55: roster_name_poly_falco
+    db 76 // ID 0x56: roster_name_poly_ganondorf
+    db 80 // ID 0x57: roster_name_poly_dark_samus
+    db 86 // ID 0x58: roster_name_poly_marth
+    db 85 // ID 0x59: roster_name_poly_mewtwo
+    db 90 // ID 0x5A: roster_name_poly_dedede
+    db 77 // ID 0x5B: roster_name_poly_young_link
+    db 91 // ID 0x5C: roster_name_poly_goemon
+    db 84 // ID 0x5D: roster_name_poly_conker
+    db 92 // ID 0x5E: roster_name_poly_banjo
+    db 93 // ID 0x5F: roster_name_poly_peach
+    db 94 // ID 0x60: roster_name_poly_crash
+    roster_port_0:
+    db "Port 1", 0
+    roster_port_1:
+    db "Port 2", 0
+    roster_port_2:
+    db "Port 3", 0
+    roster_port_3:
+    db "Port 4", 0
+    roster_port_4:
+    db "Custom", 0
+    roster_port_names:
+    dw roster_port_0
+    dw roster_port_1
+    dw roster_port_2
+    dw roster_port_3
+    dw roster_port_4
+    if pc() - roster_port_names != 0x14 {
+        error "TrainingRosterTables.asm size changed"
+    }
 
-    string_table_char:
-    dw char_0x00            // MARIO
-    dw char_0x01            // FOX
-    dw char_0x02            // DK
-    dw char_0x03            // SAMUS
-    dw char_0x04            // LUIGI
-    dw char_0x05            // LINK
-    dw char_0x06            // YOSHI
-    dw char_0x07            // CAPTAIN
-    dw char_0x08            // KIRBY
-    dw char_0x09            // PIKACHU
-    dw char_0x0A            // JIGGLYPUFF
-    dw char_0x0B            // NESS
+    // Preserve the legacy native symbol addresses, including historical interior offsets.
+    constant string_mario(roster_name_mario)
+    constant string_Mario(roster_name_mario)
+    constant char_0x00(roster_name_mario)
+    constant string_fox(roster_name_fox)
+    constant char_0x01(roster_name_fox)
+    constant string_dk(roster_name_donkey_kong)
+    constant char_0x02(roster_name_donkey_kong)
+    constant string_samus(roster_name_samus)
+    constant char_0x03(roster_name_samus)
+    constant string_luigi(roster_name_luigi)
+    constant char_0x04(roster_name_luigi)
+    constant string_link(roster_name_link)
+    constant char_0x05(roster_name_link)
+    constant string_yoshi(roster_name_yoshi)
+    constant char_0x06(roster_name_yoshi)
+    constant string_cfalcon(roster_name_captain_falcon)
+    constant char_0x07(roster_name_captain_falcon)
+    constant string_kirby(roster_name_kirby)
+    constant char_0x08(roster_name_kirby)
+    constant string_pikachu(roster_name_pikachu)
+    constant char_0x09(roster_name_pikachu)
+    constant string_jigglypuff(roster_name_jigglypuff)
+    constant char_0x0A(roster_name_jigglypuff)
+    constant string_ness(roster_name_ness)
+    constant char_0x0B(roster_name_ness)
+    constant string_metal(roster_name_master_hand)
+    constant char_0x0D(roster_name_master_hand)
+    constant string_nmario(roster_name_metal_mario)
+    constant char_0x0E(roster_name_metal_mario)
+    constant string_nfox(roster_name_metal_mario + 0xB) // preserve existing K76 native pointer offset
+    constant char_0x0F(roster_name_metal_mario + 0xB) // preserve existing K76 native pointer offset
+    constant string_ndk(roster_name_poly_mario + 0x8) // preserve existing K76 native pointer offset
+    constant char_0x10(roster_name_poly_mario + 0x8) // preserve existing K76 native pointer offset
+    constant string_nsamus(roster_name_poly_fox + 0x5) // preserve existing K76 native pointer offset
+    constant char_0x11(roster_name_poly_fox + 0x5) // preserve existing K76 native pointer offset
+    constant string_nluigi(roster_name_poly_dk + 0x7) // preserve existing K76 native pointer offset
+    constant char_0x12(roster_name_poly_dk + 0x7) // preserve existing K76 native pointer offset
+    constant string_nlink(roster_name_poly_link)
+    constant char_0x13(roster_name_poly_link)
+    constant string_nyoshi(roster_name_poly_yoshi)
+    constant char_0x14(roster_name_poly_yoshi)
+    constant string_nfalcon(roster_name_poly_falcon)
+    constant char_0x15(roster_name_poly_falcon)
+    constant string_nkirby(roster_name_poly_kirby)
+    constant char_0x16(roster_name_poly_kirby)
+    constant string_npikachu(roster_name_poly_pikachu)
+    constant char_0x17(roster_name_poly_pikachu)
+    constant string_npuff(roster_name_poly_puff)
+    constant char_0x18(roster_name_poly_puff)
+    constant string_nness(roster_name_poly_ness)
+    constant char_0x19(roster_name_poly_ness)
+    constant string_nwario(roster_name_poly_wario)
+    constant char_Px05(roster_name_poly_wario)
+    constant string_nlucas(roster_name_poly_lucas)
+    constant char_Px07(roster_name_poly_lucas)
+    constant string_nbowser(roster_name_poly_bowser)
+    constant char_Px08(roster_name_poly_bowser)
+    constant string_nwolf(roster_name_poly_wolf)
+    constant char_Px09(roster_name_poly_wolf)
+    constant string_ndrmario(roster_name_poly_dr_mario)
+    constant char_Px04(roster_name_poly_dr_mario)
+    constant string_nsonic(roster_name_poly_sonic)
+    constant char_Px0D(roster_name_poly_sonic)
+    constant string_nsheik(roster_name_poly_sheik)
+    constant char_Px0E(roster_name_poly_sheik)
+    constant string_nmarina(roster_name_poly_marina)
+    constant char_Px0F(roster_name_poly_marina)
+    constant string_nfalco(roster_name_poly_falco)
+    constant char_Px01(roster_name_poly_falco)
+    constant string_nganondorf(roster_name_poly_ganondorf)
+    constant char_Px02(roster_name_poly_ganondorf)
+    constant string_ndarksamus(roster_name_poly_dark_samus)
+    constant char_Px06(roster_name_poly_dark_samus)
+    constant string_nmewtwo(roster_name_poly_mewtwo)
+    constant char_Px0B(roster_name_poly_mewtwo)
+    constant string_nmarth(roster_name_poly_marth)
+    constant char_Px0C(roster_name_poly_marth)
+    constant string_ndedede(roster_name_poly_dedede)
+    constant char_Px10(roster_name_poly_dedede)
+    constant string_nyounglink(roster_name_poly_young_link)
+    constant char_Px03(roster_name_poly_young_link)
+    constant string_ngoemon(roster_name_poly_goemon)
+    constant char_Px11(roster_name_poly_goemon)
+    constant string_nconker(roster_name_poly_conker)
+    constant char_Px0A(roster_name_poly_conker)
+    constant string_nbanjo(roster_name_poly_banjo)
+    constant char_Px12(roster_name_poly_banjo)
+    constant string_npeach(roster_name_poly_crash)
+    constant char_Px14(roster_name_poly_crash)
+    constant string_ncrash(roster_name_poly_peach)
+    constant char_Px13(roster_name_poly_peach)
+    constant string_gdk(roster_name_giant_dk)
+    constant char_0x1A(roster_name_giant_dk)
+    constant string_falco(roster_name_falco)
+    constant char_0x1D(roster_name_falco)
+    constant string_ganondorf(roster_name_ganondorf)
+    constant char_0x1E(roster_name_ganondorf)
+    constant string_younglink(roster_name_young_link)
+    constant char_0x1F(roster_name_young_link)
+    constant string_drmario(roster_name_dr_mario)
+    constant char_0x20(roster_name_dr_mario)
+    constant string_wario(roster_name_wario)
+    constant char_0x21(roster_name_wario)
+    constant string_dsamus(roster_name_dark_samus)
+    constant char_0x22(roster_name_dark_samus)
+    constant string_elink(roster_name_e_link)
+    constant char_0x23(roster_name_e_link)
+    constant string_jsamus(roster_name_j_samus)
+    constant char_0x24(roster_name_j_samus)
+    constant string_jness(roster_name_j_ness)
+    constant char_0x25(roster_name_j_ness)
+    constant string_lucas(roster_name_lucas)
+    constant char_0x26(roster_name_lucas)
+    constant string_jlink(roster_name_j_link)
+    constant char_0x27(roster_name_j_link)
+    constant string_jfalcon(roster_name_j_falcon)
+    constant char_0x28(roster_name_j_falcon)
+    constant string_jfox(roster_name_j_fox)
+    constant char_0x29(roster_name_j_fox)
+    constant string_jmario(roster_name_j_mario)
+    constant char_0x2A(roster_name_j_mario)
+    constant string_jluigi(roster_name_j_luigi)
+    constant char_0x2B(roster_name_j_luigi)
+    constant string_jdk(roster_name_j_dk)
+    constant char_0x2C(roster_name_j_dk)
+    constant string_epikachu(roster_name_e_pikachu)
+    constant char_0x2D(roster_name_e_pikachu)
+    constant string_purin(roster_name_purin)
+    constant char_0x2E(roster_name_purin)
+    constant string_pummeluff(roster_name_pummeluff)
+    constant char_0x2F(roster_name_pummeluff)
+    constant string_jkirby(roster_name_j_kirby)
+    constant char_0x30(roster_name_j_kirby)
+    constant string_jyoshi(roster_name_j_yoshi)
+    constant char_0x31(roster_name_j_yoshi)
+    constant string_jpikachu(roster_name_j_pikachu)
+    constant char_0x32(roster_name_j_pikachu)
+    constant string_esamus(roster_name_e_samus)
+    constant char_0x33(roster_name_e_samus)
+    constant string_bowser(roster_name_bowser)
+    constant char_0x34(roster_name_bowser)
+    constant string_gbowser(roster_name_giga_bowser)
+    constant char_0x35(roster_name_giga_bowser)
+    constant string_piano(roster_name_mad_piano)
+    constant char_0x36(roster_name_mad_piano)
+    constant string_wolf(roster_name_wolf)
+    constant char_0x37(roster_name_wolf)
+    constant string_conker(roster_name_conker)
+    constant char_0x38(roster_name_conker)
+    constant string_mewtwo(roster_name_mewtwo)
+    constant char_0x39(roster_name_mewtwo)
+    constant string_marth(roster_name_marth)
+    constant char_0x3A(roster_name_marth)
+    constant string_sonic(roster_name_sonic)
+    constant char_0x3B(roster_name_sonic)
+    constant string_sandbag(roster_name_sandbag)
+    constant char_0x3C(roster_name_sandbag)
+    constant string_ssonic(roster_name_super_sonic)
+    constant char_0x3D(roster_name_super_sonic)
+    constant string_sheik(roster_name_sheik)
+    constant char_0x3E(roster_name_sheik)
+    constant string_marina(roster_name_marina)
+    constant char_0x3F(roster_name_marina)
+    constant string_dedede(roster_name_dedede)
+    constant char_0x40(roster_name_dedede)
+    constant string_goemon(roster_name_goemon)
+    constant char_0x41(roster_name_goemon)
+    constant string_peppy(roster_name_peppy)
+    constant char_0x42(roster_name_peppy)
+    constant string_slippy(roster_name_slippy)
+    constant char_0x43(roster_name_slippy)
+    constant string_banjo(roster_name_banjo_kazooie)
+    constant char_0x44(roster_name_banjo_kazooie)
+    constant string_mluigi(roster_name_metal_luigi)
+    constant char_0x45(roster_name_metal_luigi)
+    constant string_ebi(roster_name_ebisumaru)
+    constant char_0x46(roster_name_ebisumaru)
+    constant string_dragonking(roster_name_dragon_king)
+    constant char_0x47(roster_name_dragon_king)
+    constant string_crash(roster_name_crash)
+    constant char_0x48(roster_name_crash)
+    constant string_peach(roster_name_peach)
+    constant char_0x49(roster_name_peach)
+    constant string_roy(roster_name_roy)
+    constant char_0x4A(roster_name_roy)
+    constant string_drluigi(roster_name_dr_luigi)
+    constant char_0x4B(roster_name_dr_luigi)
+    constant string_lanky(roster_name_lanky_kong)
+    constant char_0x4C(roster_name_lanky_kong)
+    constant string_table_char(roster_character_names)
+    constant entry_id_to_char_id(roster_entry_id_to_char_id)
+    constant char_id_to_entry_id(roster_entry_id_to_char_id + 0x5F) // preserve existing K76 native pointer offset
+    constant spawn_1(roster_char_id_to_entry_id + 0x60) // preserve existing K76 native pointer offset
+    constant spawn_2(roster_port_0 + 0x6) // preserve existing K76 native pointer offset
+    constant spawn_3(roster_port_1 + 0x6) // preserve existing K76 native pointer offset
+    constant spawn_4(roster_port_2 + 0x6) // preserve existing K76 native pointer offset
+    constant spawn_5(roster_port_3 + 0x6) // preserve existing K76 native pointer offset
+    constant string_table_spawn(roster_port_names)
 
-    dw char_0x1D            // FALCO
-    dw char_0x1E            // GANONDORF
-    dw char_0x1F            // YOUNG LINK
-    dw char_0x20            // DR MARIO
-    dw char_0x21            // WARIO
-    dw char_0x34            // BOWSER
-    dw char_0x37            // WOLF
-    dw char_0x38            // CONKER
-    dw char_0x39            // MEWTWO
-    dw char_0x3A            // MARTH
-    dw char_0x3B            // SONIC
-    dw char_0x3E            // SHEIK
-    dw char_0x3F            // MARINA
-    dw char_0x40            // DEDEDE
-    dw char_0x41            // GOEMON
-    dw char_0x44            // BANJO
-    dw char_0x49            // PEACH
-    dw char_0x48            // CRASH
-
-    dw char_0x2A            // J MARIO
-    dw char_0x29            // J FOX
-    dw char_0x2C            // J DK
-    dw char_0x24            // J SAMUS
-    dw char_0x2B            // J LUIGI
-    dw char_0x27            // J LINK
-    dw char_0x31            // J YOSHI
-    dw char_0x28            // J FALCON
-    dw char_0x30            // J KIRBY
-    dw char_0x32            // J PIKA
-    dw char_0x2E            // PURIN
-    dw char_0x25            // J NESS
-
-    dw char_0x33            // E SAMUS
-    dw char_0x23            // E LINK
-    dw char_0x2D            // E PIKACHU
-    dw char_0x2F            // E JIGGLYPUFF
-
-    dw char_0x22            // DARK SAMUS
-    dw char_0x26            // LUCAS
-    dw char_0x42            // PEPPY
-    dw char_0x43            // SLIPPY
-    dw char_0x4A            // ROY
-    dw char_0x4B            // DR LUIGI
-    dw char_0x4C            // LANKY KONG
-    dw char_0x47            // DRAGONKING
-    dw char_0x46            // EBISUMARU
-    dw char_0x36            // PIANO
-    dw char_0x0D            // METAL MARIO
-    dw char_0x45            // METAL LUIGI
-    dw char_0x1A            // GIANT DK
-    dw char_0x35            // GIGA BOWSER
-    dw char_0x3D            // SUPER SONIC
-
-    dw char_0x3C            // SANDBAG
-    dw char_0x0E            // POLYGON MARIO
-    dw char_0x0F            // POLYGON FOX
-    dw char_0x10            // POLYGON DK
-    dw char_0x11            // POLYGON SAMUS
-    dw char_0x12            // POLYGON LUIGI
-    dw char_0x13            // POLYGON LINK
-    dw char_0x14            // POLYGON YOSHI
-    dw char_0x15            // POLYGON CAPTAIN
-    dw char_0x16            // POLYGON KIRBY
-    dw char_0x17            // POLYGON PIKACHU
-    dw char_0x18            // POLYGON JIGGLYPUFF
-    dw char_0x19            // POLYGON NESS
-    dw char_Px01            // POLYGON FALCO
-    dw char_Px02            // POLYGON GANONDORF
-    dw char_Px03            // POLYGON YOUNG LINK
-    dw char_Px04            // POLYGON DR MARIO
-    dw char_Px05            // POLYGON WARIO
-    dw char_Px06            // POLYGON DARK SAMUS
-    dw char_Px07            // POLYGON LUCAS
-    dw char_Px08            // POLYGON BOWSER
-    dw char_Px09            // POLYGON WOLF
-    dw char_Px0A            // POLYGON CONKER
-    dw char_Px0B            // POLYGON MEWTWO
-    dw char_Px0C            // POLYGON MARTH
-    dw char_Px0D            // POLYGON SONIC
-    dw char_Px0E            // POLYGON SHEIK
-    dw char_Px0F            // POLYGON MARINA
-    dw char_Px10            // POLYGON DEDEDE
-    dw char_Px11            // POLYGON GOEMON
-    dw char_Px12            // POLYGON BANJO
-    dw char_Px13            // POLYGON PEACH
-    dw char_Px14            // POLYGON CRASH
-
-    dw string_random        // RANDOM
-
-    // @ Description
-    // Training character id is really the order they are displayed in
-    // constant names are loosely based on the debug names for characters
     scope id {
         // Here we use an index logic to avoid having to type all IDs manually
         evaluate INDEX(0);
@@ -3365,228 +3976,6 @@ scope Training {
         register_character_id(NCRASH);
     }
 
-    entry_id_to_char_id:
-    db Character.id.MARIO
-    db Character.id.FOX
-    db Character.id.DK
-    db Character.id.SAMUS
-    db Character.id.LUIGI
-    db Character.id.LINK
-    db Character.id.YOSHI
-    db Character.id.CAPTAIN
-    db Character.id.KIRBY
-    db Character.id.PIKACHU
-    db Character.id.JIGGLYPUFF
-    db Character.id.NESS
-
-    db Character.id.FALCO
-    db Character.id.GND
-    db Character.id.YLINK
-    db Character.id.DRM
-    db Character.id.WARIO
-    db Character.id.BOWSER
-    db Character.id.WOLF
-    db Character.id.CONKER
-    db Character.id.MTWO
-    db Character.id.MARTH
-    db Character.id.SONIC
-    db Character.id.SHEIK
-    db Character.id.MARINA
-    db Character.id.DEDEDE
-    db Character.id.GOEMON
-    db Character.id.BANJO
-    db Character.id.PEACH
-    db Character.id.CRASH
-
-    db Character.id.JMARIO
-    db Character.id.JFOX
-    db Character.id.JDK
-    db Character.id.JSAMUS
-    db Character.id.JLUIGI
-    db Character.id.JLINK
-    db Character.id.JYOSHI
-    db Character.id.JFALCON
-    db Character.id.JKIRBY
-    db Character.id.JPIKA
-    db Character.id.JPUFF
-    db Character.id.JNESS
-
-    db Character.id.ESAMUS
-    db Character.id.ELINK
-    db Character.id.EPIKA
-    db Character.id.EPUFF
-
-    db Character.id.DSAMUS
-    db Character.id.LUCAS
-    db Character.id.PEPPY
-    db Character.id.SLIPPY
-    db Character.id.ROY
-    db Character.id.DRL
-    db Character.id.LANKY
-    db Character.id.DRAGONKING
-    db Character.id.EBI
-    db Character.id.PIANO
-
-    db Character.id.METAL
-    db Character.id.MLUIGI
-    db Character.id.GDONKEY
-    db Character.id.GBOWSER
-    db Character.id.SSONIC
-
-    db Character.id.SANDBAG
-    db Character.id.NMARIO
-    db Character.id.NFOX
-    db Character.id.NDONKEY
-    db Character.id.NSAMUS
-    db Character.id.NLUIGI
-    db Character.id.NLINK
-    db Character.id.NYOSHI
-    db Character.id.NCAPTAIN
-    db Character.id.NKIRBY
-    db Character.id.NPIKACHU
-    db Character.id.NJIGGLY
-    db Character.id.NNESS
-    db Character.id.NFALCO
-    db Character.id.NGND
-    db Character.id.NYLINK
-    db Character.id.NDRM
-    db Character.id.NWARIO
-    db Character.id.NDSAMUS
-    db Character.id.NLUCAS
-    db Character.id.NBOWSER
-    db Character.id.NWOLF
-    db Character.id.NCONKER
-    db Character.id.NMTWO
-    db Character.id.NMARTH
-    db Character.id.NSONIC
-    db Character.id.NSHEIK
-    db Character.id.NMARINA
-    db Character.id.NDEDEDE
-    db Character.id.NGOEMON
-    db Character.id.NBANJO
-    db Character.id.NPEACH
-    db Character.id.NCRASH
-
-    db Character.id.PLACEHOLDER // Random
-
-    char_id_to_entry_id:
-    db id.MARIO
-    db id.FOX
-    db id.DK
-    db id.SAMUS
-    db id.LUIGI
-    db id.LINK
-    db id.YOSHI
-    db id.CAPTAIN
-    db id.KIRBY
-    db id.PIKACHU
-    db id.JIGGLYPUFF
-    db id.NESS
-    db Character.id.BOSS         // Not used
-    db id.METAL
-    db id.NMARIO
-    db id.NFOX
-    db id.NDONKEY
-    db id.NSAMUS
-    db id.NLUIGI
-    db id.NLINK
-    db id.NYOSHI
-    db id.NCAPTAIN
-    db id.NKIRBY
-    db id.NPIKACHU
-    db id.NJIGGLY
-    db id.NNESS
-    db id.GDONKEY
-    db char_id_to_entry_id - entry_id_to_char_id - 1 // Random (always last)
-    db Character.id.NONE         // Not used
-    db id.FALCO
-    db id.GND
-    db id.YLINK
-    db id.DRM
-    db id.WARIO
-    db id.DSAMUS
-    db id.ELINK
-    db id.JSAMUS
-    db id.JNESS
-    db id.LUCAS
-    db id.JLINK
-    db id.JFALCON
-    db id.JFOX
-    db id.JMARIO
-    db id.JLUIGI
-    db id.JDK
-    db id.EPIKA
-    db id.JPUFF
-    db id.EPUFF
-    db id.JKIRBY
-    db id.JYOSHI
-    db id.JPIKA
-    db id.ESAMUS
-    db id.BOWSER
-    db id.GBOWSER
-    db id.PIANO
-    db id.WOLF
-    db id.CONKER
-    db id.MTWO
-    db id.MARTH
-    db id.SONIC
-    db id.SANDBAG
-    db id.SSONIC
-    db id.SHEIK
-    db id.MARINA
-    db id.DEDEDE
-    db id.GOEMON
-    db id.PEPPY
-    db id.SLIPPY
-    db id.BANJO
-    db id.MLUIGI
-    db id.EBI
-    db id.DRAGONKING
-    db id.CRASH
-    db id.PEACH
-    db id.ROY
-    db id.DRL
-    db id.LANKY
-    // ADD NEW CHARACTERS Here
-
-    // REMIX POLYGONS
-    db id.NWARIO
-    db id.NLUCAS
-    db id.NBOWSER
-    db id.NWOLF
-    db id.NDRM
-    db id.NSONIC
-    db id.NSHEIK
-    db id.NMARINA
-    db id.NFALCO
-    db id.NGND
-    db id.NDSAMUS
-    db id.NMARTH
-    db id.NMTWO
-    db id.NDEDEDE
-    db id.NYLINK
-    db id.NGOEMON
-    db id.NCONKER
-    db id.NBANJO
-    db id.NPEACH
-    db id.NCRASH
-
-    // @ Description
-    // Spawn Position Strings
-    spawn_1:; db "Port 1", 0x00
-    spawn_2:; db "Port 2", 0x00
-    spawn_3:; db "Port 3", 0x00
-    spawn_4:; db "Port 4", 0x00
-    spawn_5:; db "Custom", 0x00
-    OS.align(4)
-
-    string_table_spawn:
-    dw spawn_1
-    dw spawn_2
-    dw spawn_3
-    dw spawn_4
-    dw spawn_5
-
     // @ Description
     // macro to call set_custom_spawn.
     macro set_custom_spawn(player) {
@@ -3638,7 +4027,7 @@ scope Training {
 
         lw      v0, 0x000C(sp)              // menu item
         lw      v0, 0x0024(v0)              // v0 = player (p1 = 0, p4 = 3)
-        li      a1, struct.table
+        li      a1, K76RecoveredState.training_port_table
         sll     v0, v0, 0x0002              // v0 = offset to struct.port_{player}
         addu    a1, a1, v0                  // a1 = address of struct.port_{player}
         lw      a1, 0x0000(a1)              // a1 = struct.port_{player}
@@ -3663,7 +4052,7 @@ scope Training {
         define spawn_func(Training.spawn_func_{player}_)
         define percent(Training.struct.port_{player}.percent)
 
-        Menu.entry("Character:", Menu.type.INT, 0, 0, char_id_to_entry_id - entry_id_to_char_id - 2, OS.NULL, OS.NULL, string_table_char, {character}, entry_costume_p{player})
+        Menu.entry("Character:", Menu.type.INT, 0, 0, char_id_to_entry_id - entry_id_to_char_id - 1, OS.NULL, OS.NULL, string_table_char, {character}, entry_costume_p{player})
         entry_costume_p{player}:; Menu.entry("Costume:", Menu.type.INT, 0, 0, 5, OS.NULL, OS.NULL, OS.NULL, {costume}, entry_type_p{player})
         entry_type_p{player}:; Menu.entry("Type:", Menu.type.INT, 2, 0, 2, OS.NULL, OS.NULL, string_table_type, {type}, entry_spawn_p{player})
         entry_spawn_p{player}:; Menu.entry("Spawn:", Menu.type.INT, 0, 0, 4, OS.NULL, OS.NULL, string_table_spawn, {spawn_id}, entry_set_custom_spawn_p{player})
@@ -3932,6 +4321,7 @@ scope Training {
 
     hold_A_rect_width:
     dw 0
+
 
 }
 

@@ -1875,14 +1875,19 @@ scope TwelveCharBattle {
         OS.patch_end()
 
         _vs:
-        li      t4, VsRemixMenu.vs_mode_flag
-        lw      t4, 0x0000(t4)              // t4 = vs_mode_flag
+        // K76 uses the mode word and the adjacent Tag Tug selector.
+        lui     t6, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw      t4, VsRemixMenu.vs_mode_flag & 0xFFFF(t6)
+        lw      t6, VsRemixMenu.tag_tug_flag & 0xFFFF(t6)
+        sltu    t6, r0, t6
+        subu    t6, r0, t6
+        andi    t6, t6, 0x1570              // Tag Tug title offset XOR Tag Team title offset
         lli     t5, VsRemixMenu.mode.TWELVE_CB
         beql    t4, t5, _end_vs             // if 12cb mode, use custom image
         lli     t9, 0x2048                  // t9 = offset to "12-Char. Battle" image
         lli     t5, VsRemixMenu.mode.TAG_TEAM
         beql    t4, t5, _end_vs             // if Tag Team mode, use custom image
-        lli     t9, 0x2738                  // t9 = offset to "Tag Team" image
+        xori    t9, t6, 0x2738              // Tag Team or Tag Tug title offset
         lli     t5, VsRemixMenu.mode.KOTH
         beql    t4, t5, _end_vs             // if King of the Hill mode, use custom image
         lli     t9, 0x29A8                  // t9 = offset to "King of the Hill" image
@@ -1902,10 +1907,7 @@ scope TwelveCharBattle {
         addiu   t4, r0, 0x0001              // original line 2
 
         _results:
-        li      t1, VsRemixMenu.vs_mode_flag
-        lw      t1, 0x0000(t1)              // t1 = vs_mode_flag
-        beqz    t1, _end_results            // if default mode, use normal image
-        nop                                 // otherwise, use custom image
+        OS.read_word(VsRemixMenu.vs_mode_flag, t1)
 
         lli     t5, VsRemixMenu.mode.TWELVE_CB
         beql    t1, t5, _12cb_results       // if 12cb mode, use custom image
@@ -2538,7 +2540,7 @@ scope TwelveCharBattle {
         bne     at, v0, _update_panel       // if a valid character is selected, update panel
         nop                                 // otherwise we'll get a random one
         or      s0, r0, t3                  // s0 = CSS player struct
-        jal     CharacterSelect.get_random_char_id_
+        jal     K76NativeMatchHistory.br_random_retry_entry // K76 recovered call target
         lw      s1, 0x0008(sp)              // s1 = panel index
 
         _update_panel:
@@ -4026,7 +4028,7 @@ scope TwelveCharBattle {
 
         li      t5, config.p1.best_character
         lh      t6, 0x0000(t5)              // t6 = p1's best character_id
-        li      t3, Training.char_id_to_entry_id
+        li      t3, Training.roster_char_id_to_entry_id // K76 recovered table owner
         addu    t3, t3, t6                  // t3 = address of entry_id in Training.string_table_char
         lbu     t3, 0x0000(t3)              // t3 = entry_id in Training.string_table_char
         sll     t3, t3, 0x0002              // t3 = offset to character string pointer
@@ -4037,7 +4039,7 @@ scope TwelveCharBattle {
 
         li      t5, config.p2.best_character
         lh      t6, 0x0000(t5)              // t6 = p2's best character_id
-        li      t3, Training.char_id_to_entry_id
+        li      t3, Training.roster_char_id_to_entry_id // K76 recovered table owner
         addu    t3, t3, t6                  // t3 = address of entry_id in Training.string_table_char
         lbu     t3, 0x0000(t3)              // t3 = entry_id in Training.string_table_char
         sll     t3, t3, 0x0002              // t3 = offset to character string pointer
@@ -4251,16 +4253,16 @@ scope TwelveCharBattle {
         lw      t1, 0x0000(t0)              // t1 = id_table
         addu    t1, t1, t4                  // t1 = address of character_id to update
         lbu     t5, 0x0000(t1)              // t5 = character_id
-        li      t7, Training.char_id_to_entry_id
+        li      t7, Training.roster_char_id_to_entry_id // K76 recovered table owner
         addu    t7, t7, t5                  // t7 = address of entry_id
         lbu     t7, 0x0000(t7)              // t7 = entry_id
         addu    t7, t7, t3                  // t6 = updated entry_id
         // adjust to be within bounds of table
-        lli     t6, Training.char_id_to_entry_id - Training.entry_id_to_char_id
+        lli t6, 96
         beql    t7, t6, pc() + 8            // if outside upper bound of table, set to 0
         lli     t7, 0x0000                  // t7 = first entry
         bltzl   t7, pc() + 8                // if outside lower bound of table, set to max
-        lli     t7, Training.char_id_to_entry_id - Training.entry_id_to_char_id - 1
+        lli t7, 95
 
         li      t6, Training.entry_id_to_char_id
         addu    t6, t6, t7                  // t6 = address of updated_character_id
@@ -4485,7 +4487,7 @@ scope TwelveCharBattle {
         li      t0, Toggles.entry_variant_random
         lw      t0, 0x0004(t0)              // t0 = random select (0 = DEFAULT, 1 = BONUS, 2 = ALL VARIANTS, 3 = VANILLA)
         lli     t2, 0x0002                  // t2 = 'ALL'
-        beq     t0, t2, _end                // if random select with variants is 'ALL', then skip variant checks
+        beq     t0, t2, _check_recent_randoms // K76 all-variant picks still use recent history
         lli     t2, 0x0003                  // t2 = 'VANILLA'
         bne     t0, t2, _check_variants     // branch if 'DEFAULT' or 'BONUS'
         slti    t2, v0, Character.id.NESS + 1  // t2 = 1 if v0 = Vanilla character ID
@@ -5356,9 +5358,9 @@ scope TwelveCharBattle {
         lb      t4, 0x002B(v0)              // original line 1
         OS.patch_end()
 
-        addiu   t5, t4, 0xFFFF              // original line 2
-
-        addiu   sp, sp,-0x0030              // allocate stack space
+        j       DKStockSafeBridge.counter_adapter_ // existing K76 stock counter entry
+        addiu   sp, sp,-0x0030              // allocate stack space (delay slot)
+        stock_counter_save_registers:
         sw      ra, 0x0004(sp)              // save registers
         sw      t0, 0x0008(sp)              // ~
         sw      t1, 0x000C(sp)              // ~
@@ -5450,5 +5452,6 @@ scope TwelveCharBattle {
     dw 0
 
 }
+
 
 } // __TWELVE_CHAR_BATTLE__

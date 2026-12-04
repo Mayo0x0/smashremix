@@ -366,7 +366,7 @@ scope DragonKingHUD {
     // This hides series logos for Dragon King HUD
     scope hide_series_logo_: {
         OS.patch_start(0x8AD0C, 0x8010F50C)
-        jal     hide_series_logo_
+        jal     K76NativeHudCamera.br_stockhead_zero_gate_ // K76 recovered call target
         lh      t2, 0x0014(v0)              // original line 1 - t2 = image width
         OS.patch_end()
 
@@ -758,5 +758,6 @@ scope DragonKingHUD {
     }
 
 }
+
 
 } // __DRAGON_KING_HUD__

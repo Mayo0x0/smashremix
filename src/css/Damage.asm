@@ -58,8 +58,10 @@ scope char_init_: {
     // v1 holds player struct
     // 0x800D86B4 is ra for char load (as opposed to respawn)
 
-    bnez    t7, _end                    // if damage is already non-zero, skip! (Sudden Death fix)
-    li      t4, Global.current_screen   // ~
+    j K76NativeMatchHistory.private_match_status_1p_gate_
+    lui     t4, (Global.current_screen >> 16) // original first word of li
+    initial_damage_read_current_screen:
+    ori     t4, t4, (Global.current_screen & 0xFFFF) // original second word of li
     lbu     t4, 0x0000(t4)              // t0 = screen_id
     ori     t3, r0, Global.screen.VS_BATTLE
     beq     t4, t3, _check_respawn      // if screen_id == vs battle, apply custom damage
@@ -80,14 +82,16 @@ scope char_init_: {
     bne     t4, t3, _end                // skip if respawning
     lbu     t4, 0x000D(v1)              // t4 = port
 
-    li      t3, state_table
+    j K76PrivateFighterHistory.private_command_and_ai_port_hooks_
+    lui t3, (CharacterSelectDebugMenu.Damage.state_table >> 16)
+    initial_damage_read_port_setting:
     sll     t4, t4, 0x0002              // t4 = offset to player's initial damage
     addu    t3, t3, t4                  // t3 = address of player's initial damage
     lw      t7, 0x0000(t3)              // t7 = player's initial damage
 
     _end:
-    jr      ra
-    lw      a2, 0x09C8(v1)              // original line 2
+    j K76NativeMatchHistory.p5_match_record_update_dispatch_
+    nop
 }
 
 // @ Description

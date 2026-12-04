@@ -479,6 +479,7 @@ scope GFXRoutine {
         // @ Description
         // This allows us to set the players gfx routine similar to how super star item overrides it.
         override_table:
+        mushroom_spawn_counter_storage: // K76 live storage in the existing native allocation
         dw 0, 0, 0, 0
 
         // @ Description
@@ -491,11 +492,12 @@ scope GFXRoutine {
             OS.patch_end()
 
             define _table(override_table)
-            OS.lui_table({_table}, at)      // v0 = first half of table address
-            lbu     t1, 0x000D(a3)          // t1 = port
+            j K76PrivateFighterHistory.private_port_command_guard_
+            lui at, (((CharEnvColor.gfx_port_override_storage) + 0x8000) >> 16)
+            gfx_lookup_native_port_override:
             sll     t1, t1, 0x0002          // t1 = offset to player entry
             addu    at, at, t1              // at = offset of player
-            OS.table_read_word({_table}, at, a1) // v0 = players entry in table
+            lw a1, CharEnvColor.gfx_port_override_storage & 0xFFFF(at) // CharEnvColor.gfx_port_override_storage
             beqz    a1, _end                // end if no override value
             nop
 
@@ -522,11 +524,11 @@ scope GFXRoutine {
             addiu   sp, sp, -0x0030         // allocate stack space
             sw      ra, 0x0004(sp)          // ~
 
-            li      t8, override_table      // t8 = array to clear
-            sw      r0, 0x0000(t8)          // clear ptrs
-            sw      r0, 0x0004(t8)          // ~
-            sw      r0, 0x0008(t8)          // ~
-            sw      r0, 0x000C(t8)          // ~
+            li      t8, CharEnvColor.gfx_port_override_storage // t8 = array to clear
+            sd r0, 0x0000(t8) // clear ports 1 and 2
+            sd r0, 0x0008(t8) // clear ports 3 and 4
+            sw r0, 0x0010(t8) // clear port 5
+            nop
 
             lw      ra, 0x0004(sp)          // restore ra
             jr      ra
@@ -534,4 +536,5 @@ scope GFXRoutine {
         }
     }
 }
+
 }

@@ -67,6 +67,11 @@ scope TimedStock {
         beq     t6, t7, _time               // branch if Time mode
         nop
 
+        // Existing Tag Tug score override.
+        lui t7, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t7, VsRemixMenu.tag_tug_flag & 0xFFFF(t7)
+        bnez t7, _tug_of_war
+        nop
         _stock:
         OS.read_word(VsRemixMenu.vs_mode_flag, t6) // t6 = vs_mode_flag
         lli     t7, VsRemixMenu.mode.TUG_OF_WAR
@@ -233,5 +238,6 @@ scope TimedStock {
         nop
     }
 }
+
 
 } // __TIMED_STOCK__

@@ -203,6 +203,8 @@ scope VanillaLv10Attacks: {
         AI.add_attack_behaviour(FSMASH, 16, 316, 1080, 314, 507)
         AI.add_custom_attack_behaviour(AI.ROUTINE.SMASH_DOWN, 19, -580, 0, -70, 220) // back hit
         AI.add_attack_behaviour(NSPG, 42, 249, 983, 163, 380)
+        // Existing K76 Raptor Boost attack record.
+        AI.add_custom_attack_behaviour(66, 8, 650, 1650, -100, 450)
         AI.add_attack_behaviour(USPG, 13, -494, 494, 199, 349) // first frame
         AI.add_attack_behaviour(USPG, 20, -466, 466, 223+100, 1020) // decreasing upwards range so he does it less often
         AI.add_custom_attack_behaviour(AI.ROUTINE.DASH_ATTACK, 7, 373, 1213, 219, 351)
@@ -542,4 +544,6 @@ scope VanillaLv10Attacks: {
         dw KIRBY
         OS.patch_end()
     }
+
+
 }

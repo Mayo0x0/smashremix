@@ -1195,9 +1195,9 @@ scope NessShared {
 		addiu   a0, r0, MAX_TIME
 		bgt     at, a0, _normal			// crank stick upwards if above max time
 		nop
-        li		at, pk_thunder_target_coords
+        li		at, K76RecoveredState.pk_thunder_target_coords
         lbu     a0, 0x000D(s0)          // a0 = port
-        sll     a0, a0, 0x0002          // a0 = offset to player entry
+        sll a0, a0, 3 // each target contains two coordinates
         addu    at, at, a0              // a0 = coords entry
 
 		lwc1	f6, 0x001C(t3)			// f6 = player.x
@@ -1250,9 +1250,9 @@ scope NessShared {
 		OS.patch_end()
 
 		// v0 = player struct
-		li		at, pk_thunder_target_coords
+		li		at, K76RecoveredState.pk_thunder_target_coords
         lbu     a1, 0x000D(v0)              // a1 = port
-        sll     a1, a1, 0x0002              // a1 = offset to player entry
+        sll a1, a1, 3 // each target contains two coordinates
         addu    at, at, a1                  // a0 = coords entry
 
 		lw      a0, 0x0074(a0)				// a0 = player position struct
@@ -1425,4 +1425,5 @@ scope NessShared {
     dw recovery_logic; OS.patch_end()
     Character.table_patch_start(recovery_logic, Character.id.LUCAS, 0x4)
     dw recovery_logic; OS.patch_end()
+
 }

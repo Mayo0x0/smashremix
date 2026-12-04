@@ -63,7 +63,7 @@ scope pickup_pwing: {
 
     OS.save_registers()
     // check if player already has a Pwing
-    li      t0, players_with_pwing
+    li      t0, CharEnvColor.pwing_player_objects
     lbu     t1, 0x000D(a0)              // t1 = port
     sll     t2, t1, 0x0002              // t2 = offset to player entry
     addu    t0, t0, t2                  // t0 = address of players pwing
@@ -72,7 +72,7 @@ scope pickup_pwing: {
     sw      t0, 0x0020(sp)              // save address of players pwing
 
     // setup pwing
-    li      at, GFXRoutine.port_override.override_table // load override table for gfx routines
+    li      at, CharEnvColor.gfx_port_override_storage // load override table for gfx routines
     addu    t2, at, t2                  // get address of player entry in gfx override table
     addiu   t7, r0, GFX_ROUTINE
     sw      t7, 0x0000(t2)              // save pwing gfx routine in override table
@@ -124,7 +124,7 @@ scope handle_active_pwing_: {
     lw      a1, 0x0040(a0)          // a1 = item owner struct
 
     lbu     t1, 0x000D(a1)          // t1 = port
-    li      t0, pwing_jump_flag     // pwing_jump_flag
+    li      t0, Size.pwing_jump_flags // pwing_jump_flag
     addu    t0, t0, t1              // t0 = address of pwing jump flag for this player
 
     lw      v0, 0x0024(a1)          // v0 = players current action
@@ -357,12 +357,12 @@ scope handle_active_pwing_: {
 
     // remove player gfx, based on star
     _destroy_branch_1:
-    li      at, players_with_pwing
+    li      at, CharEnvColor.pwing_player_objects
     lbu     t1, 0x000D(a1)              // t1 = port
     sll     t2, t1, 0x0002              // t2 = offset to player entry
     addu    t0, at, t2                  // t0 = address of players gfx routine
     sw      r0, 0x0000(t0)
-    li      at, GFXRoutine.port_override.override_table
+    li      at, CharEnvColor.gfx_port_override_storage
     addu    t0, at, t2                  // t0 = address of players gfx routine
     addiu   at, r0, GFX_ROUTINE         // at = Pwing gfx routine index
     lw      t1, 0x0000(t0)              // t1 = current players override gfx routine
@@ -427,19 +427,20 @@ scope handle_active_pwing_: {
 // @ Description
 // Clears the pointers for Pwing users
 scope clear_active_pwings_: {
-    li      t8, players_with_pwing      // t8 = array to clear
-    sw      r0, 0x0000(t8)              // clear ptrs
-    sw      r0, 0x0004(t8)              // ~
-    sw      r0, 0x0008(t8)              // ~
-    sw      r0, 0x000C(t8)              // ~
-    li      t8, pwing_jump_flag         // t8 = array to clear
+    li      t8, CharEnvColor.pwing_player_objects // t8 = array to clear
+    sd r0, 0x0000(t8) // clear ports 1 and 2
+    sd r0, 0x0008(t8) // clear ports 3 and 4
+    sw r0, 0x0010(t8) // clear port 5
+    nop
+    li      t8, Size.pwing_jump_flags // t8 = array to clear
     jr      ra
-    sw      r0, 0x0000(t8)              // clear ptrs
+    sd r0, 0x0000(t8)
 }
 
 // @ Description
 // stores player struct
 players_with_pwing:
+mushroom_player_objects_storage: // K76 live storage in the existing native allocation
 dw 0, 0, 0, 0
 
 // @ Description

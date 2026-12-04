@@ -353,8 +353,8 @@ scope ComboMeter {
         beq     t1, a0, _check_frame_buffer       // if we've already set the starting hit to 1, skip synching color
         nop
         lw      t1, 0x080C(a1)                    // t1 = port attributed with hit, or 4 if unattributed
-        addiu   t2, r0, 0xFFFF                    // t2 = -1
-        bne     t2, t1, _sync_color_first_hit     // if (current hit attribution = -1) then use 4 (silver)
+        sltiu t2, t1, 5
+        bnez t2, _sync_color_first_hit
         nop                                       // ~
         lli     t1, 0x0004                        // t1 = 4 (silver)
         _sync_color_first_hit:
@@ -870,4 +870,5 @@ scope ComboMeter {
         addiu   v1, v1, 0x1580              // original line 2
     }
 } // ComboMeter
+
 } // __COMBO_METER__

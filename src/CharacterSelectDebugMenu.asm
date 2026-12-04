@@ -31,7 +31,7 @@ scope CharacterSelectDebugMenu {
 
         // Create a control object which runs the debug menu code every frame.
         Render.register_routine(update_debug_menu_)
-        li      a0, debug_control_object
+        li      a0, K76RecoveredState.css_debug_control_object
         sw      v0, 0x0000(a0)              // save control object reference for outside routine
         lw      a0, 0x0008(sp)              // a0 = offset in css_player_structs
         sw      a0, 0x0044(v0)              // save offset in css_player_structs
@@ -304,7 +304,34 @@ scope CharacterSelectDebugMenu {
         lui     t1, Render.DISPLAY_ORDER_DEFAULT
         sw      t1, 0x0000(t0)              // reset display order with default
 
-        OS.restore_registers()
+        jal DraftKingTitleCSSWrapper.entry_
+        lw      v0, 0x0008(sp)              // ~
+        lw      v1, 0x000C(sp)              // ~
+        lw      a0, 0x0010(sp)              // ~
+        lw      a1, 0x0014(sp)              // ~
+        lw      a2, 0x0018(sp)              // ~
+        lw      a3, 0x001C(sp)              // ~
+        lw      t0, 0x0020(sp)              // ~
+        lw      t1, 0x0024(sp)              // ~
+        lw      t2, 0x0028(sp)              // ~
+        lw      t3, 0x002C(sp)              // ~
+        lw      t4, 0x0030(sp)              // ~
+        lw      t5, 0x0034(sp)              // ~
+        lw      t6, 0x0038(sp)              // ~
+        lw      t7, 0x003C(sp)              // ~
+        lw      t8, 0x0040(sp)              // ~
+        lw      t9, 0x0044(sp)              // ~
+        lw      s0, 0x0048(sp)              // ~
+        lw      s1, 0x004C(sp)              // ~
+        lw      s2, 0x0050(sp)              // ~
+        lw      s3, 0x0054(sp)              // ~
+        lw      s4, 0x0058(sp)              // ~
+        lw      s5, 0x005C(sp)              // ~
+        lw      s6, 0x0060(sp)              // ~
+        lw      s7, 0x0064(sp)              // ~
+        lw      s8, 0x0068(sp)              // ~
+        lw      ra, 0x006C(sp)              // save registers
+        addiu   sp, sp, 0x0070              // deallocate stack space
 
         jr      ra
         nop
@@ -436,7 +463,7 @@ scope CharacterSelectDebugMenu {
         sw      t5, 0x0038(t0)              // save width
 
         _custom_portrait_indicators:
-        OS.read_word(debug_control_object, t5) // t5 = debug control object
+        OS.read_word(K76RecoveredState.css_debug_control_object, t5)
         lw      t4, 0x0040(a0)              // t4 = css panel struct
         lw      t3, 0x0080(t4)              // t3 = held token in vs
         bltzl   t3, pc() + 8                // if nothing held, just use port index
@@ -519,7 +546,7 @@ scope CharacterSelectDebugMenu {
         beqz    t0, _end                    // skip if no bonus scroll indicators object
         nop
         bnez    t4, _update_bonus_scroll_display // if 1P/Bonus, at is ok
-        OS.read_word(debug_control_object, t3) // t3 = debug control object (yes, delay slot)
+        OS.read_word(K76RecoveredState.css_debug_control_object, t3)
         lw      t4, 0x0040(a0)              // t4 = css panel struct
         lw      t2, 0x0080(t4)              // t2 = held token in vs
         lw      t1, 0x0014(t4)              // t1 = panel doors object, or 0 which means it's Training
@@ -567,7 +594,7 @@ scope CharacterSelectDebugMenu {
         lw      at, 0x0060(a0)              // at = first menu pointer
         bnez    at, _end                    // skip if menu pointer is already populated
         nop
-        li      t0, debug_control_object
+        li      t0, K76RecoveredState.css_debug_control_object
         lw      t0, 0x0000(t0)              // t0 = debug control object
         lw      at, 0x0048(t0)              // at = menu arrays
         lw      t1, 0x004C(a0)              // t1 = 1 if 1P/Bonus, 0 if not
@@ -586,14 +613,40 @@ scope CharacterSelectDebugMenu {
         lw      at, 0x0000(at)              // at = human menu array
 
         _get_max_pages:
-        lw      t0, -0x0004(at)             // t0 = number of menu items
-        beqz    t0, _get_current_page       // if no menu items, use 0 as number of pages
-        lli     t1, 0x0003                  // t1 = 3 (number of menu items per page)
-        divu    t0, t1                      // t0 = max page
-        mflo    t0                          // ~
-        mfhi    t1                          // t1 = 0 if menu items divisible by 3
-        beqzl   t1, _get_current_page       // if perfectly divisible, then adjust by 1 page
-        addiu   t0, t0, -0x0001             // t0 = max page
+        lw      t0, -0x0004(at)             // original item count
+        lw      t2, 0x0040(a0)              // CSS panel struct
+        lw      t2, 0x0048(t2)              // selected character
+        lw      t4, 0x0054(a0)              // port index
+        sll     t4, t4, 7                   // 128-byte scratch per port
+        li      t3, K76CSSDebugScratch.menu_scratch
+        addu    t3, t3, t4
+        or      t5, t3, r0
+        sltiu   t4, t2, 12
+        beqz    t4, _append_common_items
+        nop
+        sll     t1, t2, 2
+        addu    t1, at, t1
+        lw      t1, 0x0000(t1)
+        sw      t1, 0x0000(t5)
+        addiu   t5, t5, 4
+        _append_common_items:
+        addiu   t1, at, 0x30
+        _copy_common_item:
+        lw      t6, 0x0000(t1)
+        sw      t6, 0x0000(t5)
+        addiu   t1, t1, 4
+        bnez    t6, _copy_common_item
+        addiu   t5, t5, 4
+        or      at, t3, r0
+        addiu   t0, t0, -12
+        addu    t0, t0, t4
+        beqz    t0, _get_current_page
+        lli     t1, 3
+        divu    t0, t1
+        mflo    t0
+        mfhi    t1
+        beqzl   t1, _get_current_page
+        addiu   t0, t0, -1
 
         _get_current_page:
         sw      t0, 0x0084(a0)              // save max pages
@@ -1364,7 +1417,7 @@ scope CharacterSelectDebugMenu {
         addiu   sp, sp, 0x0030              // deallocate stack space
 
         _common:
-        li      t0, debug_control_object
+        li      t0, K76RecoveredState.css_debug_control_object
         lw      t0, 0x0000(t0)              // t0 = debug control object
 
         addiu   sp, sp,-0x0030              // allocate stack space
@@ -1641,7 +1694,7 @@ scope CharacterSelectDebugMenu {
         sw      at, 0x0004(sp)              // set new ra
 
         // update all menu items to default values
-        li      at, debug_control_object
+        li      at, K76RecoveredState.css_debug_control_object
         lw      at, 0x0000(at)              // at = debug control object
         lw      at, 0x0048(at)              // at = menu array
         lw      t0, 0x0000(at)              // t0 = human menu array
@@ -1723,7 +1776,7 @@ scope CharacterSelectDebugMenu {
         addiu   t3, t3, 0x0004              // t3 = next menu item pointer
 
         _set_high_scores_flag:
-        li      t0, debug_control_object
+        li      t0, K76RecoveredState.css_debug_control_object
         lw      t0, 0x0000(t0)              // t0 = debug control object
         lw      a0, 0x0044(t0)              // a0 = offset in css_player_structs = 4 for 1P, >=0xC for Bonus
         sltiu   t0, a0, 0x000C              // t0 = 0 if Bonus
@@ -2109,7 +2162,7 @@ scope CharacterSelectDebugMenu {
 
         // a1 - port index
 
-        li      t6, debug_control_object
+        li      t6, K76RecoveredState.css_debug_control_object
         lw      t6, 0x0000(t6)              // t6 = debug control object
         sll     t7, a1, 0x0002              // t7 = port index * 4
         addu    t6, t6, t7                  // t6 = debug control object, adjusted for port
@@ -2160,7 +2213,7 @@ scope CharacterSelectDebugMenu {
         lw      a1, 0x006C(sp)              // a1 = port index
 
         _common:
-        li      t6, debug_control_object
+        li      t6, K76RecoveredState.css_debug_control_object
         lw      t6, 0x0000(t6)              // t6 = debug control object
         beqz    t6, _end                    // if debug control object is not initialized, skip (can happen in training)
         sll     t7, a1, 0x0002              // t7 = port index * 4
@@ -2202,7 +2255,7 @@ scope CharacterSelectDebugMenu {
         // a0 - series logo and name object
         // a1 - port index
 
-        li      t6, debug_control_object
+        li      t6, K76RecoveredState.css_debug_control_object
         lw      t6, 0x0000(t6)              // t6 = debug control object
         beqz    t6, _end                    // if debug control object is not initialized, skip (can happen in training)
         sll     t5, a1, 0x0002              // t5 = port index * 4
@@ -2276,7 +2329,7 @@ scope CharacterSelectDebugMenu {
         addiu   t5, r0, -0x0001             // t5 = -1 (render on)
         sw      t5, 0x0038(a0)              // turn on
 
-        li      t5, debug_control_object
+        li      t5, K76RecoveredState.css_debug_control_object
         lw      t5, 0x0000(t5)              // t5 = debug control object
         beqz    t5, _end                    // if debug control object is not initialized, skip (can happen in training)
         sll     t7, t0, 0x0002              // t7 = port index * 4
@@ -2317,7 +2370,7 @@ scope CharacterSelectDebugMenu {
         jal     Knockback.clear_settings_for_1p_
         lw      a0, 0x000C(sp)              // a0 = human port
 
-        jal     Shield.clear_settings_for_1p_
+        jal     K76PrivateFighterHistory.clear_private_port_word_ // K76 recovered call target
         lw      a0, 0x000C(sp)              // a0 = human port
 
         jal     Handicap.clear_settings_for_1p_
@@ -2370,7 +2423,7 @@ scope CharacterSelectDebugMenu {
         sw      t2, 0x000C(sp)              // ~
 
         lli     v0, OS.TRUE                 // v0 = true: high scores enabled
-        li      t0, debug_control_object
+        li      t0, K76RecoveredState.css_debug_control_object
         lw      t0, 0x0000(t0)              // t0 = debug control object
         lw      t0, 0x0048(t0)              // t0 = menu arrays
         lw      t0, 0x0000(t0)              // t0 = human menu array
@@ -2435,12 +2488,12 @@ scope CharacterSelectDebugMenu {
     // 0x0000 - human array
     // 0x0004 - CPU array
     menu_arrays:
-    dw menu_array_vs,       menu_array_vs_cpu
-    dw menu_array_1p,       0
-    dw menu_array_training, menu_array_training_cpu
-    dw menu_array_bonus,    0
-    dw menu_array_bonus,    0
-    dw menu_array_allstar,  0
+    dw K76CSSDebugMenu.vs_human_items, K76CSSDebugMenu.vs_cpu_items
+    dw K76CSSDebugMenu.one_player_items, 0
+    dw K76CSSDebugMenu.training_human_items, K76CSSDebugMenu.training_cpu_items
+    dw K76CSSDebugMenu.bonus_items, 0
+    dw K76CSSDebugMenu.bonus_items, 0
+    dw K76CSSDebugMenu.allstar_items, 0
 
     // @ Description
     // Variables used for tracking counts
@@ -2716,30 +2769,564 @@ scope CharacterSelectDebugMenu {
         include "css/PoisonDmg.asm"
     }
 
-    // Add Menu Items
-    add_menu_item(Shield)
-    add_menu_item(PlayerTag)
-    add_menu_item(Visibility)
-    add_menu_item(Skeleton)
-    add_menu_item(ModelDisplay)
-    add_menu_item(InputDisplay)
-    add_menu_item(Size)
-    add_menu_item(StockMode)
-    add_menu_item(Knockback)
-    add_menu_item(InputDelay)
-    add_menu_item(Handicap)
-    add_menu_item(StartWith)
-    add_menu_item(TauntItem)
-    add_menu_item(TauntButton)
-    add_menu_item(KirbyHat)
-    add_menu_item(DpadFunctions)
-    add_menu_item(DpadControl)
-    add_menu_item(Damage)
-    add_menu_item(PoisonDmg)
-    add_menu_item(Practice_1P)
-
-    // Write Menu Items
-    write_menu_items()
+    // Legacy descriptor symbol aliases; K76 emits the actual descriptors once.
+    constant menu_item_0_label(K76CSSDebugMenu.mario_strings + 0x0)
+    constant menu_item_0(K76CSSDebugMenu.mario_strings + 0x8)
+    constant menu_item_1_label(K76CSSDebugMenu.mario_strings + 0x28)
+    constant menu_item_1(K76CSSDebugMenu.mario_strings + 0x34)
+    constant menu_item_2_label(K76CSSDebugMenu.mario_strings + 0x54)
+    constant menu_item_2(K76CSSDebugMenu.mario_strings + 0x60)
+    constant menu_item_3_label(K76CSSDebugMenu.mario_strings + 0x80)
+    constant menu_item_3(K76CSSDebugMenu.mario_strings + 0x8C)
+    constant menu_item_4_label(K76CSSDebugMenu.mario_strings + 0xAC)
+    constant menu_item_4(K76CSSDebugMenu.mario_strings + 0xB4)
+    constant menu_item_5_label(K76CSSDebugMenu.mario_strings + 0xD4)
+    constant menu_item_5(K76CSSDebugMenu.mario_strings + 0xE0)
+    constant menu_item_6_label(K76CSSDebugMenu.mario_strings + 0x100)
+    constant menu_item_6(K76CSSDebugMenu.mario_strings + 0x108)
+    constant menu_item_7_label(K76CSSDebugMenu.mario_strings + 0x128)
+    constant menu_item_7(K76CSSDebugMenu.mario_strings + 0x130)
+    constant menu_item_8_label(K76CSSDebugMenu.mario_strings + 0x150)
+    constant menu_item_8(K76CSSDebugMenu.mario_strings + 0x15C)
+    constant menu_item_9_label(K76CSSDebugMenu.mario_strings + 0x17C)
+    constant menu_item_9(K76CSSDebugMenu.mario_strings + 0x184)
+    constant menu_item_10_label(K76CSSDebugMenu.mario_strings + 0x1A4)
+    constant menu_item_10(K76CSSDebugMenu.mario_strings + 0x1B0)
+    constant menu_item_11_label(K76CSSDebugMenu.mario_strings + 0x1D0)
+    constant menu_item_11(K76CSSDebugMenu.mario_strings + 0x1DC)
+    constant menu_item_12_label(K76CSSDebugMenu.mario_strings + 0x1FC)
+    constant menu_item_12(K76CSSDebugMenu.mario_strings + 0x208)
+    constant menu_item_13_label(K76CSSDebugMenu.mario_strings + 0x228)
+    constant menu_item_13(K76CSSDebugMenu.mario_strings + 0x234)
+    constant menu_item_14_label(K76CSSDebugMenu.mario_strings + 0x254)
+    constant menu_item_14(K76CSSDebugMenu.mario_strings + 0x260)
+    constant menu_item_15_label(K76CSSDebugMenu.mario_strings + 0x280)
+    constant menu_item_15(K76CSSDebugMenu.mario_strings + 0x28C)
+    constant menu_item_16_label(K76CSSDebugMenu.mario_strings + 0x2AC)
+    constant menu_item_16(K76CSSDebugMenu.mario_strings + 0x2B8)
+    constant menu_item_17_label(K76CSSDebugMenu.mario_strings + 0x2D8)
+    constant menu_item_17(K76CSSDebugMenu.mario_strings + 0x2E8)
+    constant menu_item_18_label(K76CSSDebugMenu.mario_strings + 0x308)
+    constant menu_item_18(K76CSSDebugMenu.mario_strings + 0x314)
+    constant menu_item_19_label(K76CSSDebugMenu.mario_strings + 0x334)
+    constant menu_item_19(K76CSSDebugMenu.mario_strings + 0x340)
+    constant menu_array_vs_info(K76CSSDebugMenu.mario_strings + 0x360)
+    constant menu_array_vs(K76CSSDebugMenu.mario_strings + 0x364)
+    constant menu_array_vs_cpu_info(K76CSSDebugMenu.mario_strings + 0x3B0)
+    constant menu_array_vs_cpu(K76CSSDebugMenu.mario_strings + 0x3B4)
+    constant menu_array_1p_info(K76CSSDebugMenu.mario_strings + 0x3F4)
+    constant menu_array_1p(K76CSSDebugMenu.mario_strings + 0x3F8)
+    constant menu_array_training_info(K76CSSDebugMenu.mario_strings + 0x444)
+    constant menu_array_training(K76CSSDebugMenu.mario_strings + 0x448)
+    constant menu_array_training_cpu_info(K76CSSDebugMenu.mario_strings + 0x488)
+    constant menu_array_training_cpu(K76CSSDebugMenu.mario_strings + 0x48C)
+    constant menu_array_bonus_info(K76CSSDebugMenu.mario_strings + 0x4C0)
+    constant menu_array_bonus(K76CSSDebugMenu.mario_strings + 0x4C4)
+    constant menu_array_allstar_info(K76CSSDebugMenu.mario_strings + 0x50C)
+    constant menu_array_allstar(K76CSSDebugMenu.mario_strings + 0x510)
 }
 
 } // __CHARACTER_SELECT_DEBUG_MENU__
+
+// K76 exact CSS menu reconstruction, using the native 0x20-byte descriptor schema.
+// Existing address anchors are temporary until upstream relocation reconciliation.
+scope K76CSSDebugMenu {
+    // Original 12 independent string tables, including their original alignment padding.
+    mario_strings:
+    dw mario_disabled, mario_enabled
+    mario_disabled:
+    String.insert("Disabled")
+    mario_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    fox_strings:
+    dw fox_disabled, fox_enabled
+    fox_disabled:
+    String.insert("Disabled")
+    fox_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    donkey_kong_strings:
+    dw donkey_kong_disabled, donkey_kong_enabled
+    donkey_kong_disabled:
+    String.insert("Disabled")
+    donkey_kong_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    samus_strings:
+    dw samus_disabled, samus_enabled
+    samus_disabled:
+    String.insert("Disabled")
+    samus_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    luigi_strings:
+    dw luigi_disabled, luigi_enabled
+    luigi_disabled:
+    String.insert("Disabled")
+    luigi_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    link_strings:
+    dw link_disabled, link_enabled
+    link_disabled:
+    String.insert("Disabled")
+    link_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    yoshi_strings:
+    dw yoshi_disabled, yoshi_enabled
+    yoshi_disabled:
+    String.insert("Disabled")
+    yoshi_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    captain_falcon_strings:
+    dw captain_falcon_disabled, captain_falcon_enabled
+    captain_falcon_disabled:
+    String.insert("Disabled")
+    captain_falcon_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    kirby_strings:
+    dw kirby_disabled, kirby_enabled
+    kirby_disabled:
+    String.insert("Disabled")
+    kirby_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    pikachu_strings:
+    dw pikachu_disabled, pikachu_enabled
+    pikachu_disabled:
+    String.insert("Disabled")
+    pikachu_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    jigglypuff_strings:
+    dw jigglypuff_disabled, jigglypuff_enabled
+    jigglypuff_disabled:
+    String.insert("Disabled")
+    jigglypuff_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+    ness_strings:
+    dw ness_disabled, ness_enabled
+    ness_disabled:
+    String.insert("Disabled")
+    ness_enabled:
+    String.insert("Enabled")
+    fill 16, 0 // original reserved words
+
+    mario_remix_label:
+    String.insert("Mario Remix")
+    mario_remix_item:
+    dw mario_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw mario_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.mario // per-port value array
+
+    fox_remix_label:
+    String.insert("Fox Remix")
+    fox_remix_item:
+    dw fox_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw fox_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.fox // per-port value array
+
+    donkey_kong_remix_label:
+    String.insert("Donkey Kong Remix")
+    donkey_kong_remix_item:
+    dw donkey_kong_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw donkey_kong_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.donkey_kong // per-port value array
+
+    samus_remix_label:
+    String.insert("Samus Remix")
+    samus_remix_item:
+    dw samus_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw samus_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.samus // per-port value array
+
+    luigi_remix_label:
+    String.insert("Luigi Remix")
+    luigi_remix_item:
+    dw luigi_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw luigi_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.luigi // per-port value array
+
+    link_remix_label:
+    String.insert("Link Remix")
+    link_remix_item:
+    dw link_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw link_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.link // per-port value array
+
+    yoshi_remix_label:
+    String.insert("Yoshi Remix")
+    yoshi_remix_item:
+    dw yoshi_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw yoshi_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.yoshi // per-port value array
+
+    captain_falcon_remix_label:
+    String.insert("Captain Falcon Remix")
+    captain_falcon_remix_item:
+    dw captain_falcon_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw captain_falcon_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.falcon // per-port value array
+
+    kirby_remix_label:
+    String.insert("Kirby Remix")
+    kirby_remix_item:
+    dw kirby_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw kirby_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.kirby // per-port value array
+
+    pikachu_remix_label:
+    String.insert("Pikachu Remix")
+    pikachu_remix_item:
+    dw pikachu_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw pikachu_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.pikachu // per-port value array
+
+    jigglypuff_remix_label:
+    String.insert("Jigglypuff Remix")
+    jigglypuff_remix_item:
+    dw jigglypuff_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw jigglypuff_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.jigglypuff // per-port value array
+
+    ness_remix_label:
+    String.insert("Ness Remix")
+    ness_remix_item:
+    dw ness_remix_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw ness_strings // string table
+    dw K76Original12MenuCallback.on_change_ // on-change callback
+    dw K76Original12State.ness // per-port value array
+
+    shield_label:
+    String.insert("Shield")
+    shield_item:
+    dw shield_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 17, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Shield.string_table // string table
+    dw 0 // on-change callback
+    dw K76RecoveredState.shield_css_state // external per-port value array
+
+    player_tag_label:
+    String.insert("Player Tag")
+    player_tag_item:
+    dw player_tag_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 20, 0 // min, max, default
+    dw CharacterSelectDebugMenu.PlayerTag.string_table // string table
+    dw 0 // on-change callback
+    dw PlayerTag.enable_for_port // external per-port value array
+
+    visibility_label:
+    String.insert("Visibility")
+    visibility_item:
+    dw visibility_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 3, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Visibility.string_table // string table
+    dw CharacterSelectDebugMenu.Visibility.onchange_handler // on-change callback
+    dw K76RecoveredState.env_css_state // external per-port value array
+
+    skeleton_label:
+    String.insert("Skeleton")
+    skeleton_item:
+    dw skeleton_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Skeleton.string_table // string table
+    dw 0 // on-change callback
+    dw Skeleton.enable_for_port // external per-port value array
+
+    model_label:
+    String.insert("Model")
+    model_item:
+    dw model_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 2, 0 // min, max, default
+    dw CharacterSelectDebugMenu.ModelDisplay.string_table // string table
+    dw CharacterSelectDebugMenu.ModelDisplay.onchange_handler // on-change callback
+    dw Costumes.model_display_for_port // external per-port value array
+
+    input_hud_label:
+    String.insert("Input HUD")
+    input_hud_item:
+    dw input_hud_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 2, 0 // min, max, default
+    dw CharacterSelectDebugMenu.InputDisplay.string_table // string table
+    dw 0 // on-change callback
+    dw InputDisplay.state_table // external per-port value array
+
+    size_label:
+    String.insert("Size")
+    size_item:
+    dw size_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 2, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Size.string_table // string table
+    dw CharacterSelectDebugMenu.Size.onchange_handler // on-change callback
+    dw K76RecoveredState.size_css_state // external per-port value array
+
+    stock_label:
+    String.insert("Stock")
+    stock_item:
+    dw stock_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 2, 0 // min, max, default
+    dw CharacterSelectDebugMenu.StockMode.string_table // string table
+    dw CharacterSelectDebugMenu.StockMode.onchange_handler // on-change callback
+    dw StockMode.stockmode_table // external per-port value array
+
+    knockback_label:
+    String.insert("Knockback")
+    knockback_item:
+    dw knockback_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 1, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Knockback.string_table // string table
+    dw 0 // on-change callback
+    dw Knockback.state_table // external per-port value array
+
+    delay_label:
+    String.insert("Delay")
+    delay_item:
+    dw delay_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 12, 0 // min, max, default
+    dw CharacterSelectDebugMenu.InputDelay.string_table // string table
+    dw 0 // on-change callback
+    dw InputDelay.delay_table // external per-port value array
+
+    handicap_label:
+    String.insert("Handicap")
+    handicap_item:
+    dw handicap_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 40, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Handicap.string_table // string table
+    dw 0 // on-change callback
+    dw GameEnd.is_salty_runback // external per-port value array
+
+    start_with_label:
+    String.insert("Start With")
+    start_with_item:
+    dw start_with_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 19, 0 // min, max, default
+    dw CharacterSelectDebugMenu.StartWith.string_table // string table
+    dw 0 // on-change callback
+    dw Item.start_with_item // external per-port value array
+
+    taunt_itm_label:
+    String.insert("Taunt Itm.")
+    taunt_itm_item:
+    dw taunt_itm_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 19, 0 // min, max, default
+    dw CharacterSelectDebugMenu.TauntItem.string_table // string table
+    dw 0 // on-change callback
+    dw K76RecoveredState.taunt_spawn_item // external per-port value array
+
+    taunt_btn_label:
+    String.insert("Taunt Btn.")
+    taunt_btn_item:
+    dw taunt_btn_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 8, 0 // min, max, default
+    dw CharacterSelectDebugMenu.TauntButton.string_table // string table
+    dw 0 // on-change callback
+    dw K76RecoveredState.taunt_mask // external per-port value array
+
+    kirby_hat_label:
+    String.insert("Kirby Hat")
+    kirby_hat_item:
+    dw kirby_hat_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 42, 0 // min, max, default
+    dw CharacterSelectDebugMenu.KirbyHat.string_table // string table
+    dw CharacterSelectDebugMenu.KirbyHat.onchange_handler // on-change callback
+    dw KirbyHats.spawn_with_hat // external per-port value array
+
+    dpad_map_label:
+    String.insert("Dpad map")
+    dpad_map_item:
+    dw dpad_map_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 3, 0 // min, max, default
+    dw CharacterSelectDebugMenu.DpadFunctions.string_table // string table
+    dw 0 // on-change callback
+    dw CharacterSelectDebugMenu.DpadFunctions.dpad_macro_table // external per-port value array
+
+    dpad_ctrl_label:
+    String.insert("Dpad ctrl")
+    dpad_ctrl_item:
+    dw dpad_ctrl_label
+    dh 0, 0 // value type, disables high scores
+    dw 0, 4, 0 // min, max, default
+    dw CharacterSelectDebugMenu.DpadControl.string_table // string table
+    dw 0 // on-change callback
+    dw CharacterSelectDebugMenu.DpadControl.dpad_controls_table // external per-port value array
+
+    initial_damage_label:
+    String.insert("Initial Damage")
+    initial_damage_item:
+    dw initial_damage_label
+    dh 2, 1 // value type, disables high scores
+    dw 0, 999, 0 // min, max, default
+    dw 0 // string table
+    dw CharacterSelectDebugMenu.Damage.onchange_handler // on-change callback
+    dw CharacterSelectDebugMenu.Damage.state_table // external per-port value array
+
+    poison_dmg_label:
+    String.insert("Poison Dmg")
+    poison_dmg_item:
+    dw poison_dmg_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 4, 0 // min, max, default
+    dw CharacterSelectDebugMenu.PoisonDmg.string_table // string table
+    dw 0 // on-change callback
+    dw CharacterSelectDebugMenu.PoisonDmg.state_table // external per-port value array
+
+    practice_label:
+    String.insert("Practice")
+    practice_item:
+    dw practice_label
+    dh 0, 1 // value type, disables high scores
+    dw 0, 11, 0 // min, max, default
+    dw CharacterSelectDebugMenu.Practice_1P.string_table // string table
+    dw 0 // on-change callback
+    dw Practice_1P.stage_table // external per-port value array
+
+    vs_human_count:
+    dw 30
+    vs_human_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, stock_item
+    dw knockback_item, delay_item, start_with_item, taunt_itm_item
+    dw taunt_btn_item, kirby_hat_item, dpad_map_item, dpad_ctrl_item
+    dw initial_damage_item, poison_dmg_item
+    dw 0 // terminator
+
+    vs_cpu_count:
+    dw 27
+    vs_cpu_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, stock_item
+    dw knockback_item, handicap_item, start_with_item, taunt_itm_item
+    dw kirby_hat_item, initial_damage_item, poison_dmg_item
+    dw 0 // terminator
+
+    one_player_count:
+    dw 30
+    one_player_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, knockback_item
+    dw delay_item, start_with_item, taunt_itm_item, taunt_btn_item
+    dw kirby_hat_item, dpad_map_item, dpad_ctrl_item, initial_damage_item
+    dw poison_dmg_item, practice_item
+    dw 0 // terminator
+
+    training_human_count:
+    dw 27
+    training_human_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, knockback_item
+    dw delay_item, start_with_item, taunt_itm_item, taunt_btn_item
+    dw kirby_hat_item, dpad_map_item, dpad_ctrl_item
+    dw 0 // terminator
+
+    training_cpu_count:
+    dw 24
+    training_cpu_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, knockback_item
+    dw handicap_item, start_with_item, taunt_itm_item, kirby_hat_item
+    dw 0 // terminator
+
+    bonus_count:
+    dw 29
+    bonus_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, knockback_item
+    dw delay_item, start_with_item, taunt_itm_item, taunt_btn_item
+    dw kirby_hat_item, dpad_map_item, dpad_ctrl_item, initial_damage_item
+    dw poison_dmg_item
+    dw 0 // terminator
+
+    allstar_count:
+    dw 28
+    allstar_items:
+    dw mario_remix_item, fox_remix_item, donkey_kong_remix_item, samus_remix_item
+    dw luigi_remix_item, link_remix_item, yoshi_remix_item, captain_falcon_remix_item
+    dw kirby_remix_item, pikachu_remix_item, jigglypuff_remix_item, ness_remix_item
+    dw shield_item, player_tag_item, visibility_item, skeleton_item
+    dw model_item, input_hud_item, size_item, knockback_item
+    dw delay_item, start_with_item, taunt_itm_item, taunt_btn_item
+    dw kirby_hat_item, dpad_map_item, dpad_ctrl_item, poison_dmg_item
+    dw 0 // terminator
+    if pc() - allstar_items != 0x74 {
+        error "K76 CSS debug menu extent changed"
+    }
+}
+
+// Existing Original 12 menu on-change callback, writes the descriptor default slot when a1 is zero.
+// Exact K76 placement retained pending native allocation reconciliation.
+// Existing implementation emitted in sequential recovered resident source.

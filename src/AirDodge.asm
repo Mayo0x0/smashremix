@@ -1,6 +1,7 @@
 
     // @ Description
     // Subroutines used by AirDodge.
+
     scope AirDodge {
         constant MAX_SPEED(0x42A0) // float 80.0
         constant DEFAULT_ANGLE(0x3FC90FDB) // float 1.570796 rads
@@ -67,7 +68,7 @@
             lbu     t0, 0x000D(v0)              // t0 = player port
             _return:
             OS.patch_end()
-            li      t1, air_dash_player_port_array // t1 = array
+            li      t1, K76RecoveredState.air_dash_player_port_array // t1 = array
             addu    t0, t1, t0                  // t0 = entry
             sb      r0, 0x0000(t0)              // set to 0
 
@@ -87,7 +88,7 @@
             _return:
             OS.patch_end()
 
-            li      t1, air_dash_player_port_array // t1 = array
+            li      t1, K76RecoveredState.air_dash_player_port_array // t1 = array
             addu    t0, t1, t0                  // t0 = entry
             sb      r0, 0x0000(t0)              // set to 0
 
@@ -166,7 +167,7 @@
 
             lw      t0, 0x0084(a0)
             lbu     t0, 0x000D(t0)              // t0 = port
-            li      t1, air_dash_player_port_array // t1 = array
+            li      t1, K76RecoveredState.air_dash_player_port_array // t1 = array
             addu    t0, t1, t0              // t0 = entry
             lb      t0, 0x0000(t0)
             bnez    t0, _end_2              // branch if can't air dash
@@ -270,7 +271,7 @@
 
             // write air dash boolean TRUE
             lbu     t0, 0x000D(s0)          // t0 = port
-            li      t1, air_dash_player_port_array // t1 = array
+            li      t1, K76RecoveredState.air_dash_player_port_array // t1 = array
             addu    t0, t1, t0              // t0 = entry
             addiu   at, r0, 1               // at = TRUE
             sb      at, 0x0000(t0)          // set flag as player did an air dash
@@ -324,7 +325,7 @@
 
             // write air dash boolean TRUE
             lbu     t0, 0x000D(s0)          // t0 = port
-            li      t1, air_dash_player_port_array // t1 = array
+            li      t1, K76RecoveredState.air_dash_player_port_array // t1 = array
             addu    t0, t1, t0              // t0 = entry
             addiu   at, r0, 1               // at = TRUE
             sb      at, 0x0000(t0)          // set flag as player did an air dash

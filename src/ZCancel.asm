@@ -10,6 +10,7 @@ include "Toggles.asm"
 
 // @ Description
 // Z Cancel stuff
+
 scope ZCancel {
 
     // @ Description
@@ -192,7 +193,7 @@ scope ZCancel {
 
         _trip:
         lbu     at, 0x000D(v1)              // at = player index (0 - 3)
-        li      a1, Tripping.tripping.player_trip_flag
+        li      a1, ChargeSmashAttacks.player_trip_flags
         addu    a1, a1, at                  // a1 = address of trip flag for this player
         sb      at, 0x0000(a1)              // at = clear trip flag (just in case)
 
@@ -211,7 +212,7 @@ scope ZCancel {
 
         lw      v1, 0x001C(sp)              // restore player struct
         lbu     at, 0x000D(v1)              // at = player index (0 - 3)
-        li      t0, Tripping.tripping.player_trip_flag
+        li      t0, ChargeSmashAttacks.player_trip_flags
         addu    t0, t0, at                  // t0 = address of trip flag for this player
         addiu   at, r0, 0x0001
         sb      at, 0x0000(t0)              // at = update trip flag (true)
@@ -287,7 +288,7 @@ scope ZCancel {
         nop
 
         _z_cancel_success:
-        li      at, VsStats.z_cancel_success_tracker
+        li      at, K76RecoveredState.stats_z_cancel_success
         lbu     t6, 0x000D(v1)          // t6 = player index (0 - 3)
         sll     t6, t6, 0x0002          // t6 = player index * 4
         addu    at, at, t6              // at = address of successful z-cancels for this player
@@ -300,7 +301,7 @@ scope ZCancel {
         lui     at, 0xC1A0              // original line 2
 
         _z_cancel_miss:
-        li      at, VsStats.z_cancel_miss_tracker
+        li      at, K76RecoveredState.stats_z_cancel_miss
         lbu     t6, 0x000D(v1)          // t6 = player index (0 - 3)
         sll     t6, t6, 0x0002          // t6 = player index * 4
         addu    at, at, t6              // at = address of missed z-cancels for this player
@@ -349,5 +350,6 @@ scope ZCancel {
     }
 
 }
+
 
 }

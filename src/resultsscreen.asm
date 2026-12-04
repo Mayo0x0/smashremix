@@ -113,6 +113,11 @@ scope ResultsScreen {
 
     // @ Description
     // Patch which gets the FGM id for the winning character from an extended table.
+}
+
+include "SinglePlayer/MasterHandResults.asm"
+
+scope ResultsScreen {
     scope get_winner_fgm_: {
         OS.patch_start(0x00151164, 0x80131FC4)
         j       get_winner_fgm_
@@ -820,5 +825,12 @@ scope ResultsScreen {
     add_to_results_screen(Character.id.NBANJO,   FGM.announcer.names.NFIGHTER,               SMASH,           Character.id.CAPTAIN, 185,     POLY BANJO,      20,     0.6,       0x0B)
     add_to_results_screen(Character.id.NPEACH,   FGM.announcer.names.NFIGHTER,               SMASH,           Character.id.CAPTAIN, 185,     POLY PEACH,      20,     0.6,       0x0B)
     add_to_results_screen(Character.id.NCRASH,   FGM.announcer.names.NFIGHTER,               SMASH,           Character.id.CAPTAIN, 185,     POLY CRASH,      20,     0.6,       0x0B)
+
+
 }
 }
+
+// Existing K76 engine hook: recalculate_result_places_
+OS.patch_start(0x001565DC, 0x8013743C)
+    jal K76ResidualRoutines.recalculate_result_places_
+OS.patch_end()

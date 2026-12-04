@@ -13,18 +13,21 @@ scope CharEnvColor {
 
     // @ Description
     // If not 0, these values override the default env color used when rendering character models.
-    override_table:
-    dw 0, 0, 0, 0                           // env color override values for p1 through p4
+    constant override_table(Size.item.render_routine_.shared_env_return) // existing shared return words
+    dw 0, 0                           // env color override values for p1 through p4
     // @ Description
     // If not 0, and no value is present in override_table, these values override the default env color used when rendering character models.
     moveset_table:
+    gfx_port_override_storage: // K76 live storage in the existing native allocation
     dw 0, 0, 0, 0                           // env color override values for p1 through p4
 
     // @ Description
     // These state values are used to force a character into a predefined env color state through the match.
     // See state scope below.
     state_table:
-    dw 0, 0, 0, 0                           // state for p1 through p4
+    dw 0, 0
+    pwing_player_objects: // K76 overlapping state; extent continues into the next allocation
+    dw 0, 0
 
     // @ Description
     // State constants
@@ -973,14 +976,14 @@ scope CharEnvColor {
         _start:
         lli     t6, 0x0000                  // t6 = offset to custom display list: 0 = default display list command
 
-        li      t9, override_table
+        li      t9, K76RecoveredState.env_override
         lbu     t2, 0x000D(s8)              // t2 = port
         sll     t2, t2, 0x0002              // t2 = offset to override value
         addu    t9, t9, t2                  // t9 = address of override value
         lw      t2, 0x0000(t9)              // t2 = override value
         bnez    t2, _override               // if !0, override
         nop
-        li      t9, moveset_table
+        li      t9, K76RecoveredState.env_moveset
         lbu     t2, 0x000D(s8)              // t2 = port
         sll     t2, t2, 0x0002              // t2 = offset to override value
         addu    t9, t9, t2                  // t9 = address of moveset override value
@@ -1666,14 +1669,14 @@ scope CharEnvColor {
         // 0x0084(a0) = port
         lli     t8, 0x00FF                  // t8 = full opaque (default)
 
-        li      t9, override_table
+        li      t9, K76RecoveredState.env_override
         lw      t1, 0x0084(a0)              // t1 = port
         sll     t5, t1, 0x0002              // t5 = offset to override value
         addu    t9, t9, t5                  // t9 = address of override value
         lw      t7, 0x0000(t9)              // t7 = override value
         bnez    t7, _override               // if !0, override
         nop
-        li      t9, moveset_table
+        li      t9, K76RecoveredState.env_moveset
         addu    t9, t9, t5                  // t9 = address of moveset override value
         lw      t7, 0x0000(t9)              // t7 = moveset override value
         beqz    t7, _end                    // if 0, don't override
@@ -1697,11 +1700,11 @@ scope CharEnvColor {
         OS.patch_end()
 
         // v1 = player struct
-        li      t4, override_table          // t4 = override_table
+        li      t4, K76RecoveredState.env_override // t4 = override_table
         lbu     t9, 0x000D(v1)              // t9 = port
         sll     t9, t9, 0x0002              // t9 = index = port * 4
         addu    t4, t4, t9                  // t4 = &override[index]
-        lw      t9, 0x0020(t4)              // t9 = state
+        lw t9, 0x0028(t4)
         beqzl   t9, _return                 // if in NORMAL state, clear override
         lli     t9, 0x0000                  // t9 = 0 (no override)
 
@@ -1709,7 +1712,7 @@ scope CharEnvColor {
         lbu     t3, 0x0000(t3)              // t3 = current screen
         lli     t9, 0x0077                  // t9 = the screen_id assigned to the bonus 3 and multiman mode screens in SinglePlayerModes.asm
         beq     t3, t9, _override           // if on the bonus 3 and multiman mode screens, keep override value
-        lw      t9, 0x0020(t4)              // t9 = state
+        lw t9, 0x0028(t4)
         sltiu   t3, t3, 0x003C              // t3 = 1 if not 0x3C (how to play screen id) or 0x3D (demo vs battle screen id)
         beqzl   t3, _return                 // if on how to play or demo vs battle screen, clear override
         lli     t9, 0x0000                  // t9 = 0 (no override)
@@ -1732,5 +1735,6 @@ scope CharEnvColor {
         addiu   t4, v1, 0x00F8              // original line 1
     }
 }
+
 
 } // __CHAR_ENV_COLOR__

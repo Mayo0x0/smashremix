@@ -2,6 +2,7 @@
 
     // @ Description
     // ChargeSmashAttacks
+
     scope ChargeSmashAttacks {
 
         constant MAX_CHARGE_TIME(60)    // 1 second
@@ -18,10 +19,10 @@
         dw 0,0,0,0
 
         shared_item_smash_table:
-        dw  14  // BeamSwordSmash
-        dw  22  // BatSmash
-        dw  7   // FanSmash
-        dw  15  // StarRodSmash
+        dw 0, 0 // retired storage at original address
+        player_trip_flags: // K76 live flags in the original allocation
+        fill 5, 0
+        fill 3, 0
 
         scope smash_attack_start: {
             // Runs right as the action is changed into the smash attack action
@@ -99,7 +100,7 @@
 
             _smash_attack:
             lb      t2, 0xD(v1)         // get player port
-            li      at, charged_smash_fighter_array
+            li      at, K76RecoveredState.charged_smash_fighter_array
             sll     t2, t2, 3           // offset in table
             addu    t3, at, t2          // t3 = entry in table
             lw      t4, 0x0000(t3)      // load time player is charging smash attack
@@ -136,7 +137,7 @@
             lb      t1, 0x0000(t8)      // load f smash if not down/up smash and action id is not an item smash
             // if here, item smash
             addiu   t6, t6, -0x80       // subtract 0x80
-            li      at, shared_item_smash_table
+            li      at, Item.Lightning.shared_item_smash_actions
             addu    t6, t6, at          // t6 = entry in item smash table
             lw      t1, 0x0000(t6)      // load frame to start charge smash
 

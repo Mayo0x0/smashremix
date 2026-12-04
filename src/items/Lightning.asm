@@ -93,11 +93,11 @@ scope pickup_lightning_: {
 // @ Description
 // Clears the timer and routine for active lightning.
 scope clear_active_lightning_routine_: {
-    li      t8, shrink_timer_table      // t8 = shrink timer for lightning
-    sw      r0, 0x0000(t8)              // clear timers
-    sw      r0, 0x0004(t8)              // ~
-    sw      r0, 0x0008(t8)              // ~
-    sw      r0, 0x000C(t8)              // ~
+    li      t8, Item.SuperMushroom.lightning_shrink_timer_storage // t8 = shrink timer for lightning
+    sd r0, 0x0000(t8) // clear ports 1 and 2
+    sd r0, 0x0008(t8) // clear ports 3 and 4
+    sw r0, 0x0010(t8) // clear port 5
+    nop
     li      t8, lightning_routine_      // t8 = shrink timer for lightning
     jr      ra
     sw      r0, 0x0000(t8)              // clear routine ptr
@@ -132,12 +132,12 @@ scope aerial_main_: {
     nop
 
     _zap_players:
-    li      a1, shrink_timer_table
+    li      a1, Item.SuperMushroom.lightning_shrink_timer_storage
     addiu   at, r0, 0x01E0          // at = shrink time
-    sw      at, 0x0000(a1)          // save to slot 1
-    sw      at, 0x0004(a1)          // save to slot 2
-    sw      at, 0x0008(a1)          // save to slot 3
-    sw      at, 0x000C(a1)          // save to slot 4
+    sd at, 0x0000(a1)
+    sd at, 0x0008(a1)
+    sw at, 0x0010(a1)
+    nop
 
     li      at, lightning_routine_   // at = current lightning routine
     lw      at, 0x0000(at)
@@ -286,15 +286,15 @@ scope lightning_zap_players_: {
     bnez    a0, _next                           // skip this player if they are using a super star
     nop
 
-    lw      a0, 0x0008(sp)                      // load players entry in franklin badge array
-    lw      a0, 0x0000(a0)                      // a0 = ptr to player with franklin badge in this port
-    beqz    a0, _zap_player                     // branch to zap player if they don't have a franklin badge
-    nop
+    lw a0, 0x850(t0)
+    lui at, ((Item.FranklinBadge.reflect_hitbox_struct + 0x8000) >> 16)
+    addiu at, at, (Item.FranklinBadge.reflect_hitbox_struct & 0xFFFF)
+    bne a0, at, _zap_player
 
     // if here, this player has a Franklin Badge
-    jal     0x800269C0                          // play FGM
-    lli     a0, 0x041B                          // FGM id = franklin badge reflect sound
-    b       _next                               // skip if there is a player with a franklin badge here
+    nop
+    b _next
+    nop
     nop
 
     _zap_player:
@@ -302,9 +302,9 @@ scope lightning_zap_players_: {
     lw      a0, 0x78(s1)                        // load player location struct
     jal     0x80101408                          // lightning strike gfx routine, may want to check original ra 80101428
     nop
-    li      t6, Size.multiplier_table
-    li      t8, shrink_timer_table
-    li      v1, Item.SuperMushroom.player_shrooms
+    li      t6, K76RecoveredState.size_multiplier
+    li      t8, Item.SuperMushroom.lightning_shrink_timer_storage
+    li      v1, Item.Pwing.mushroom_player_objects_storage
     lw      a0, 0x0010(sp)                      // load player object
     lw      t0, 0x000C(sp)                      // load player struct
     lw      t2, 0x000C(sp)                      // t2 = player struct
@@ -368,10 +368,8 @@ scope lightning_zap_players_: {
 }
 
     shrink_timer_table:
-    dw  0x00000000
-    dw  0x00000000
-    dw  0x00000000
-    dw  0x00000000
+    shared_item_smash_actions:
+    dw 14, 22, 7, 15 // K76 live action table; former shrink-timer storage
 
 // @ Description
 // copy of main routine for shrink ray duration
@@ -380,9 +378,9 @@ scope shrink_timer_: {
     sw      ra, 0x001C(sp)
 
     // check to see if mushroom acquired during shrink ray time
-    li      t0, shrink_timer_table
-    li      t5, Item.SuperMushroom.player_shrooms
-    addiu   t6, r0, 0x0003
+    li      t0, Item.SuperMushroom.lightning_shrink_timer_storage
+    li      t5, Item.Pwing.mushroom_player_objects_storage
+    addiu t6, r0, 4
 
     _loop:
     lw      t1, 0x0000(t5)      // t1 = active mushrom routine object, or 0 if no active shroom
@@ -397,10 +395,10 @@ scope shrink_timer_: {
 
 
     // check to see if should end duration of shrink
-    li      t0, shrink_timer_table
-    li      t6, Size.multiplier_table
-    li      t8, Size.match_state_table
-    addiu   t5, r0, 0x0003      // load loop amount
+    li      t0, Item.SuperMushroom.lightning_shrink_timer_storage
+    li      t6, K76RecoveredState.size_multiplier
+    li      t8, K76RecoveredState.size_match_state
+    addiu t5, r0, 4
 
     _loop_2:
     lw      t1, 0x0000(t0)      // load timer for port 1

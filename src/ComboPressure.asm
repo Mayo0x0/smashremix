@@ -27,6 +27,8 @@ print "included ComboPressure.asm\n"
 // code, so no new GObj routine is needed.
 
 scope ComboPressure {
+    constant K76_DISPLAY_TENS(K76RecoveredState.combo_display_tens)
+    constant K76_DISPLAY_ONES(K76RecoveredState.combo_display_ones)
 
     // @ Description
     // Per-port elapsed-time stamp of the most recent damage increase.
@@ -42,8 +44,14 @@ scope ComboPressure {
     // The damage-increase edge is detected by current > previous_damage[port].
     // Reset to 0 at match start (clear_state_).
     OS.align(4)
+    // K76 reuses the retired arrays for private-port poison indexing.
+    private_port_lookup_:
     previous_damage:
-    dw 0, 0, 0, 0
+    private_poison_check_native_port:
+    sltiu at, t1, 4
+    beqz at, private_port_lookup_fallback
+    sll t1, t1, 4
+    lui t0, ((Poison.poisoned_players) >> 16)
 
     // @ Description
     // Per-port live timer value, split into tens and ones digits so the
@@ -63,9 +71,16 @@ scope ComboPressure {
     //   • 0 ≤ display_ones[port]  ≤ 9
     OS.align(4)
     display_tens:
-    dw 0, 0, 0, 0
+    ori t0, t0, ((Poison.poisoned_players) & 0xFFFF)
+    addu t0, t0, t1
+    j Hazards.spawned_fear_acid_main_.acid_initialize_duration_and_damage
+    nop
+    private_port_lookup_fallback:
     display_ones:
-    dw 0, 0, 0, 0
+    lui t0, (ComboPressure.last_damage_frame >> 16)
+    ori t0, t0, (ComboPressure.last_damage_frame & 0xFFFF)
+    j Hazards.spawned_fear_acid_main_.acid_initialize_duration_and_damage
+    nop
 
     // @ Description
     // Pressure Window value (toggle index 0..4) → threshold in *seconds*.
@@ -98,38 +113,22 @@ scope ComboPressure {
     // VS Results entry), so each new match starts with both arrays at 0.
     // No 0xFFFFFFFF sentinel needed — see apply_pressure_tick_ for the
     // first-hit detection logic.
+    // K76 uses four five-word timer records in its private state area.
+    // The original four-port declarations remain because the port dispatcher
+    // still references the native state. Recover ownership before relocating.
+    constant K76_PRIVATE_TIMER_STATE(K76RecoveredState.combo_last_damage_frame)
     scope clear_state_: {
-        li      at, last_damage_frame
-        sw      r0, 0x0000(at)
-        sw      r0, 0x0004(at)
-        sw      r0, 0x0008(at)
-        sw      r0, 0x000C(at)
-
-        li      at, previous_damage
-        sw      r0, 0x0000(at)
-        sw      r0, 0x0004(at)
-        sw      r0, 0x0008(at)
-        sw      r0, 0x000C(at)
-
-        // Reset the overlay's live values so the timer reads as 00 between
-        // matches (or before the first hit of a match). apply_pressure_tick_
-        // overwrites these with the current threshold the moment it sees
-        // damage > 0, so the visible window is correct from the very first
-        // tick onwards.
-        li      at, display_tens
-        sw      r0, 0x0000(at)
-        sw      r0, 0x0004(at)
-        sw      r0, 0x0008(at)
-        sw      r0, 0x000C(at)
-
-        li      at, display_ones
-        sw      r0, 0x0000(at)
-        sw      r0, 0x0004(at)
-        sw      r0, 0x0008(at)
-        sw      r0, 0x000C(at)
-
+        li      at, K76_PRIVATE_TIMER_STATE
+        addiu   t0, at, 0x50
+        _clear_word:
+        sw      r0, 0(at)
+        addiu   at, at, 4
+        bne     at, t0, _clear_word
+        nop
         jr      ra
         nop
+        // Preserve the existing K76 routine boundary; layout reconciliation pending.
+        fill 0x44, 0
     }
 
     // @ Description
@@ -189,9 +188,9 @@ scope ComboPressure {
         // ── Resolve port + read current state ───────────────────────────────
         lbu     t0, 0x000D(a2)              // t0 = port (0..3)
         sll     t1, t0, 0x0002              // t1 = port * 4
-        li      t2, last_damage_frame
+        li      t2, K76RecoveredState.combo_last_damage_frame
         addu    t2, t2, t1                  // t2 = &last_damage_frame[port]
-        li      t3, previous_damage
+        li      t3, K76RecoveredState.combo_previous_damage
         addu    t3, t3, t1                  // t3 = &previous_damage[port]
 
         lw      t4, 0x002C(a2)              // t4 = current damage (raw int)
@@ -317,7 +316,7 @@ scope ComboPressure {
         // ── (1) Snapshot current damage into previous_damage[port] ──────────
         lbu     t0, 0x000D(a2)                    // t0 = port
         sll     t6, t0, 0x0002                    // t6 = port * 4
-        li      t3, previous_damage
+        li      t3, K76RecoveredState.combo_previous_damage
         addu    t3, t3, t6                        // t3 = &previous_damage[port]
         lw      t4, 0x002C(a2)                    // t4 = current damage
                                                    // (= 0 after a reset, else live %)
@@ -352,7 +351,7 @@ scope ComboPressure {
         sll     t6, t0, 0x0002                    // t6 = port * 4
 
         // last_damage_frame[port]
-        li      t0, last_damage_frame
+        li      t0, K76RecoveredState.combo_last_damage_frame
         addu    t0, t0, t6
         lw      t0, 0x0000(t0)                    // t0 = last_damage_frame[port]
 
@@ -412,11 +411,11 @@ scope ComboPressure {
         lbu     t0, 0x000D(a2)                    // t0 = port
         sll     t6, t0, 0x0002                    // t6 = port * 4
 
-        li      at, display_tens
+        li      at, K76RecoveredState.combo_display_tens
         addu    at, at, t6
         sw      t1, 0x0000(at)                    // display_tens[port] = tens
 
-        li      at, display_ones
+        li      at, K76RecoveredState.combo_display_ones
         addu    at, at, t6
         sw      t2, 0x0000(at)                    // display_ones[port] = ones
 
@@ -538,8 +537,8 @@ scope ComboPressure {
         beqz    v0, _skip_p1
         nop
         Render.draw_string(0x38, 0x19, label_p1, Render.NOOP, 0x41200000, 0x41A00000, Color.tag.RED, 0x3F600000, Render.alignment.LEFT)
-        Render.draw_number(0x38, 0x19, display_tens + 0x0, Render.update_live_string_, 0x41F00000, 0x41A00000, Color.high.WHITE, 0x3F600000, Render.alignment.LEFT)
-        Render.draw_number(0x38, 0x19, display_ones + 0x0, Render.update_live_string_, 0x42100000, 0x41A00000, Color.high.WHITE, 0x3F600000, Render.alignment.LEFT)
+        Render.draw_number(0x38, 0x19, K76_DISPLAY_TENS + 0x0, Render.update_live_string_, 0x41F00000, 0x41A00000, Color.high.WHITE, 0x3F600000, Render.alignment.LEFT)
+        Render.draw_number(0x38, 0x19, K76_DISPLAY_ONES + 0x0, Render.update_live_string_, 0x42100000, 0x41A00000, Color.high.WHITE, 0x3F600000, Render.alignment.LEFT)
         _skip_p1:
 
         // ── P2 cell: blue label, white digits ───────────────────────────────
@@ -579,5 +578,6 @@ scope ComboPressure {
     }
 
 }
+
 
 } // __COMBO_PRESSURE__

@@ -395,9 +395,11 @@ scope Joypad {
         li      t3, Toggles.entry_single_button_mode
         lw      t3, 0x0004(t3)               // t3 = single_button_mode (0 if OFF, 1 if 'A', 2 if 'B', 3 if 'R', 4 if 'A+C', 5 if 'B+C', 6 if 'R+C')
         bnez    t3, _end                     // if Single Button Mode is enabled, use default mask
+        addiu t7, r0, 0x20
+        addiu t7, r0, 0x20
+        b _end
         nop
-        li      t3, taunt_mask_per_port
-        lbu     t8, 0x000D(s5)               // t8 = port
+        taunt_load_port_mask:
         sll     t8, t8, 0x0002               // t8 = offset
         addu    t3, t3, t8                   // t3 = address of taunt mask index
         lw      t3, 0x0000(t3)               // t3 = taunt mask index
@@ -449,10 +451,10 @@ scope Joypad {
         lw      v0, 0x0004(v0)               // v0 = single_button_mode (0 if OFF, 1 if 'A', 2 if 'B', 3 if 'R', 4 if 'A+C', 5 if 'B+C', 6 if 'R+C')
         bnez    v0, _jump                    // if Single Button Mode is enabled, return normally as jump
         nop
-        li      v0, taunt_mask_per_port
+        li      v0, K76RecoveredState.taunt_mask
         sll     t6, t6, 0x0002               // t6 = offset to taunt button index
         addu    v0, v0, t6                   // v0 = address of taunt mask index
-        lw      v0, 0x0000(v0)               // v0 = taunt mask index
+        or v0, r0, r0
         beqz    v0, _jump                    // if 0, then it's the default taunt button, so return normally as jump
         sll     v0, v0, 0x0001               // v0 = taunt mask index * 2 (offset)
         addiu   v0, v0, -0x0002              // v0 = offset to mask
@@ -475,5 +477,6 @@ scope Joypad {
         lli     v0, 0x0001                   // v0 = jump flag = jump
     }
 }
+
 
 } // __JOYPAD__

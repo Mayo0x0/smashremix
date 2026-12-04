@@ -525,7 +525,7 @@ scope Sonic {
         lbu     at, 0x000D(t5)              // at = player port
 
         // if Sonic is beginning the menu selection action
-        li      t6, select_anim_frame       // t6 = select_anim_frame
+        li      t6, K76RecoveredState.sonic_select_anim_frame // t6 = select_anim_frame
         sll     at, at, 0x2                 // at = port * 4
         addu    t6, t6, at                  // 6t = px select_anim_frame address
         lw      a2, 0x0000(t6)              // a2 = new frame to begin animation on
@@ -1007,7 +1007,7 @@ scope Sonic {
 
         // s6 = player info
         lbu     t6, 0x0015(s6)              // t6 = player port
-        li      t5, select_anim_frame       // t5 = select_anim_frame
+        li      t5, K76RecoveredState.sonic_select_anim_frame // t5 = select_anim_frame
         sll     t4, t6, 0x2                 // t4 = port * 4
         addu    t5, t5, t4                  // t5 = px select_anim_frame address
         sw      r0, 0x0000(t5)              // reset px select_anim_frame

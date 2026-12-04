@@ -1252,18 +1252,18 @@ scope BGM {
         OS.patch_start(0x8E9B0, 0x801131B0)
         j       thirty_second_music_swap
         nop
+        ori at, r0, 0xC
+        bne t6, at, 0x801131E4
+        lui t0, ((Global.current_screen + 0x8000) >> 16)
+        lb t0, Global.current_screen & 0xFFFF(t0)
+        ori t1, r0, 1
+        bne t0, t1, 0x801131DC
+        lbu t0, 0x23(s0)
+        bnez t0, 0x801131E4
         nop
+        j Hitbox.force_grab_immunity_._j_0x800E60A0
         nop
-        nop
-        nop
-        nop
-        nop
-        nop
-        nop
-        nop
-        nop
-        nop
-        nop
+        j Hitbox.force_grab_immunity_._original
         nop
         _return:
         OS.patch_end()
@@ -1538,5 +1538,6 @@ scope BGM {
     constant vanilla_current_track(0x8013139C)
 
 }
+
 
 } // __BGM__

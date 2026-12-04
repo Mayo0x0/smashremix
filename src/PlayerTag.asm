@@ -5,6 +5,7 @@ print "included PlayerTag.asm\n"
 
 // @ Description
 // Customized player tag display is implemented in this file.
+
 scope PlayerTag {
     constant MAX_WIDTH(0x0060)
 
@@ -91,6 +92,7 @@ scope PlayerTag {
         addu    t5, t5, t3                  // t5 = address of custom string pointer
         lw      t5, 0x0000(t5)              // t5 = custom string address
 
+        player_tag_save_render_registers:
         addiu   sp, sp, -0x0040             // allocate stack space
         sw      s0, 0x0004(sp)              // ~
         sw      s1, 0x0008(sp)              // ~
@@ -223,50 +225,43 @@ scope PlayerTag {
         sw      s2, 0x0084(s1)              // original line 2 - save player port as tag object special struct
 
         _results:
-        addiu   sp, sp, -0x0020             // allocate stack space
-        sw      ra, 0x0004(sp)              // ~
-        sw      s2, 0x0008(sp)              // ~
-        sw      v0, 0x000C(sp)              // ~
-        sw      a1, 0x0010(sp)              // ~
-        sw      s1, 0x0014(sp)              // ~
-        sw      a0, 0x0018(sp)              // save registers
-
-        lw      v0, 0x000C(sp)              // v0 = player tag image struct
-        lw      s2, 0x0010(sp)              // s2 = port
-        jal     create_custom_tag_          // create custom tag
-        lw      s1, 0x0004(v0)              // s1 = tag indicator object
-
-        lw      a0, 0x0018(sp)              // a0 = tag indicator object
-        jal     0x801339F4                  // original line 1 - position tag
-        lw      a1, 0x0010(sp)              // a1 = port
-
-        lw      v0, 0x000C(sp)              // v0 = player tag image struct
-        lw      t0, 0x0008(v0)              // t0 = first character image struct, if using custom tag name
-        beqz    t0, _end_results            // skip if no custom tag name
-        lwc1    f4, 0x0058(v0)              // f4 = X of indicator image
-
-        lwc1    f8, 0x005C(v0)              // f8 = Y of indicator image
-        lbu     t1, 0x002B(v0)              // t1 = alpha of indicator image
-
-        _loop_results:
-        lwc1    f6, 0x0048(t0)              // f6 = X offset for this character
-        add.s   f6, f4, f6                  // f6 = X for this character
-        lwc1    f2, 0x004C(t0)              // f2 = Y offset for this character
-        add.s   f0, f2, f8                  // f0 = Y for this character
-        swc1    f6, 0x0058(t0)              // update X
-        swc1    f0, 0x005C(t0)              // update Y
-        sb      t1, 0x002B(t0)              // update alpha
-        lw      t0, 0x0008(t0)              // t0 = next character image struct
-        bnez    t0, _loop_results           // loop while there are more characters to reposition
+        addiu sp, sp, -0x20
+        sw ra, 0x4(sp)
+        sw s2, 0x8(sp)
+        sw v0, 0xc(sp)
+        sw a1, 0x10(sp)
+        sw s1, 0x14(sp)
+        sw a0, 0x18(sp)
+        lw v0, 0xc(sp)
+        lw s2, 0x10(sp)
+        jal create_custom_tag_
+        lw s1, 0x4(v0)
+        lw a0, 0x18(sp)
+        jal Global.native_entry.results.position_player_tag
+        lw a1, 0x10(sp)
+        lw v0, 0xc(sp)
+        lw t0, 0x8(v0)
+        beqz t0, _end_results
+        lwc1 f4, 0x58(v0)
+        lwc1 f8, 0x5c(v0)
+        lbu t1, 0x2b(v0)
+    _loop_results:
+        lwc1 f6, 0x48(t0)
+        add.s f6, f4, f6
+        lwc1 f2, 0x4c(t0)
+        add.s f0, f2, f8
+        swc1 f6, 0x58(t0)
+        swc1 f0, 0x5c(t0)
+        sb t1, 0x2b(t0)
+        lw t0, 0x8(t0)
+        bnez t0, _loop_results
         nop
-
-        _end_results:
-
-        lw      ra, 0x0004(sp)              // restore registers
-        lw      s2, 0x0008(sp)              // ~
-        lw      s1, 0x0014(sp)              // ~
-        jr      ra
-        addiu   sp, sp, 0x0020              // deallocate stack space
+    _end_results:
+        lw ra, 0x4(sp)
+        lw s2, 0x8(sp)
+        lw s1, 0x14(sp)
+        jr ra
+        addiu sp, sp, 0x20
     }
 
     // @ Description
@@ -278,31 +273,39 @@ scope PlayerTag {
         _return:
         OS.patch_end()
 
-        // v0 = image struct of indicator image
-        lw      t0, 0x0008(v0)              // t0 = first character image struct, if using custom tag name
-        beqz    t0, _end                    // skip if no custom tag name
-        lwc1    f4, 0x0058(v0)              // f4 = X of indicator image
-
-        lwc1    f8, 0x005C(v0)              // f8 = Y of indicator image
-        lbu     t1, 0x002B(v0)              // t1 = alpha of indicator image
-
-        _loop:
-        lwc1    f6, 0x0048(t0)              // f6 = X offset for this character
-        add.s   f6, f4, f6                  // f6 = X for this character
-        lwc1    f2, 0x004C(t0)              // f2 = Y offset for this character
-        add.s   f0, f2, f8                  // f0 = Y for this character
-        swc1    f6, 0x0058(t0)              // update X
-        swc1    f0, 0x005C(t0)              // update Y
-        sb      t1, 0x002B(t0)              // update alpha
-        lw      t0, 0x0008(t0)              // t0 = next character image struct
-        bnez    t0, _loop                   // loop while there are more characters to reposition
+        lw t2, 0x4(v0)
+        beqz t2, _normal
         nop
-
-        _end:
-        jal     0x800CCF00                  // original line 1 - standard render routine for images
+        lw t3, 0x84(t2)
+        lui t4, ((K76MasterHandState.vs_eliminated) >> 16)
+        ori t4, t4, ((K76MasterHandState.vs_eliminated) & 0xFFFF)
+        addu t4, t4, t3
+        lbu t4, 0x0(t4)
+        beqz t4, _normal
         nop
-
-        j       _return
+        j _return
+        nop
+    _normal:
+        lw t0, 0x8(v0)
+        beqz t0, _end
+        lwc1 f4, 0x58(v0)
+        lwc1 f8, 0x5c(v0)
+        lbu t1, 0x2b(v0)
+    _loop:
+        lwc1 f6, 0x48(t0)
+        add.s f6, f4, f6
+        lwc1 f2, 0x4c(t0)
+        add.s f0, f2, f8
+        swc1 f6, 0x58(t0)
+        swc1 f0, 0x5c(t0)
+        sb t1, 0x2b(t0)
+        lw t0, 0x8(t0)
+        bnez t0, _loop
+        nop
+    _end:
+        jal Render.TEXTURE_RENDER_
+        nop
+        j _return
         nop
     }
 
@@ -329,4 +332,6 @@ scope PlayerTag {
         nop
     }
 }
+
+// Preserve following transitional module layout after native guard expansion.
 }

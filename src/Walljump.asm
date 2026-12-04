@@ -14,6 +14,7 @@ print "included Walljump.asm\n"
 // @ Description
 // Jump off walls and stuff
 // Note: currently you can walljump facing AWAY from wall as well (probably fine?)
+
 scope Walljump {
 
     // @ Description
@@ -62,7 +63,7 @@ scope Walljump {
         nop
 
         continue:
-        li      t0, walljumpstruct          // load struct pointer
+        li t0, Hazards.shrink_timer_table // K76 walljump flag address (aliases shrink timer table)
         lbu     t2, 0x000D(a0)              // load player port
         addu    t0, t0, t2                  // add player port to struct pointer
         sb      t1, 0x0000(t0)              // store walljump value
@@ -93,7 +94,7 @@ scope Walljump {
         sw      t0, 0x0004(sp)
         sw      t1, 0x0008(sp)
         sw      t2, 0x000C(sp)
-        li      t0, walljumpstruct          // load struct pointer
+        li t0, Hazards.shrink_timer_table // K76 walljump flag address (aliases shrink timer table)
         lbu     t1, 0x000D(s0)              // load player port
         addu    t1, t0, t1                  // add player port to struct pointer
         lbu     t0, 0x0000(t1)              // load wj value
@@ -138,20 +139,20 @@ scope Walljump {
         sw      t1, 0x0008(sp)
         sw      t2, 0x000C(sp)
         sw      t3, 0x0010(sp)
-        li      t0, walljumpstruct          // load struct pointer
+        li t0, Hazards.shrink_timer_table // K76 walljump flag address (aliases shrink timer table)
         lbu     t1, 0x000D(s0)              // load player port
         addu    t1, t0, t1                  // add player port to struct pointer
         lbu     t3, 0x0000(t1)              // load wj value
         beqz    t3, end                     // if wj value = 0, skip
         nop
-        addiu   t0, t0, 0x0004              // offset struct pointer to table
+        lui t0, (((Walljump.walljumpstruct + 4) + 0x8000) >> 16)
         lbu     t2, 0x000B(s0)              // load character id
         // can force Mario ID (for testing) X,Y momentum will always be his
         // // addiu   t2, r0, 0
         sll     t1, t2, 0x3                 // get table offset
         addu    t0, t0, t1                  // add offset to pointer
 
-        lw      t1, 0x0000(t0)              // load x momentum value
+        lw t1, Walljump.walljumpstruct + 4 & 0xFFFF(t0)
         ori     t2, r0, 0x0020              // load right wall value
         beq     t2, t3, continue            // if wj value = 20 (right wall), branch
         nop
@@ -160,7 +161,7 @@ scope Walljump {
 
         continue:
         sw      t1, 0x0048(s0)              // store x momentum value
-        lw      t1, 0x0004(t0)              // load y momentum value
+        lw t1, Walljump.walljumpstruct + 8 & 0xFFFF(t0)
         sw      t1, 0x004C(s0)              // store y momentum value
 
         end:
@@ -187,7 +188,7 @@ scope Walljump {
         addiu   sp, sp,-0x000C              // store t0 and t1
         sw      t0, 0x0004(sp)
         sw      t1, 0x0008(sp)
-        li      t0, walljumpstruct          // load struct pointer
+        li t0, Hazards.shrink_timer_table // K76 walljump flag address (aliases shrink timer table)
         lbu     t1, 0x000D(s0)              // load player port
         addu    t1, t0, t1                  // add player port to struct pointer
         lbu     t0, 0x0000(t1)              // load wj value
@@ -231,4 +232,5 @@ scope Walljump {
     dw  0x42480000                          // rat
     dw  0x428C0000
 }
+
 } // __WALLJUMP__

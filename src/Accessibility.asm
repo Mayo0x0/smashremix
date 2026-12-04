@@ -111,13 +111,15 @@ scope Accessibility {
     scope blastzone_explode_gfx: {
         OS.patch_start(0x7D9C4, 0x801021C4)
         j       blastzone_explode_gfx.check_toggle
-        nop
+        andi a1, a1, 3
         _return:
         OS.patch_end()
 
         check_toggle:
         // li      t7, Toggles.entry_puff_sing_anim         // placeholder (Toggles.entry_blastzone_gfx)
-        li      t7, Toggles.entry_blastzone_gfx
+        j K76NativeMatchHistory.private_palette_port_adapter_
+        nop
+        blastzone_read_gfx_setting:
         lw      t7, 0x0004(t7)              // t7 = 0 if 'DEFAULT', 1 if 'OFF', 2 if 'REDUCED'
         addiu   t7, t7, -1                  // t7 = 0 if 'OFF'
         beqz    t7, _skip_gfx               // branch accordingly
@@ -195,4 +197,5 @@ scope Accessibility {
         nop
 
     }
+
 } // __ACCESSIBILITY__

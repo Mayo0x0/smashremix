@@ -323,16 +323,8 @@ include "src/MIDI.asm"
 // creates PAL compatible ROM when MAKE_PAL is defined
 include "src/PAL.asm"
 
-OS.align(16)
-midi_memory_block: // This is where music files will be loaded
-fill MIDI.largest_midi  // Allocate as much space as we need!
-
-OS.align(16)
-file_table:  // This is where we move the file table to in order to load more files
-fill 0x620
-
-custom_heap_address:; dw custom_heap
-custom_heap: // This is where we move the heap to when we need to increase its size
+// Resident allocation and feature layout. See ResidentAllocation.asm for constraints.
+include "src/Unified/ResidentAllocation.asm"
 
 // rom size = 64MB
 origin 0x3E7FFFF

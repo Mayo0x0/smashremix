@@ -66,10 +66,12 @@ scope Shield {
         nop
         lw      t0, 0x0084(t0)              // t0 = player struct
         lw      t1, 0x0018(t1)              // t1 = port shielding
-        sll     t2, t1, 0x0002              // t2 = port * 4
-        li      t3, state_table             // ~
+        j K76PrivateFighterHistory.private_bridge_shield_check_native_port
+        nop
+        ori t3, t3, (state_table & 0xFFFF)
         addu    t2, t2, t3                  // t2 = state_table + (port * 4)
         lw      t2, 0x0000(t2)              // t2 = shield state
+        shield_apply_color_setting:
         beqz    t2, _teams_check            // branch if shield state is default(0)
         lli     t3, Shield.color.VANILLA    // t3 = Vanilla Smash
         beql    t2, t3, _return             // if Vanilla, use original color
@@ -242,7 +244,7 @@ scope Shield {
         lw      a2, 0x000C(sp)              // a2 = player struct
         lbu     v1, 0x000D(a2)              // v1 = port
         sll     v1, v1, 0x0002              // v1 = port * 4
-        li      a0, state_table             // ~
+        li      a0, K76RecoveredState.shield_css_state // ~
         addu    a0, a0, v1                  // a0 = state_table + (port * 4)
         lw      a0, 0x0000(a0)              // a0 = shield state
 
@@ -304,7 +306,7 @@ scope Shield {
         lw      a2, 0x0008(sp)              // a2 = player struct
         lbu     v1, 0x000D(a2)              // v1 = port
         sll     v1, v1, 0x0002              // v1 = port * 4
-        li      a0, state_table             // ~
+        li      a0, K76RecoveredState.shield_css_state // ~
         addu    a0, a0, v1                  // a0 = state_table + (port * 4)
         lw      a0, 0x0000(a0)              // a0 = shield state
 
@@ -364,7 +366,7 @@ scope Shield {
 
         lbu     a1, 0x000D(s0)              // a1 = port
         sll     a1, a1, 0x0002              // a1 = port * 4
-        li      a0, state_table             // ~
+        li      a0, K76RecoveredState.shield_css_state // ~
         addu    a0, a0, a1                  // a0 = state_table + (port * 4)
         lw      a0, 0x0000(a0)              // a0 = shield state
 
@@ -458,7 +460,7 @@ scope Shield {
         lw      t9, 0x0084(a0)              // t9 = player struct
         lbu     v1, 0x000D(t9)              // v1 = port
         sll     v1, v1, 0x0002              // v1 = port * 4
-        li      a0, state_table             // ~
+        li      a0, K76RecoveredState.shield_css_state // ~
         addu    a0, a0, v1                  // a0 = state_table + (port * 4)
         lw      a0, 0x0000(a0)              // a0 = shield state
 
@@ -521,7 +523,7 @@ scope Shield {
 
         lbu     v1, 0x000D(s0)              // v1 = port
         sll     v1, v1, 0x0002              // v1 = port * 4
-        li      a0, state_table             // ~
+        li      a0, K76RecoveredState.shield_css_state // ~
         addu    a0, a0, v1                  // a0 = state_table + (port * 4)
         lw      a0, 0x0000(a0)              // a0 = shield state
 
@@ -673,5 +675,6 @@ scope Shield {
         palette_entry_white:;     dh 0x7B9A, 0x529B, 0xBDEF, 0x5AD7, 0xD6F9, 0xF7BD, 0xBE39, 0xDF37, 0x8C63, 0xD6B9, 0x7BE5, 0xDEFB, 0xD6BB, 0xDEFB, 0x631D, 0x8421 // White
     }
 }
+
 
 } // __SHIELD__

@@ -36,17 +36,17 @@ scope clear_settings_for_1p_: {
     sw      t1, 0x0008(sp)                  // ~
     sw      t2, 0x000C(sp)                  // ~
 
-	li      t0, Size.state_table            // t0 = size state of 1p address
+	li      t0, K76RecoveredState.size_css_state // t0 = size state of 1p address
 	lw      t1, 0x0000(t0)                  // t1 = size state 1p
-	sw      t1, 0x0010(t0)                  // initialize match size state
+	sw t1, 0x0018(t0) // initialize match size state
 	lw      t1, 0x0004(t0)                  // t1 = size state 2p
-	sw      t1, 0x0014(t0)                  // initialize match size state
+	sw t1, 0x001C(t0) // initialize match size state
 	lw      t1, 0x0008(t0)                  // t1 = size state 3p
-	sw      t1, 0x0018(t0)                  // initialize match size state
+	sw t1, 0x0020(t0) // initialize match size state
 	lw      t1, 0x000C(t0)                  // t1 = size state 4p
-	sw      t1, 0x001C(t0)                  // initialize match size state
+	sw t1, 0x0024(t0) // initialize match size state
 
-	li      t0, Size.match_state_table      // t0 = size state of 1p address
+	li      t0, K76RecoveredState.size_match_state // t0 = size state of 1p address
 	bnezl   a0, pc() + 8                    // don't clear if p1 is human
 	sw      r0, 0x0000(t0)                  // clear 1p
 	lli     t1, 0x0001                      // t1 = 1 (p2)
@@ -60,7 +60,7 @@ scope clear_settings_for_1p_: {
 	sw      r0, 0x000C(t0)                  // clear 4p
 
 	// Really only need to do this for bonus 1/2 since the character loads before this runs
-	li      t0, Size.multiplier_table       // t0 = size multiplier of 1p address
+	li      t0, K76RecoveredState.size_multiplier // t0 = size multiplier of 1p address
 	lui     t2, 0x3F80                      // t2 = 1 (float)
 	bnezl   a0, pc() + 8                    // don't clear if p1 is human
 	sw      t2, 0x0000(t0)                  // clear 1p
@@ -90,11 +90,11 @@ scope clear_settings_for_1p_: {
 // a2 - new value
 // a3 - player object
 scope onchange_handler: {
-    li      t0, Size.state_table            // t0 = size state of 1p address
+    li      t0, K76RecoveredState.size_css_state // t0 = size state of 1p address
 	sll     t1, a1, 0x0002                  // t1 = offset to port
 	addu    t0, t0, t1                      // t0 = address of size state
 	lw      t1, 0x0000(t0)                  // t1 = size state
-	sw      t1, 0x0010(t0)                  // initialize match size state
+	sw t1, 0x0018(t0) // initialize match size state
 
     _end:
     jr      ra
@@ -105,14 +105,14 @@ scope onchange_handler: {
 // Runs when a CSS is loaded to ensure the match_state_table is in sync with state_table
 // They can really only get out of sync in 1p modes
 scope sync_match_state_table_: {
-	li      t0, Size.state_table            // t0 = size state of 1p address
+	li      t0, K76RecoveredState.size_css_state // t0 = size state of 1p address
 	lw      t1, 0x0000(t0)                  // t1 = size state 1p
-	sw      t1, 0x0010(t0)                  // initialize match size state
+	sw t1, 0x0018(t0) // initialize match size state
 	lw      t1, 0x0004(t0)                  // t1 = size state 2p
-	sw      t1, 0x0014(t0)                  // initialize match size state
+	sw t1, 0x001C(t0) // initialize match size state
 	lw      t1, 0x0008(t0)                  // t1 = size state 3p
-	sw      t1, 0x0018(t0)                  // initialize match size state
+	sw t1, 0x0020(t0) // initialize match size state
 	lw      t1, 0x000C(t0)                  // t1 = size state 4p
     jr      ra
-	sw      t1, 0x001C(t0)                  // initialize match size state
+	sw t1, 0x0024(t0) // initialize match size state
 }

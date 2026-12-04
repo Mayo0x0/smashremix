@@ -7,6 +7,8 @@ print "included Global.asm\n"
 // This file enumerates several of SSB's global variables.
 
 scope Global {
+    include "Unified/NativeEngineInterfaces.asm"
+
     // @ Description
     // Original SSB function. It move nBytes from the given ROM address to the given RAM address
     // @ Arguments
@@ -180,6 +182,10 @@ scope Global {
         // Pointer to player structs on versus screen
         constant P_OFFSET(0x20)
         constant P_DIFF(0x74)
+
+        // Per-port match record fields used by native Tag Team and 1P logic.
+        constant P_TYPE(0x02)       // 0 = human, 1 = CPU, 2 = closed
+        constant P_GOBJ(0x58)       // live player object pointer
         constant p1(0x800A4D28)
         constant p2(0x800A4D9C)
         constant p3(0x800A4E10)
@@ -230,6 +236,18 @@ scope Global {
     // player struct list head
     constant p_struct_head(0x80130D84)
     constant P_STRUCT_LENGTH(0x0B50)
+
+    // Native fighter fields (see Character.asm and TagTeam.asm).
+    scope fighter {
+        constant CHARACTER_ID(0x08)     // word
+        constant PORT(0x0D)             // unsigned byte
+        constant STOCKS(0x14)           // byte: stocks remaining minus one
+        constant DAMAGE(0x2C)           // integer damage percent
+    }
+    // GObj private-data field; the kind of object determines its struct type.
+    scope gobj {
+        constant DATA(0x84)             // pointer to object-specific data
+    }
 
     // @ Description
     // hard-coded pointers and routine for dealing with clipping at runtime

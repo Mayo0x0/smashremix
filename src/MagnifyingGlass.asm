@@ -20,7 +20,7 @@ scope MagnifyingGlass {
     // Applies a custom zoom to the player model in the magnifying glass
     scope apply_custom_zoom_: {
         OS.patch_start(0x8C680, 0x80110E80)
-        jal     apply_custom_zoom_
+        jal     K76NativeHudCamera.native_port_field_write_ // K76 recovered call target
         lbu     t6, 0x0001(t2)              // original line 2
         OS.patch_end()
 
@@ -57,5 +57,6 @@ scope MagnifyingGlass {
         sw      t9, 0x0004(v0)              // original line 1
     }
 }
+
 
 } // __MAGNIFYING_GLASS__

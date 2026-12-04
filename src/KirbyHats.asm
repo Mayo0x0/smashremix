@@ -542,7 +542,7 @@ scope KirbyHats {
 
         _kirby:
         lbu     t3, 0x000D(v0)              // t3 = port of absorbed opponent
-        li      t4, magic_hat_on            // t4 = magic_hat_on
+        li      t4, K76RecoveredState.kirby_magic_hat_on // t4 = magic_hat_on
         sll     t3, t3, 0x0002              // t3 = offset in table
         addu    t3, t4, t3                  // t3 = address of magic_hat_on
         lw      t3, 0x0000(t3)              // t3 = 0 if magic hat off, 1 if on
@@ -558,7 +558,7 @@ scope KirbyHats {
         bne     t0, t1, _end_magic_hat_on   // if not magic hat, skip
         lbu     t3, 0x000D(s0)              // t3 = port of absorber
 
-        li      t4, magic_hat_on            // t4 = magic_hat_on
+        li      t4, K76RecoveredState.kirby_magic_hat_on // t4 = magic_hat_on
         sll     t3, t3, 0x0002              // t3 = offset in table
         addu    t4, t4, t3                  // t4 = address of magic_hat_on
         lli     t3, OS.TRUE                 // t3 = TRUE
@@ -579,7 +579,7 @@ scope KirbyHats {
         OS.patch_end()
 
         // v1 = player struct
-        li      t5, spawn_with_hat
+        li      t5, K76RecoveredState.kirby_spawn_with_hat
         sll     t8, t8, 0x0002              // t8 = offset to port
         addu    t5, t5, t8                  // t5 = address of spawn with hat id
         lw      t8, 0x0000(t5)              // t8 = hat_id
@@ -655,7 +655,7 @@ scope KirbyHats {
         _return:
         OS.patch_end()
 
-        li      s4, spawn_with_hat          // pointer to kirby hat settings
+        li      s4, K76RecoveredState.kirby_spawn_with_hat // pointer to kirby hat settings
 
         _loop:
         lw      t1, 0x0000(s4)              // hat setting for that port
@@ -693,7 +693,7 @@ scope KirbyHats {
         OS.patch_end()
 
         addiu   t7, r0, 0x0003              // amount of port loops
-        li      t1, spawn_with_hat          // pointer to kirby hat settings
+        li      t1, K76RecoveredState.kirby_spawn_with_hat // pointer to kirby hat settings
 
         _loop:
         lw      t5, 0x0000(t1)              // hat setting for that port
@@ -729,7 +729,7 @@ scope KirbyHats {
         _return:
         OS.patch_end()
 
-        li      s4, spawn_with_hat          // pointer to kirby hat settings
+        li      s4, K76RecoveredState.kirby_spawn_with_hat // pointer to kirby hat settings
 
         _loop:
         lw      t5, 0x0000(s4)              // hat setting for that port
@@ -762,7 +762,7 @@ scope KirbyHats {
         _return:
         OS.patch_end()
 
-        li      s2, spawn_with_hat          // pointer to kirby hat settings
+        li      s2, K76RecoveredState.kirby_spawn_with_hat // pointer to kirby hat settings
 
         _loop:
         lw      t1, 0x0000(s2)              // hat setting for that port
@@ -797,7 +797,7 @@ scope KirbyHats {
         lw      at, 0x0084(a0)
         lbu     at, 0x000D(at)              // at = port
         li      v0, spawn_with_table_
-        li      a0, taunt_loses_power
+        li      a0, K76RecoveredState.kirby_taunt_loses_power
         sll     at, at, 0x0002              // at = offset to port
         addu    a0, a0, at                  // a0 = address of taunt_loses_power
         lw      at, 0x0000(a0)              // at = taunt_loses_power
@@ -810,7 +810,7 @@ scope KirbyHats {
         _end:
         lw      at, 0x0084(a0)              // at = player struct
         lbu     at, 0x000D(at)              // at = port
-        li      v0, magic_hat_on
+        li      v0, K76RecoveredState.kirby_magic_hat_on
         sll     at, at, 0x0002              // at = offset to port
         addu    at, v0, at                  // a0 = address of magic_hat_on
         sw      r0, 0x0000(at)              // clear out magic_hat_on
@@ -835,7 +835,7 @@ scope KirbyHats {
         sw      t7, 0x0ADC(t8)              // original line 2, remove power
 
         _check:
-        li      a2, taunt_loses_power       // a2 = taunt_loses_power
+        li      a2, K76RecoveredState.kirby_taunt_loses_power // a2 = taunt_loses_power
         lbu     a0, 0x000D(t8)              // a0 = port
         sll     a0, a0, 0x0002              // a1 = offset to port
         addu    a0, a2, a0                  // a0 = address of taunt_loses_power
@@ -857,12 +857,12 @@ scope KirbyHats {
         addiu   t5, r0, 0x0008              // original line 1 = t5 = Character.id.KIRBY
         OS.patch_end()
 
-        li      a0, magic_hat_on
+        li      a0, K76RecoveredState.kirby_magic_hat_on
         lbu     a1, 0x000D(s0)              // a1 = port of absorbed player
         sll     a1, a1, 0x0002              // a1 = offset to magic_hat_on
         addu    a0, a0, a1                  // a0 = address of magic_hat_on
         sw      r0, 0x0000(a0)              // set magic_hat_on to false
-        li      a0, taunt_loses_power
+        li      a0, K76RecoveredState.kirby_taunt_loses_power
         addu    a0, a0, a1                  // a0 = address of taunt_loses_power
         lli     a1, OS.TRUE                 // a1 = TRUE
         sw      a1, 0x0000(a0)              // set taunt_loses_power to true when absorbed

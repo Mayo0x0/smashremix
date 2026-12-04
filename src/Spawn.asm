@@ -124,7 +124,7 @@ scope Spawn {
 
         // since we're in training mode, this block determines if we'll use original spawn
         // or the custom spawn in the training struct
-        li      t0, Training.struct.table   // t0 = training mode struct table address
+        li      t0, K76RecoveredState.training_port_table // t0 = training mode struct table address
         sll     t1, a0, 0x2                 // t1 = offset (port * 4)
         add     t1, t1, t0                  // t1 = struct table + offset
         lw      t3, 0x0000(t1)              // t3 = port struct address
@@ -3009,5 +3009,6 @@ scope Spawn {
     float32 -1440,  0000
     float32  1440,  0000
 }
+
 
 } // __SPAWN__

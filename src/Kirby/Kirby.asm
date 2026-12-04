@@ -663,7 +663,7 @@ scope Kirby {
 
         // a1 = player struct
         // t6, t7, t0 are safe
-        li      t7, KirbyHats.magic_hat_on  // t7 = magic_hat_on
+        li      t7, K76RecoveredState.kirby_magic_hat_on // t7 = magic_hat_on
         lbu     t0, 0x000D(a1)              // t0 = port
         sll     t0, t0, 0x0002              // t0 = offset to port
         addu    t6, t7, t0                  // t6 = address of magic_hat_on
@@ -685,7 +685,7 @@ scope Kirby {
 
         lbu     t0, 0x000D(a1)              // t0 = player port
         sll     t0, t0, 0x0002              // t0 = offset to player entry
-        li      t7, magic_kirby_hat_history // t7 = address of magic_kirby_hat_history
+        li      t7, K76RecoveredState.magic_kirby_hat_history // t7 = address of magic_kirby_hat_history
         addu    t7, t7, t0                  // add to table address to get entry in magic_kirby_hat_history
         lw      t0, 0x0000(t7)              // t0 = last used kirby hat
 
@@ -703,19 +703,19 @@ scope Kirby {
         nop
 
         _store_hat_charge:
-        lbu     at, 0x000D(a1)              // at = player port
-        addu    at, a0, at                  // at = charge level in table + port offset
+        jal K76PrivateFighterHistory.private_port_tail_dispatch_
+        lbu a2, 0xD(a1)
         lli     t7, Character.id.DONKEY     // t7 = id.DONKEY
         beql    t7, t0, pc() + 12           // load ammo from appropriate address
         lw      t7, 0x0AE8(a1)              // t7 = ammo value (DK)
         lw      t7, 0x0AE0(a1)              // t7 = ammo value (others)
-        sb      t7, 0x0000(at)              // store current charge in table
+        sb t7, 0(a2)
 
         // ...if fully charged, instead of randomizing use the previously selected kirby hat
         lh      t0, 0x0006(a0)              // t0 = max charge value for that character
         lw      t6, 0x0ADC(a1)              // t6 = current Kirby power ID
         beql    t0, t7, _continue           // branch if charge is at max value...
-        sb      r0, 0x0000(at)              // ...and clear stored charge in table
+        sb r0, 0(a2)
         // clear ammo in player struct
         _clear_ammo:
         sw      r0, 0x0AE8(a1)              // clear ammo (DK)
@@ -746,9 +746,9 @@ scope Kirby {
         nop
 
         _load_hat_charge:
-        lbu     t0, 0x000D(a1)              // t0 = player port
-        addu    t0, a0, t0                  // t0 = charge level in table + port offset
-        lb      t0, 0x0000(t0)              // t0 = charge level value
+        jal K76PrivateFighterHistory.private_port_tail_dispatch_
+        lbu a2, 0xD(a1)
+        lb t0, 0(a2)
         lli     t7, Character.id.DONKEY     // t7 = id.DONKEY
         beql    t7, t6, pc() + 12           // store ammo in appropriate address
         sw      t0, 0x0AE8(a1)              // store ammo (DK)
@@ -809,7 +809,7 @@ scope Kirby {
 
         lbu     t0, 0x000D(a1)              // t0 = player port
         sll     t0, t0, 0x0002              // t0 = offset to player entry
-        li      t7, magic_kirby_hat_history // t7 = address of magic_kirby_hat_history
+        li      t7, K76RecoveredState.magic_kirby_hat_history // t7 = address of magic_kirby_hat_history
         addu    t7, t7, t0                  // t7 = magic_kirby_hat_history + port offset
         sw      t6, 0x0000(t7)              // save kirby hat to magic_kirby_hat_history
         sw      t6, 0x0ADC(v0)              // store random Kirby power ID
@@ -859,13 +859,13 @@ scope Kirby {
         // v1 = player struct
         // v0, t5 are safe
 
-        li      v0, magic_kirby_hat_charge  // v0 = address of magic_kirby_hat_charge table
+        li a0, magic_kirby_hat_charge
         _loop:
-        lbu     t5, 0x000D(v1)              // t5 = port
-        addu    t5, v0, t5                  // t5 = charge level in table + port offset
-        sb      r0, 0x0000(t5)              // clear the charge level of that port's entry in table
-        lh      t5, 0x0004(v0)              // t5 = character ID in table (-1 if final entry)
-        addiu   v0, v0, 8                   // v0 = address of next entry in table
+        jal K76PrivateFighterHistory.private_port_tail_dispatch_
+        lbu a2, 0xD(v1)
+        sb r0, 0(a2)
+        lh t5, 4(a0)
+        addiu a0, a0, 8
         bgez    t5, _loop                   // if not done, continue looping
         nop
 
@@ -904,7 +904,7 @@ scope Kirby {
         nop
 
         _kirby:
-        li      t7, KirbyHats.magic_hat_on  // pointer to magic_hat_on flag
+        li      t7, K76RecoveredState.kirby_magic_hat_on // pointer to magic_hat_on flag
         lbu     t9, 0x000D(s1)              // t9 = port
         sll     t9, t9, 0x0002              // t9 = offset to port
         addu    t6, t7, t9                  // t6 = address of magic_hat_on

@@ -163,7 +163,7 @@ scope WarioNSP {
         sw      ra, 0x0014(sp)              // store ra, a0
         lw      a0, 0x0084(a0)              // a0 = player struct
         lbu     a1, 0x000D(a0)              // a1 = player port
-        li      a2, special_jim_flag        // ~
+        li      a2, K76RecoveredState.wario_special_jim_flag // ~
         addu    t0, a2, a1                  // t0 = px special_jim_flag address
         lw      a1, 0x0184(a0)              // a1 = temp variable 3
         ori     a2, r0, MOVE                // a2 = MOVE
@@ -399,7 +399,7 @@ scope WarioNSP {
         sw      ra, 0x0014(sp)              // store ra, a0
         lw      a0, 0x0084(a0)              // a0 = player struct
         lbu     a1, 0x000D(a0)              // a1 = player port
-        li      a2, special_jim_flag        // ~
+        li      a2, K76RecoveredState.wario_special_jim_flag // ~
         addu    t0, a2, a1                  // t0 = px special_jim_flag address
         lw      a1, 0x0184(a0)              // a1 = temp variable 3
         ori     a2, r0, MOVE                // a2 = MOVE

@@ -204,19 +204,22 @@ scope CaptainShared {
         beq     t0, t1, _end                // end if character id = MTWO
         nop
 
-        jal     PokemonAnnouncer.firepunch_announcement_
+        li t1, K76FalconRemix.announcement_state // K76 existing announcement-suppression state
+        lw t1, 0(t1)
+        bnez t1, _k76_select_falcon_anim
         nop
-
-        ori     t1, r0, Character.id.JFALCON // t1 = id.JFALCON
-        li      a0, punch_anim_struct_JFALCON // a0 = punch_anim_struct
-        beq     t0, t1, _end                // end if character id = JFALCON
+        jal PokemonAnnouncer.firepunch_announcement_
         nop
-        
-        ori     t1, r0, Character.id.DRAGONKING // t1 = id.JFALCON
-        li      a0, punch_anim_struct_DRAGONKING // a0 = punch_anim_struct
-        beq     t0, t1, _end                // end if character id = JFALCON
+        _k76_select_falcon_anim:
+        ori t1, r0, Character.id.JFALCON
+        li a0, punch_anim_struct_JFALCON
+        beq t0, t1, _end
         nop
-        li      a0, 0x8012E2EC              // original line 1/3 (load falcon punch animation struct)
+        ori t1, r0, Character.id.DRAGONKING
+        li a0, punch_anim_struct_DRAGONKING
+        beq t0, t1, _end
+        nop
+        li a0, 0x8012E2EC
 
         _end:
         lw      t0, 0x0004(sp)              // ~
@@ -610,31 +613,11 @@ scope CaptainShared {
     // Character.table_patch_start(recovery_logic, Character.id.GND, 0x4)
     // dw recovery_logic; OS.patch_end()
 
-    scope cpu_attack_weight: {
-        // s0 = character struct
-        // s2 = current input config (dw input_id, dw start_frame, dw [unused], float32 min_x, float32 max_x, float32 min_y, float32 max_y)
-        // f2 = weight multiplier (starts with calculated value, can be further modified or completely reset)
-        OS.routine_begin(0x20)
-
-        // Check CPU level
-        lbu t0, 0x13(s0) // t0 = cpu level
-        addiu t0, t0, -10 // t0 = 0 if level 10
-        bnez t0, _end // if not lv10, perform original logic
-        nop
-
-        lw t0, 0x0(s2) // t0 = input id
-        addiu at, r0, AI.ATTACK_TABLE.USMASH.INPUT
-        beq t0, at, _uair_upsmash
-        addiu at, r0, AI.ROUTINE.DASH_GRAB
-        beq t0, at, _uair_upsmash
-        addiu at, r0, AI.ROUTINE.DASH_USMASH
-        beq t0, at, _uair_upsmash
-        addiu at, r0, AI.ATTACK_TABLE.USPG.INPUT
-        beq t0, at, _usp
-        nop
-        b _end // no attack matched
-        nop
-
+    cpu_attack_weight:
+}
+include "Unified/Gameplay/FalconRemix/Runtime/CPUAttackWeight.asm"
+scope CaptainShared {
+    scope cpu_attack_weight {
         _uair_upsmash:
         // usmash and uair more often in general
         lui at, 0x4000 // at = 2.0
@@ -758,4 +741,29 @@ scope CaptainShared {
     dw cpu_post_process_falcon; OS.patch_end()
     Character.table_patch_start(cpu_post_process, Character.id.JFALCON, 0x4)
     dw cpu_post_process_falcon; OS.patch_end()
+
 }
+
+// K76 exact recovery; native ownership/layout reconciliation remains pending.
+// Exact K76 instruction-level source recovery. Temporary layout anchors.
+// Named entry points and documented state references are recovered from actual K76 callers.
+// Branch labels describe the observed control flow; native field meanings may still need review.
+// Fixed expansion-memory owners and duplicated native emissions still need reconciliation.
+
+
+include "Unified/Gameplay/Original12/DamageHooks.asm"
+
+include "Unified/Gameplay/FalconRemix/Runtime/PhysicsHooks.asm"
+// Existing Falcon Remix action D7/DA native-format moveset streams.
+// Exact K76 placement retained pending native allocation reconciliation.
+// Existing implementation emitted in sequential recovered resident source.
+
+// Existing Falcon Dive velocity constants.
+// Exact K76 placement retained pending native allocation reconciliation.
+// Existing implementation emitted in sequential recovered resident source.
+
+// Existing Falcon action gate with exact native continuations.
+// Exact K76 placement retained pending native allocation reconciliation.
+// Existing implementation emitted in sequential recovered resident source.
+
+include "Unified/Gameplay/FalconRemix/Runtime/DispatchHooks.asm"

@@ -139,7 +139,7 @@ scope clear_settings_for_1p_: {
     sw      t0, 0x0004(sp)                  // ~
     sw      t1, 0x0008(sp)                  // ~
 
-	li      t0, KirbyHats.spawn_with_hat    // t0 = kirby hat setting address
+	li      t0, K76RecoveredState.kirby_spawn_with_hat // t0 = kirby hat setting address
 	bnezl   a0, pc() + 8                    // don't clear if p1 is human
 	sw      r0, 0x0000(t0)                  // clear 1p
 	lli     t1, 0x0001                      // t1 = 1 (p2)

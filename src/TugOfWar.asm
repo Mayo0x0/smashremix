@@ -220,326 +220,587 @@ scope TugOfWar {
 
     // @ Description
     // Runs when a game starts and sets up Tug of War. Called from Render.asm.
-    scope setup_: {
-        addiu   sp, sp,-0x0030              // allocate stack space
-        sw      ra, 0x0004(sp)              // ~
-
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.TUG_OF_WAR
-        bne     t0, t1, _end                // if not Tug of War, skip
-        addiu   t5, r0, -0x0001             // t5 = 0xFFFFFFFF
-
-        li      t1, last_hit_by_port
-        sw      t5, 0x0000(t1)              // initialize last_hit_by_port
-        li      t1, team_by_port
-        sw      t5, 0x0000(t1)              // initialize team_by_port
-
-        lui     t0, 0x8004
-        lw      t0, 0x66FC(t0)              // t0 = first player object
-        lli     at, 0x0000                  // at = player count
-        addiu   t7, r0, -0x0001             // t7 = first active player's port
-        addiu   t8, r0, -0x0001             // t8 = second active player's port
-
-        _loop:
-        lw      t2, 0x0084(t0)              // t2 = player struct
-        sw      t5, 0x07D4(t2)              // initialize shield_player (fixes vanilla bug)
-        lbu     t3, 0x000D(t2)              // t3 = port
-        lbu     t2, 0x000C(t2)              // t2 = team
-        addu    t4, t1, t3                  // t4 = team_by_port address for this player
-        sb      t2, 0x0000(t4)              // save player_num
-        bltzl   t7, _next                   // if not set yet, set first active player's port
-        or      t7, t3, r0                  // t8 = first active player's port
-        bltzl   t8, _next                   // if not set yet, set second active player's port
-        or      t8, t3, r0                  // t8 = second active player's port
-
-        _next:
-        lw      t0, 0x0004(t0)              // t0 = next player object
-        bnez    t0, _loop
-        addiu   at, at, 0x0001              // at = number of players
-
-        li      t2, is_1v1
-        lli     t0, 0x0002                  // t0 = 2
-        bne     t0, at, _end                // if more than 2 players, last hit by will get updated in another hook
-        sw      r0, 0x0000(t2)              // set is1v1 to FALSE
-
-        li      t0, last_hit_by_port        // t0 = last_hit_by_port
-        addu    t1, t0, t7                  // t1 = first players last_hit_by_port address
-        sb      t8, 0x0000(t1)              // set last_hit_by_port so all stocks get credited to second player
-        addu    t1, t0, t8                  // t1 = second players last_hit_by_port address
-        sb      t7, 0x0000(t1)              // set last_hit_by_port so all stocks get credited to first player
-        lli     t0, OS.TRUE                  // t0 = TRUE
-        sw      t0, 0x0000(t2)              // set is1v1 to TRUE
-
-        _end:
-        lw      ra, 0x0004(sp)              // restore registers
-        jr      ra
-        addiu   sp, sp, 0x0030              // deallocate stack space
+    // Native hooks and compatibility entries for the authoritative K76 setup and stock-credit code.
+    constant setup_(K76TugMode.setup_match_)
+    scope setup_ {
+        constant _loop(K76TugMode.tug_setup_initialize_team_tracking + 0x1C)
     }
-
-    // @ Description
-    // When a KO is attributed to another player, this will increase their stock count
-    // unless they're on the same team
-    scope credit_stock_to_koer_: {
+    scope setup_ {
+        constant _next(K76TugMode.tug_setup_record_fighter_team + 0x14)
+    }
+    scope setup_ {
+        constant _end(K76TugMode.tug_setup_next_fighter_and_check_1v1 + 0x2C)
+    }
+    constant credit_stock_to_koer_(K76TugMode.tug_setup_next_fighter_and_check_1v1 + 0x38)
+    scope credit_stock_to_koer_ {
+        constant _credit(K76TugMode.credit_stock_to_koer_ + 0x34)
+    }
+    scope credit_stock_to_koer_ {
+        constant _check_1v1(K76TugMode.tug_credit_check_opposing_team + 0xBC)
+    }
+    scope credit_stock_to_koer_ {
+        constant _end(K76TugMode.tug_credit_check_opposing_team + 0xE0)
+    }
+    scope credit_stock_to_koer_ {
+        constant _not_hit(K76TugMode.tug_credit_check_opposing_team + 0xE8)
+    }
+    scope credit_stock_to_koer_ {
         OS.patch_start(0xB6884, 0x8013BE44)
-        jal     credit_stock_to_koer_
+        jal     K76TugMode.credit_stock_from_death_ // K76 recovered call target
         lli     t1, VsRemixMenu.mode.TUG_OF_WAR
         OS.patch_end()
+    }
+}
+// Exact K76 instruction-level source recovery. Temporary layout anchors.
+// Named entry points and documented state references are recovered from actual K76 callers.
+// Branch labels describe the observed control flow; native field meanings may still need review.
+// Fixed expansion-memory owners and duplicated native emissions still need reconciliation.
+scope K76TugMode {
+    constant K76_LAST_HIT_BY(TugOfWar.last_hit_by_port)
+    constant NATIVE_MATCH_PORTS(0x800A4D28)
+    constant NATIVE_HUD_RECORD(0x80131748)
 
-        OS.read_word(VsRemixMenu.vs_mode_flag, t2) // t2 = vs_mode_flag
-        bne     t2, t1, _end                // if not Tug of War, skip
-        lw      a2, 0x0000(a3)              // original line 1 - a2 = gSCManagerBattleState
-
-        // t8 is port_id of KOer
-        addiu   t9, r0, -0x0001             // t9 = -1
-        sw      t9, 0x07D4(s0)              // reinitialize shield_player (fixes vanilla bug)
-
-        li      t9, team_by_port
-        addu    t9, t9, t8                  // t9 = address of KOer team
-        lbu     t9, 0x0000(t9)              // t9 = KOer team
-        lbu     t2, 0x000C(s0)              // t2 = player team
-        bne     t2, t9, _credit             // if not the same team, credit!
-        li      t9, last_hit_by_port        // yes, delay slot
-        addu    t9, t9, t2                  // t9 = address of player's last hit by
-        lb      t8, 0x0000(t9)              // t8 = last attacker port
-        bltz    t8, _not_hit                // if not hit at all, handle
+    // Initialize original Tug of War and Tag Tug per-port match records.
+    setup_match_:
+        addiu sp, sp, -0x30
+        sw ra, 0x4(sp)
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x5
+        beq t0, t1, tug_setup_initialize_team_tracking
         nop
-
-        _credit:
-        // t0 is 0x74, the size of the struct
-        multu   t8, t0                      // mflo = offset to KOer struct
-        mflo    t9                          // t9 = offset to KOer struct
-        addu    t2, a2, t9                  // t2 = KOer struct
-        lw      t1, 0x0078(t2)              // t1 = KOer player object
-        lw      t1, 0x0084(t1)              // t1 = KOer player struct
-
-        lb      t9, 0x0014(t1)              // t9 = stock count
-        slti    t8, t9, 0xFF                // t8 = 1 if less than 255 stocks
-        bnezl   t8, pc() + 8                // only increase stock count if within range
-        addiu   t9, t9, 0x0001              // t9 = stock count plus 1
-        sb      t9, 0x0014(t1)              // save updated stock count
-
-        lb      t9, 0x002B(t2)              // t9 = KOer stocks remaining
-        addiu   t9, t9, 0x0001              // t9 = stocks remaining plus 1
-        sb      t9, 0x002B(t2)              // save updated stocks remaining
-
-        li      t2, StockMode.previous_stock_count_table
-        lbu     t8, 0x000D(t1)              // t8 = port
-        addu    t2, t2, t8                  // t2 = address of previous stock count
-        sb      t9, 0x0000(t2)              // save updated previous stock count
-
-        bnez    t9, _check_1v1              // if stocks remaining didn't just increase to 1, skip respawn
-        nop                                 // otherwise, trigger respawn
-
-        OS.save_registers()
-        jal     0x8013CF60                  // ftCommonRebirthDownSetStatus(GObj *this_gobj)
-        lw      a0, 0x0004(t1)              // t1 = KOer player object
-        jal     update_sIFCommonBattlePlace_ // be sure to fix the current place since we just brought someone back
-        lw      a0, 0x0024(sp)              // a0 = KOer player struct
-        OS.restore_registers()
-
-        _check_1v1:
-        OS.read_word(is_1v1, t1)            // t1 = is_1v1
-        bnez    t1, _end                    // if 1v1, then don't clear last hit by
-        lbu     t2, 0x000D(s0)              // t2 = port_id of player
-        li      t8, last_hit_by_port
-        addu    t8, t8, t2                  // t8 = address of port_id to last hit this player
-        addiu   t9, r0, -0x0001             // t9 = -1
-        sb      t9, 0x0000(t8)              // clear last hit by
-
-        _end:
-        jr      ra
-        lb      t8, 0x001D(a2)              // original line 2 - is_show_score
-
-        _not_hit:
-        // if the player somehow SDs without being hit by an opponent...
-        // ...find the closest opponent to credit?
-        // TODO
-        b       _end // change to _credit
+        lui t0, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.tag_tug_flag & 0xFFFF(t0)
+        beqz t0, tug_setup_return
         nop
+    tug_setup_initialize_team_tracking:
+        addiu t5, r0, -0x1
+        lui t1, (K76_LAST_HIT_BY >> 16)
+        ori t1, t1, (K76_LAST_HIT_BY & 0xFFFF)
+        sw t5, 0x0(t1)
+        lui t1, (TugOfWar.team_by_port >> 16)
+        ori t1, t1, (TugOfWar.team_by_port & 0xFFFF)
+        sw t5, 0x0(t1)
+        lui t0, 0x8004
+        lw t0, 0x66fc(t0)
+        ori at, r0, 0x0
+        addiu t7, r0, -0x1
+        addiu t8, r0, -0x1
+    tug_setup_record_fighter_team:
+        lw t2, 0x84(t0)
+        sw t5, 0x7d4(t2)
+        lbu t3, 0xd(t2)
+        lbu t2, 0xc(t2)
+        addu t4, t1, t3
+        sb t2, 0x0(t4)
+        bltzl t7, tug_setup_next_fighter_and_check_1v1
+        or t7, t3, r0
+        bltzl t8, tug_setup_next_fighter_and_check_1v1
+        or t8, t3, r0
+    tug_setup_next_fighter_and_check_1v1:
+        lw t0, 0x4(t0)
+        bnez t0, tug_setup_record_fighter_team
+        addiu at, at, 0x1
+        lui t2, (TugOfWar.is_1v1 >> 16)
+        ori t2, t2, (TugOfWar.is_1v1 & 0xFFFF)
+        ori t0, r0, 0x2
+        bne t0, at, tug_setup_return
+        sw r0, 0x0(t2)
+        lui t0, (K76_LAST_HIT_BY >> 16)
+        ori t0, t0, (K76_LAST_HIT_BY & 0xFFFF)
+        addu t1, t0, t7
+        sb t8, 0x0(t1)
+        addu t1, t0, t8
+        sb t7, 0x0(t1)
+        ori t0, r0, 0x1
+        sw t0, 0x0(t2)
+    tug_setup_return:
+        lw ra, 0x4(sp)
+        jr ra
+        addiu sp, sp, 0x30
+    if pc() - setup_match_ != 0xD0 {
+        error "setup_match_ recovered size changed"
     }
 
-    // @ Description
-    // When a KO is not attributed to another player, then credit a player whom is either:
-    // - The last player to damage the player or break the player's shield this stock
+    // Existing KO stock credit and mode-specific reserve handling.
+    include "SinglePlayer/MasterHandTugCredit.asm"
+
+    // Existing attributed death and stock credit path with original boss and long roster handling.
+    nop // original zero word
+    nop // original zero word
+    credit_stock_from_death_:
+        lui t2, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.vs_mode_flag & 0xFFFF(t2)
+        lw a2, 0x0(a3)
+        beq t2, t1, tug_death_clear_hit_and_read_team
+        nop
+        lui t2, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.tag_tug_flag & 0xFFFF(t2)
+        beqz t2, tug_death_resume_native
+        nop
+    tug_death_clear_hit_and_read_team:
+        addiu t9, r0, -0x1
+        sw t9, 0x7d4(s0)
+        lui t9, (TugOfWar.team_by_port >> 16)
+        ori t9, t9, (TugOfWar.team_by_port & 0xFFFF)
+        addu t9, t9, t8
+        lbu t9, 0x0(t9)
+        lbu t2, 0xc(s0)
+        bne t2, t9, tug_death_compute_recipient_offset
+        lui t9, (K76_LAST_HIT_BY >> 16)
+        ori t9, t9, (K76_LAST_HIT_BY & 0xFFFF)
+        addu t9, t9, t2
+        lb t8, 0x0(t9)
+        bltz t8, tug_death_no_last_hit
+        nop
+    tug_death_compute_recipient_offset:
+        multu t8, t0
+        mflo t9
+        j K76TagReplacement.tag_replacement_check_last_hit_port
+        nop
+        nop
+        tug_increment_recipient_stock_check:
+        lb t9, 0x14(t1)
+        slti t8, t9, 0xff
+        bnezl t8, tug_death_increment_recipient_stock
+        addiu t9, t9, 0x1
+    tug_death_increment_recipient_stock:
+        sb t9, 0x14(t1)
+        lb t9, 0x2b(t2)
+        addiu t9, t9, 0x1
+        sb t9, 0x2b(t2)
+        lw t8, 0x8(t1)
+        ori t4, r0, 0xc
+        bne t8, t4, tug_death_update_previous_stock
+        nop
+        lbu t8, 0xd(t1)
+        lui t4, ((K76MasterHandState.vs_reserves) >> 16)
+        ori t4, t4, ((K76MasterHandState.vs_reserves) & 0xFFFF)
+        addu t4, t4, t8
+        sb t9, 0x0(t4)
+    tug_death_update_previous_stock:
+        lui t2, (StockMode.previous_stock_count_table >> 16)
+        ori t2, t2, (StockMode.previous_stock_count_table & 0xFFFF)
+        lbu t8, 0xd(t1)
+        addu t2, t2, t8
+        sb t9, 0x0(t2)
+        lui t4, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t4, VsRemixMenu.tag_tug_flag & 0xFFFF(t4)
+        beqz t4, tug_death_check_final_stock
+        nop
+        addiu sp, sp, -0x70
+        sw at, 0x4(sp)
+        sw v0, 0x8(sp)
+        sw v1, 0xc(sp)
+        sw a0, 0x10(sp)
+        sw a1, 0x14(sp)
+        sw a2, 0x18(sp)
+        sw a3, 0x1c(sp)
+        sw t0, 0x20(sp)
+        sw t1, 0x24(sp)
+        sw t2, 0x28(sp)
+        sw t3, 0x2c(sp)
+        sw t4, 0x30(sp)
+        sw t5, 0x34(sp)
+        sw t6, 0x38(sp)
+        sw t7, 0x3c(sp)
+        sw t8, 0x40(sp)
+        sw t9, 0x44(sp)
+        sw s0, 0x48(sp)
+        sw s1, 0x4c(sp)
+        sw s2, 0x50(sp)
+        sw s3, 0x54(sp)
+        sw s4, 0x58(sp)
+        sw s5, 0x5c(sp)
+        sw s6, 0x60(sp)
+        sw s7, 0x64(sp)
+        sw s8, 0x68(sp)
+        sw ra, 0x6c(sp)
+        jal K76TagTeamSwap.advance_long_roster_on_ko_
+        or a0, t1, r0
+        lw at, 0x4(sp)
+        lw v0, 0x8(sp)
+        lw v1, 0xc(sp)
+        lw a0, 0x10(sp)
+        lw a1, 0x14(sp)
+        lw a2, 0x18(sp)
+        lw a3, 0x1c(sp)
+        lw t0, 0x20(sp)
+        lw t1, 0x24(sp)
+        lw t2, 0x28(sp)
+        lw t3, 0x2c(sp)
+        lw t4, 0x30(sp)
+        lw t5, 0x34(sp)
+        lw t6, 0x38(sp)
+        lw t7, 0x3c(sp)
+        lw t8, 0x40(sp)
+        lw t9, 0x44(sp)
+        lw s0, 0x48(sp)
+        lw s1, 0x4c(sp)
+        lw s2, 0x50(sp)
+        lw s3, 0x54(sp)
+        lw s4, 0x58(sp)
+        lw s5, 0x5c(sp)
+        lw s6, 0x60(sp)
+        lw s7, 0x64(sp)
+        lw s8, 0x68(sp)
+        lw ra, 0x6c(sp)
+        addiu sp, sp, 0x70
+    tug_death_check_final_stock:
+        bnez t9, tug_death_clear_last_hit
+        nop
+        addiu sp, sp, -0x70
+        sw at, 0x4(sp)
+        sw v0, 0x8(sp)
+        sw v1, 0xc(sp)
+        sw a0, 0x10(sp)
+        sw a1, 0x14(sp)
+        sw a2, 0x18(sp)
+        sw a3, 0x1c(sp)
+        sw t0, 0x20(sp)
+        sw t1, 0x24(sp)
+        sw t2, 0x28(sp)
+        sw t3, 0x2c(sp)
+        sw t4, 0x30(sp)
+        sw t5, 0x34(sp)
+        sw t6, 0x38(sp)
+        sw t7, 0x3c(sp)
+        sw t8, 0x40(sp)
+        sw t9, 0x44(sp)
+        sw s0, 0x48(sp)
+        sw s1, 0x4c(sp)
+        sw s2, 0x50(sp)
+        sw s3, 0x54(sp)
+        sw s4, 0x58(sp)
+        sw s5, 0x5c(sp)
+        sw s6, 0x60(sp)
+        sw s7, 0x64(sp)
+        sw s8, 0x68(sp)
+        sw ra, 0x6c(sp)
+        jal Global.native_entry.fighter.rebirth_down_set_status
+        lw a0, 0x4(t1)
+        jal update_battle_place_
+        lw a0, 0x24(sp)
+        lw at, 0x4(sp)
+        lw v0, 0x8(sp)
+        lw v1, 0xc(sp)
+        lw a0, 0x10(sp)
+        lw a1, 0x14(sp)
+        lw a2, 0x18(sp)
+        lw a3, 0x1c(sp)
+        lw t0, 0x20(sp)
+        lw t1, 0x24(sp)
+        lw t2, 0x28(sp)
+        lw t3, 0x2c(sp)
+        lw t4, 0x30(sp)
+        lw t5, 0x34(sp)
+        lw t6, 0x38(sp)
+        lw t7, 0x3c(sp)
+        lw t8, 0x40(sp)
+        lw t9, 0x44(sp)
+        lw s0, 0x48(sp)
+        lw s1, 0x4c(sp)
+        lw s2, 0x50(sp)
+        lw s3, 0x54(sp)
+        lw s4, 0x58(sp)
+        lw s5, 0x5c(sp)
+        lw s6, 0x60(sp)
+        lw s7, 0x64(sp)
+        lw s8, 0x68(sp)
+        lw ra, 0x6c(sp)
+        addiu sp, sp, 0x70
+    tug_death_clear_last_hit:
+        lui t1, ((TugOfWar.is_1v1 + 0x8000) >> 16)
+        lw t1, TugOfWar.is_1v1 & 0xFFFF(t1)
+        bnez t1, tug_death_resume_native
+        lbu t2, 0xd(s0)
+        lui t8, (K76_LAST_HIT_BY >> 16)
+        ori t8, t8, (K76_LAST_HIT_BY & 0xFFFF)
+        addu t8, t8, t2
+        addiu t9, r0, -0x1
+        sb t9, 0x0(t8)
+    tug_death_resume_native:
+        jr ra
+        lb t8, 0x1d(a2)
+    tug_death_no_last_hit:
+        b tug_death_resume_native
+        nop
+    if pc() - credit_stock_from_death_ != 0x2EC {
+        error "credit_stock_from_death_ recovered size changed"
+    }
+
+    // Original hit and shield-hit ownership updates.
+// Existing implementation emitted in sequential recovered resident source.
+}
+scope TugOfWar {
+    // Existing K76 Tag Tug selection and roster owners, not newly allocated state.
+    constant K76_TAG_TUG_ROSTER_HELPER(K76TagTeamSwap.advance_long_roster_on_ko_)
+
+    // Credit path for unattributed KOs, including the original Tag Tug and boss stock handling.
     scope credit_stock_when_no_koer_: {
         OS.patch_start(0xB68C4, 0x8013BE84)
-        jal     credit_stock_when_no_koer_
-        lli     t1, VsRemixMenu.mode.TUG_OF_WAR
+        jal credit_stock_when_no_koer_
+        lli t1, VsRemixMenu.mode.TUG_OF_WAR
         OS.patch_end()
 
-        OS.read_word(VsRemixMenu.vs_mode_flag, t2) // t2 = vs_mode_flag
-        bne     t2, t1, _end                // if not Tug of War, skip
-        lbu     t3, 0x000D(s0)              // original line 1 - t3 = port_id of KO'd player
-
-        OS.read_word(is_1v1, t1)            // t1 = is_1v1
-        addiu   t9, r0, -0x0001             // t9 = -1
-        sw      t9, 0x07D4(s0)              // reinitialize shield_player (fixes vanilla bug)
-        li      t4, last_hit_by_port
-        addu    t2, t4, t3                  // t2 = address of port_id to last hit this player
-        lb      t4, 0x0000(t2)              // t4 = port_id of player who last hit this player, or -1
-        beqzl   t1, pc() + 8                // if not 1v1, then clear last hit by
-        sb      t9, 0x0000(t2)              // clear last hit by
-        bltz    t4, _not_hit                // if not hit at all, handle
+        // Preserve the original mode tests, including the separate Tag Tug flag.
+        lui t2, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.vs_mode_flag & 0xFFFF(t2)
+        beq t2, t1, _mode_enabled
         nop
-
+        lui t2, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t2, VsRemixMenu.tag_tug_flag & 0xFFFF(t2)
+        beqz t2, _end
+        nop
+        _mode_enabled:
+        // Read the last attacker by KOed fighter port and reset the shield player.
+        lbu t3, 0xd(s0)
+        OS.read_word(is_1v1, t1)
+        addiu t9, r0, -0x1
+        sw t9, 0x7d4(s0)
+        li t4, last_hit_by_port
+        addu t2, t4, t3
+        lb t4, 0x0(t2)
+        beqzl t1, _check_unattributed
+        sb t9, 0x0(t2)
+        _check_unattributed:
+        // The accepted K76 branch goes directly to the no-credit path; retain it exactly.
+        b _not_hit
+        nop
         _credit:
-        lli     t0, 0x0074                  // t0 = size of the struct
-        multu   t4, t0                      // mflo = offset to KOer struct
-        mflo    t9                          // t9 = offset to KOer struct
-        addu    t2, a2, t9                  // t2 = KOer struct
-        lw      t1, 0x0078(t2)              // t1 = KOer player object
-        lw      t1, 0x0084(t1)              // t1 = KOer player struct
-
-        lb      t9, 0x0014(t1)              // t9 = stock count
-        slti    t4, t9, 0xFF                // t4 = 1 if less than 255 stocks
-        bnezl   t4, pc() + 8                // only increase stock count if within range
-        addiu   t9, t9, 0x0001              // t9 = stock count plus 1
-        sb      t9, 0x0014(t1)              // save updated stock count
-
-        lb     t9, 0x002B(t2)               // t9 = KOer stocks remaining
-        addiu   t9, t9, 0x0001              // t9 = stocks remaining plus 1
-        sb      t9, 0x002B(t2)              // save updated stocks remaining
-
-        li      t2, StockMode.previous_stock_count_table
-        lbu     t4, 0x000D(t1)              // t4 = port
-        addu    t2, t2, t4                  // t2 = address of previous stock count
-        sb      t9, 0x0000(t2)              // save updated previous stock count
-
-        bnez    t9, _end                    // if stocks remaining didn't just increase to 1, end
-        nop                                 // otherwise, trigger respawn
-
-        OS.save_registers()
-        jal     0x8013CF60                  // ftCommonRebirthDownSetStatus(GObj *this_gobj)
-        lw      a0, 0x0004(t1)              // t1 = KOer player object
-        jal     update_sIFCommonBattlePlace_ // be sure to fix the current place since we just brought someone back
-        lw      a0, 0x0024(sp)              // a0 = KOer player struct
-        OS.restore_registers()
-
-        _end:
-        jr      ra
-        sll     t4, t3, 0x0003              // original line 2
-
-        _not_hit:
-        // if the player somehow SDs without being hit...
-        // ...find the closest opponent to credit?
-        // TODO
-        b       _end // change to _credit
+        // Retain the existing stock-credit body, including the Master Hand reserve byte.
+        ori t0, r0, 0x74
+        multu t4, t0
+        mflo t9
+        addu t2, a2, t9
+        lw t1, 0x78(t2)
+        lw t1, 0x84(t1)
+        lb t9, 0x14(t1)
+        slti t4, t9, 0xff
+        bnezl t4, _store_stock
+        addiu t9, t9, 0x1
+        _store_stock:
+        sb t9, 0x14(t1)
+        lb t9, 0x2b(t2)
+        addiu t9, t9, 0x1
+        sb t9, 0x2b(t2)
+        lw t4, 0x8(t1)
+        ori t8, r0, 0xc
+        bne t4, t8, _previous_stock
         nop
+        lbu t4, 0xd(t1)
+        li t8, SinglePlayerModes.K76_MH_VS_RESERVES
+        addu t8, t8, t4
+        sb t9, 0x0(t8)
+        _previous_stock:
+        // Update the original previous-stock table.
+        li t2, StockMode.previous_stock_count_table
+        lbu t4, 0xd(t1)
+        addu t2, t2, t4
+        sb t9, 0x0(t2)
+        lui t4, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t4, VsRemixMenu.tag_tug_flag & 0xFFFF(t4)
+        beqz t4, _check_respawn
+        nop
+        // Call the existing Tag Tug roster helper with the original saved registers.
+        OS.save_registers()
+        jal K76_TAG_TUG_ROSTER_HELPER
+        or a0, t1, r0
+        OS.restore_registers()
+        _check_respawn:
+        // Rebirth only if the resulting stock count is zero.
+        bnez t9, _end
+        nop
+        OS.save_registers()
+        jal Global.native_entry.fighter.rebirth_down_set_status
+        lw a0, 0x4(t1)
+        jal K76TugMode.update_battle_place_
+        lw a0, 0x24(sp)
+        OS.restore_registers()
+        _end:
+        jr ra
+        sll t4, t3, 0x3
+        _not_hit:
+        b _end
+        nop
+    }
+    if pc() - credit_stock_when_no_koer_ != 0x2C4 {
+        error "K76 credit_stock_when_no_koer_ size mismatch"
     }
 
     // @ Description
     // Updates last_hit_by_port when a attacker causes damage or breaks shield
-    scope update_last_hit_by_: {
-        // damage
+    // Native hooks and compatibility entries for the authoritative K76 damage/placement code.
+    constant update_last_hit_by_(K76TugMode.update_last_hit_by_)
+    scope update_last_hit_by_ {
+        constant _damage(K76TugMode.update_last_hit_by_)
+    }
+    scope update_last_hit_by_ {
+        constant _end_damage(K76TugMode.tug_damage_credit_check_teams + 0x24)
+    }
+    scope update_last_hit_by_ {
+        constant _end(K76TugMode.tug_damage_credit_check_teams + 0x28)
+    }
+    scope update_last_hit_by_ {
+        constant _shield(K76TugMode.tug_damage_credit_check_teams + 0x30)
+    }
+    constant update_sIFCommonBattlePlace_(K76TugMode.update_battle_place_)
+    scope update_sIFCommonBattlePlace_ {
+        constant _loop(K76TugMode.tug_place_count_teammates_loop)
+    }
+    scope update_sIFCommonBattlePlace_ {
+        constant _next(K76TugMode.tug_place_next_teammate)
+    }
+    scope update_sIFCommonBattlePlace_ {
+        constant _fix_place(K76TugMode.tug_place_increment_battle_place)
+    }
+    scope update_sIFCommonBattlePlace_ {
+        constant _end(K76TugMode.tug_place_return)
+    }
+    scope update_last_hit_by_ {
         OS.patch_start(0xBBF74, 0x80141534)
         jal     update_last_hit_by_._damage
         lw      v1, 0x0084(v0)              // original line 1 - v1 = attacker player struct
         OS.patch_end()
-        // shield
+    }
+    scope update_last_hit_by_ {
         OS.patch_start(0xC3FC4, 0x80149584)
         jal     update_last_hit_by_._shield
         sw      r0, 0x0014(sp)              // original line 1
         OS.patch_end()
-
-        _damage:
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.TUG_OF_WAR
-        bne     t0, t1, _end_damage         // if not Tug of War, skip
-        lbu     t0, 0x000C(v1)              // t0 = attacker team
-
-        OS.read_word(is_1v1, t1)            // t1 = is_1v1
-        bnez    t1, _end_damage             // if 1v1, skip
-        lbu     t1, 0x000C(s0)              // t1 = player team
-
-        beq     t0, t1, _end_damage         // if on the same team, skip
-        lbu     t0, 0x000D(s0)              // t0 = player port
-
-        li      t1, last_hit_by_port
-        addu    t0, t1, t0                  // t0 = address of last hit by port
-        lbu     t1, 0x000D(v1)              // t1 = attacker port
-
-        // safeguard for invalid attacker ports, which may not be necessary here, but just in case!
-        slti    t2, t1, 0x0004              // t2 = 1 if attacker port is valid
-        bnezl   t2, _end_damage             // if valid, update last hit by
-        sb      t1, 0x0000(t0)              // update last hit by
-
-        _end_damage:
-        lhu     t0, 0x07B8(v1)              // original line 2 - t0 = attacker attack_count
-
-        _end:
-        jr      ra
-        nop
-
-        _shield:
-        // a1 is shield_player
-        bltz    a1, _end                    // if no shield_player, skip
-        sw      r0, 0x0010(sp)              // original line 2
-        slti    t1, a1, 0x0004              // t1 = 1 if player port is valid (can be 4 for items with no owner?)
-        beqz    t1, _end                    // if not valid, skip
-        lli     t1, VsRemixMenu.mode.TUG_OF_WAR
-
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        bne     t0, t1, _end                // if not Tug of War, skip
-        lbu     t1, 0x000C(s0)              // t1 = player team
-
-        OS.read_word(is_1v1, t0)            // t0 = is_1v1
-        bnez    t0, _end                    // if 1v1, skip
-        li      t0, team_by_port            // yes, delay slot
-        addu    t2, t0, a1                  // t2 = address of attacker team
-        lbu     t0, 0x0000(t2)              // t0 = attacker team
-
-        li      t1, last_hit_by_port
-        beq     t0, t1, _end                // if on the same team, skip
-        lbu     t0, 0x000D(s0)              // t0 = player port
-        addu    t0, t1, t0                  // t0 = address of last hit by port
-        b       _end
-        sb      a1, 0x0000(t0)              // update last hit by
-    }
-
-    // @ Description
-    // Updates the sIFCommonBattlePlace value which tracks the current place
-    // of the next team/player to be eliminated.
-    // Loosely based off of 0x8011388C (ifCommonBattleUpdateScoreStocks)
-    // @ Arguments
-    // a0 - resurrected player struct
-    scope update_sIFCommonBattlePlace_: {
-        OS.read_byte(Global.vs.teams, t1)   // t1 = 1 if teams
-        beqz    t1, _fix_place              // if not teams, always fix place
-        lbu     t1, 0x000C(a0)              // t1 = resurrected player team
-
-        lui     t0, 0x8004
-        lw      t0, 0x66FC(t0)              // t0 = first player object
-        lli     at, 0x0000                  // at = teammate count
-
-        _loop:
-        lw      t2, 0x0084(t0)              // t2 = player struct
-        beq     t2, a0, _next               // if this is the resurrected player, skip
-        lbu     t3, 0x000C(t2)              // t3 = team
-        bne     t3, t1, _next               // if not on the same team, skip
-        lb      t9, 0x0014(t2)              // t9 = stock count
-        bgezl   t9, _next                   // if teammate has stocks remaining, increment teammates
-        addiu   at, at, 0x0001              // at = teammate count plus 1
-
-        _next:
-        lw      t0, 0x0004(t0)              // t0 = next player object
-        bnez    t0, _loop                   // loop if there is a next player
-        nop
-
-        bgtz    at, _end                    // if teammate count is greater than 0, skip
-        nop
-
-        // if here, no other teammates remain so we need to fix
-
-        _fix_place:
-        li      t0, 0x801317F4              // t0 = address of sIFCommonBattlePlace
-        lw      t1, 0x0000(t0)              // t1 = sIFCommonBattlePlace
-        addiu   t1, t1, 0x0001              // sIFCommonBattlePlace++
-        sw      t1, 0x0000(t0)              // write back sIFCommonBattlePlace
-
-        _end:
-        jr      ra
-        nop
     }
 }
+// Native Tug damage and place routines, followed by the existing movement table.
+scope K76TugMode {
+    update_last_hit_by_:
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x5
+        beq t0, t1, tug_damage_credit_check_teams
+        nop
+        lui t0, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.tag_tug_flag & 0xFFFF(t0)
+        beqz t0, tug_damage_resume_native_load
+        nop
+    tug_damage_credit_check_teams:
+        lbu t0, 0xc(v1)
+        lui t1, ((TugOfWar.is_1v1 + 0x8000) >> 16)
+        lw t1, TugOfWar.is_1v1 & 0xFFFF(t1)
+        bnez t1, tug_damage_resume_native_load
+        lbu t1, 0xc(s0)
+        beq t0, t1, tug_damage_resume_native_load
+        lbu t0, 0xd(s0)
+        lui t1, (K76_LAST_HIT_BY >> 16)
+        ori t1, t1, (K76_LAST_HIT_BY & 0xFFFF)
+        addu t0, t1, t0
+        lbu t1, 0xd(v1)
+        slti t2, t1, 0x4
+        bnezl t2, tug_damage_resume_native_load
+        sb t1, 0x0(t0)
+    tug_damage_resume_native_load:
+        lhu t0, 0x7b8(v1)
+    tug_hit_credit_return:
+        jr ra
+        nop
+    shield_hit_credit_adapter_:
+        bltz a1, tug_hit_credit_return
+        sw r0, 0x10(sp)
+        slti t1, a1, 0x4
+        beqz t1, tug_hit_credit_return
+        ori t1, r0, 0x5
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        beq t0, t1, tug_shield_credit_check_teams
+        nop
+        lui t0, ((VsRemixMenu.tag_tug_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.tag_tug_flag & 0xFFFF(t0)
+        beqz t0, tug_hit_credit_return
+        nop
+    tug_shield_credit_check_teams:
+        lbu t1, 0xc(s0)
+        lui t0, ((TugOfWar.is_1v1 + 0x8000) >> 16)
+        lw t0, TugOfWar.is_1v1 & 0xFFFF(t0)
+        bnez t0, tug_hit_credit_return
+        lui t0, (TugOfWar.team_by_port >> 16)
+        ori t0, t0, (TugOfWar.team_by_port & 0xFFFF)
+        addu t2, t0, a1
+        lbu t0, 0x0(t2)
+        lui t1, (K76_LAST_HIT_BY >> 16)
+        ori t1, t1, (K76_LAST_HIT_BY & 0xFFFF)
+        beq t0, t1, tug_hit_credit_return
+        lbu t0, 0xd(s0)
+        addu t0, t1, t0
+        b tug_hit_credit_return
+        sb a1, 0x0(t0)
+    if pc() - shield_hit_credit_adapter_ != 0x70 {
+        error "update_last_hit_by_ recovered size changed"
+    }
+
+    // Existing team/individual place calculation and native continuation.
+    update_battle_place_:
+        lui t1, ((Global.vs.teams + 0x8000) >> 16)
+        lb t1, Global.vs.teams & 0xFFFF(t1)
+        beqz t1, tug_place_increment_battle_place
+        lbu t1, 0xc(a0)
+        lui t0, 0x8004
+        lw t0, 0x66fc(t0)
+        ori at, r0, 0x0
+    tug_place_count_teammates_loop:
+        lw t2, 0x84(t0)
+        beq t2, a0, tug_place_next_teammate
+        lbu t3, 0xc(t2)
+        bne t3, t1, tug_place_next_teammate
+        lb t9, 0x14(t2)
+        bgezl t9, tug_place_next_teammate
+        addiu at, at, 0x1
+    tug_place_next_teammate:
+        lw t0, 0x4(t0)
+        bnez t0, tug_place_count_teammates_loop
+        nop
+        bgtz at, tug_place_return
+        nop
+    tug_place_increment_battle_place:
+        lui t0, 0x8013
+        ori t0, t0, 0x17f4
+        lw t1, 0x0(t0)
+        addiu t1, t1, 0x1
+        sw t1, 0x0(t0)
+    tug_place_return:
+        jr ra
+        nop
+    if pc() - update_battle_place_ != 0x68 {
+        error "update_battle_place_ recovered size changed"
+    }
+}
+
+include "Unified/Gameplay/Original12/Multipliers.asm"
+
+// Existing adjacent fifth-port color cleanup.
+scope Item {
+    scope CloakingDevice {
+scope clear_extra_override_: {
+    lw      t5, 0x0010(t1)
+    beqzl   t5, _end
+    sw      r0, 0x0010(t0)
+    lli     t6, CharEnvColor.state.NONE
+    beql    t5, t6, _end
+    sw      t2, 0x0010(t0)
+    lli     t6, CharEnvColor.state.DARK
+    beql    t5, t6, _end
+    sw      t3, 0x0010(t0)
+    sw      t4, 0x0010(t0)
+    _end:
+    jr      ra
+    nop
+}
+    }
+}
+
+
+// Existing K76 native engine hook: K76TugMode.shield_hit_credit_adapter_.
+OS.patch_start(0x000C3FC4, 0x80149584)
+    jal K76TugMode.shield_hit_credit_adapter_
+OS.patch_end()
+
 
 } // __TUG_OF_WAR__

@@ -1237,7 +1237,7 @@ scope MewtwoNSP {
         lw      a1, 0x0104(v0)              // a1 = projectile damage
         lw      a0, 0x0074(a0)              // a0 = projectile first bone(0) struct
         addiu   a0, a0, 0x001C              // a0 = projectile x/y/z coordinates
-        li      t6, GFX.current_gfx_id      // t6 = current_gfx_id
+        li      t6, GFX.live_current_gfx_id // t6 = current_gfx_id
         lli     at, 0x006C                  // at = dark cross id
         jal     0x800FE2F4                  // create fire cross effect
         sw      at, 0x0000(t6)              // set dark cross as current GFX id
@@ -1268,7 +1268,7 @@ scope MewtwoNSP {
         lw      v0, 0x0084(a0)              // v0 = projectile special struct
         lw      a0, 0x0074(a0)              // a0 = projectile first bone(0) struct
         addiu   a0, a0, 0x001C              // a0 = projectile x/y/z coordinates
-        li      t7, GFX.current_gfx_id      // t7 = current_gfx_id
+        li      t7, GFX.live_current_gfx_id // t7 = current_gfx_id
         lw      t6, 0x02A4(v0)              // t6 = charge level
         lli     at, 0x0007                  // at = 7 (full charge)
         beq     at, t6, _full_charge        // branch if projectile is fully charged
@@ -1627,7 +1627,7 @@ scope MewtwoUSP {
         lbu     at, 0x018D(s0)              // at = bit field
         ori     at, at, 0x0001              // enable bitflag for invisibility
         sb      at, 0x018D(s0)              // update bit field
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(s0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value
@@ -1751,7 +1751,7 @@ scope MewtwoUSP {
         lbu     at, 0x018D(a0)              // at = bit field
         ori     at, at, 0x0001              // enable bitflag for invisibility
         sb      at, 0x018D(a0)              // update bit field
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(a0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value
@@ -1793,7 +1793,7 @@ scope MewtwoUSP {
         lbu     at, 0x018D(a0)              // at = bit field
         ori     at, at, 0x0001              // enable bitflag for invisibility
         sb      at, 0x018D(a0)              // update bit field
-        li      t0, CharEnvColor.moveset_table
+        li      t0, K76RecoveredState.env_moveset
         lbu     t1, 0x000D(a0)              // t1 = port
         sll     t1, t1, 0x0002              // t1 = offset to env color override value
         addu    t0, t0, t1                  // t0 = address of env color override value

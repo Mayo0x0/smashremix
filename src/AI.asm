@@ -70,7 +70,7 @@ scope AI {
         _check_size:
         // s0 = player struct
         // at is safe register
-        li      at, Size.multiplier_table
+        li      at, K76RecoveredState.size_multiplier
         lbu     t9, 0x000D(s0)              // t9 = controller port
         sll     t9, t9, 0x0002              // t9 = offset to player entry
         addu    at, at, t9                  // at = player entry (float)
@@ -524,8 +524,10 @@ scope AI {
         addiu   t3, t3, (Global.vs.P_DIFF * 4)  // t3 = address of last player struct
 
         _loop:
-        bgt     t0, t3, _original           // if (t0 > p4), skip -- end if we're past port 4
+        slt at, t3, t0
+        j K76PrivateFighterHistory.private_tech_search_resume // Existing private tech-search continuation
         lbu     t2, 0x0002(t0)              // t2 = enum (man, cpu, none)
+        tech_resume_native_port_scan:
         lli     t1, 0x0002                  // t1 = none
         beql    t1, t2, _loop               // if (port is empty), go to next port
         addiu   t0, t0, Global.vs.P_DIFF    // else, increment pointer and loop
@@ -595,7 +597,7 @@ scope AI {
         jal     tech_fail_                  // don't tech
         move    a0, s0                      // a0 - player object
 
-        li      t0, VsStats.tech_miss_tracker
+        li      t0, K76RecoveredState.stats_tech_miss
         lbu     t2, 0x000D(s1)              // t2 = player index (0 - 3)
         sll     t2, t2, 0x0002              // t2 = player index * 4
         addu    t0, t0, t2                  // t0 = address of missed techs for this player
@@ -1313,12 +1315,13 @@ scope AI {
         // TODO: add a check for remix 1P giant
 
         define _table(Item.FranklinBadge.players_with_franklin_badge)
-        OS.lui_table({_table}, v0)          // v0 = first half of table address
-        lbu     at, 0x000D(s0)              // at = port
-        sll     at, at, 0x0002              // at = offset to player entry
-        addu    v0, v0, at                  // v0 = offset of players badge
-        OS.table_read_word({_table}, v0, v0) // v0 = players entry in table
+        j K76NativeMatchHistory.p5_ai_input_callback_check_
+        lbu at, 0xD(s0)
+        nop
+        nop
+        nop
 
+        projectile_resume_badge_check:
         bnez    v0, _ignore_projectile      // ignore the projectile if cpu wearing badge
         nop
 
@@ -1562,9 +1565,14 @@ scope AI {
     command_table:
     constant TABLE_ORIGIN(origin())
     OS.copy_segment(ORIGINAL_TABLE, (0x31 * 0x4))
-    while pc() < (command_table + (CPU_COMMAND_TABLE_MAX_ENTRIES * 0x4)) {
+    // Existing K76 high command slots share the resident indicator code range.
+    while pc() < (command_table + 0x160) {
         dw 0x00000000
     }
+}
+include "Unified/Visuals/WantedIndicatorRuntime.asm"
+fill 0x98, 0 // original unused table tail
+scope AI {
 
     constant NUM_VANILLA_CPU_INPUT_ROUTINES(0x31)
     variable NUM_ADDED_CPU_INPUT_ROUTINES(0)
@@ -6532,7 +6540,7 @@ scope AI {
         // Adds DI to CPU behavior
         scope cpu_di_: {
             OS.patch_start(0xB4E08, 0x8013A3C8)
-            jal     cpu_di_
+            jal     K76PrivateFighterHistory.private_slot_initialization_
             lui     at, 0x8019                      // original line 1
             OS.patch_end()
 
@@ -7332,6 +7340,7 @@ scope AI {
     // Manage off-stage AI 0x80134B30
 
     }
+
 
 
 } // __AI__

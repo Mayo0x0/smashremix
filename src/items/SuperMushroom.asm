@@ -33,6 +33,7 @@ dw 0                                    // 0x3C - ?
 // @ Description
 // References to registered routine objects for keeping track whether or not a player has a mushroom
 player_shrooms:
+lightning_shrink_timer_storage: // K76 live storage in the existing native allocation
 dw 0, 0, 0, 0                           // references for p1 through p4
 
 // @ Description
@@ -58,7 +59,7 @@ scope spawn_custom_item_based_on_star_: {
     lw      a1, 0x0000(at)                  // a1 = item info array pointer
 
     // increment spawning_shrooms and modify x/y speed
-    li      at, spawning_shrooms
+    li      at, GFXRoutine.port_override.mushroom_spawn_counter_storage
     lw      t1, 0x0000(at)                  // t1 = current spawning shroom count
     addiu   t1, t1, 0x0001                  // t1++
     sw      t1, 0x0000(at)                  // update spawning shroom count
@@ -158,7 +159,7 @@ scope movement_routine_no_bounce_: {
     OS.copy_segment(0xEF370, 0x4 * 4)
 
     // reset spawning_shrooms count
-    li      a2, spawning_shrooms
+    li      a2, GFXRoutine.port_override.mushroom_spawn_counter_storage
     sw      r0, 0x0000(a2)                  // reset spawning shroom count
 
     lh      a2, 0x0092(a0)                  // a2 = 0x0800 if grounded
@@ -184,15 +185,15 @@ scope collide_mushroom_: {
     OS.save_registers()
 
     // Get the player's size multiplier address
-    li      t0, Size.multiplier_table
+    li      t0, K76RecoveredState.size_multiplier
     lbu     t1, 0x000D(a0)              // t1 = port
     sll     t1, t1, 0x0002              // t1 = offset to size multiplier
     addu    t0, t0, t1                  // t0 = address of size multiplier
     sw      t0, 0x0020(sp)              // remember address of size multiplier
-    li      t0, player_shrooms
+    li      t0, Item.Pwing.mushroom_player_objects_storage
     addu    t0, t0, t1                  // t0 = address of shroom routine object pointer
     sw      t0, 0x0024(sp)              // remember address of shroom routine object pointer
-    li      t0, Size.match_state_table
+    li      t0, K76RecoveredState.size_match_state
     addu    t0, t0, t1                  // t0 = address of player's match size state
     lw      t0, 0x0000(t0)              // t0 = player's match size state
     sw      t0, 0x002C(sp)              // remember player's match size state
@@ -644,12 +645,12 @@ scope handle_active_mushroom_: {
 // @ Description
 // Clears the effects of active mushrooms.
 scope clear_active_mushrooms_: {
-    li      t0, player_shrooms
-    sw      r0, 0x0000(t0)              // clear shroom routine object pointer p1
-    sw      r0, 0x0004(t0)              // clear shroom routine object pointer p1
-    sw      r0, 0x0008(t0)              // clear shroom routine object pointer p3
+    li      t0, Item.Pwing.mushroom_player_objects_storage
+    sd r0, 0x0000(t0) // clear ports 1 and 2
+    sd r0, 0x0008(t0) // clear ports 3 and 4
+    nop
     jr      ra
-    sw      r0, 0x000C(t0)              // clear shroom routine object pointer p4
+    sw r0, 0x0010(t0) // clear port 5
 }
 
 // @ Description

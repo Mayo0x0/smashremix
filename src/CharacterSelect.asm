@@ -30,7 +30,7 @@ scope CharacterSelect {
     db Character.id.LANKY
     db Character.id.DRAGONKING
     db Character.id.EBI
-    db Character.id.PIANO
+    db Character.id.EBI
     OS.align(4)
     constant NUM_BONUS_CHARS(10)
 
@@ -114,7 +114,7 @@ scope CharacterSelect {
     // @ Description
     // Patch vs mode character select loading routine to use load_character_model_
     OS.patch_start(0x139440, 0x8013B1C0)
-    jal     load_character_model_
+    jal     PrivateDamageHUD.reset_private_owners_and_load_character_
     OS.patch_end()
 
     // @ Description
@@ -1130,7 +1130,7 @@ scope CharacterSelect {
         OS.patch_start(0x136AD8, 0x80138858)
 //      jal     0x80018A30                  // original line 1
 //      addiu   a0, r0, 0xC                 // original line 2
-        jal     get_random_char_id_
+        jal     K76NativeMatchHistory.br_random_retry_entry // K76 recovered call target
         nop
         OS.patch_end()
 
@@ -1158,7 +1158,7 @@ scope CharacterSelect {
         li      s0, Toggles.entry_variant_random
         lw      s0, 0x0004(s0)              // s0 = random select (0 = DEFAULT, 1 = BONUS, 2 = ALL VARIANTS, 3 = VANILLA)
         bnezl   s0, pc() + 8                // if random select is not 'DEFAULT', then include
-        addiu   a0, a0, NUM_BONUS_CHARS     // a0 = all slots including bonus
+        addiu a0, a0, 9
 
         OS.read_word(TwelveCharBattle.twelve_cb_flag, s0) // s0 = 1 if 12cb
         bnezl   s0, pc() + 8                // if 12cb, use correct slot count
@@ -1335,12 +1335,19 @@ scope CharacterSelect {
         add     s0, a1, a0                  // s0 = recent_randoms_table + port offset
 
         lb      a1, 0x0007(s0)              // a1 = index
-        add     a0, a1, s0                  // a0 = recent_randoms_table + index offset
-        sb      v0, 0x0000(a0)              // store pending character ID in table in this offset slot
-
-        // loop through table and check for matches
-        lli     at, RRL_NUM_SLOTS           // at = number of slots to loop through
-        or      a0, r0, r0                  // clear a0
+        addiu v1, a1, -1
+        bgez v1, _k76_previous_random
+        nop
+        lli v1, 5
+        _k76_previous_random:
+        addu a0, s0, v1
+        lb a0, 0(a0)
+        beq a0, v0, _k76_repeat_random
+        nop
+        add a0, a1, s0
+        sb v0, 0(a0)
+        lli at, RRL_NUM_SLOTS
+        or a0, r0, r0
         _recent_randoms_table_read:
         addiu   at, at, -1                  // at--
         bltzl   at, _check_recent_count     // branch if we are done looping
@@ -1373,6 +1380,12 @@ scope CharacterSelect {
         bnezl   a1, _return                 // if number is not 0, set flag to roll another Character ID
         lli     a1, OS.FALSE                // ~
 
+        b _update_recent_index
+        nop
+        _k76_repeat_random:
+        lli a1, OS.FALSE
+        jr ra
+        nop
         _update_recent_index:
         lb      a1, 0x0007(s0)              // a1 = index
         addiu   a1, a1, 1                   // a1++
@@ -2011,7 +2024,7 @@ scope CharacterSelect {
         sw      ra, 0x0004(sp)              // ~
 
         // Not the cleanest place to put this, but meh
-        li      s0, CharacterSelectDebugMenu.debug_control_object
+        li      s0, K76RecoveredState.css_debug_control_object
         sw      r0, 0x0000(s0)              // clear out control object reference before it is used
 
         // This either, MEH!
@@ -2691,8 +2704,8 @@ scope CharacterSelect {
 
         _set_bonus_char:
         bltzl   t8, pc() + 8                // if t8 is negative, set to last index
-        lli     t8, NUM_BONUS_CHARS - 1     // t8 = last char index
-        sltiu   a0, t8, NUM_BONUS_CHARS     // a0 = 0 if past last char index
+        lli t8, 8
+        sltiu a0, t8, 9
         beqzl   a0, pc() + 8                // if past last char index, set to first index
         lli     t8, 0x0000                  // t8 = first char index
 
@@ -5724,7 +5737,7 @@ scope CharacterSelect {
         sw      s1, 0x0054(v0)              // this will hold reference to stock remaining object pointer address
 
         // set initial display state based on debug menu visibility
-        li      t0, CharacterSelectDebugMenu.debug_control_object
+        li      t0, K76RecoveredState.css_debug_control_object
         lw      t0, 0x0000(t0)              // t0 = debug control object
         lw      s0, 0x0004(sp)              // s0 = panel index
         sll     s0, s0, 0x0002              // s0 = offset for panel
@@ -6296,8 +6309,9 @@ scope CharacterSelect {
     // a0 - cursor object
     // a1 - ra to use if there is a press
     scope check_picker_press_: {
-        addiu   sp, sp,-0x0030              // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
+        j K76NativeHudCamera.br_skip_native_clear_
+        nop
+        picker_save_arguments:
         sw      a0, 0x0008(sp)              // ~
         sw      a1, 0x000C(sp)              // ~
         sw      a2, 0x0010(sp)              // ~
@@ -6566,94 +6580,88 @@ scope CharacterSelect {
     // a0 - port
     // TODO: 1p, Bonus, Training support?
     scope select_random_char_: {
-        li      t1, Toggles.entry_l_random_char
-        lw      t1, 0x0004(t1)              // t1 = entry_l_random_char (0 if OFF, 1 if ON)
-        beqz    t1, _end                    // if random char selection is disabled, skip
+        lui t1, (Toggles.entry_l_random_char >> 16)
+        ori t1, t1, (Toggles.entry_l_random_char & 0xFFFF)
+        lw t1, 0x4(t1)
+        beqz t1, _end
         nop
-
-        addiu   sp, sp,-0x0030              // allocate stack space
-        sw      ra, 0x0004(sp)              // save registers
-        sw      a0, 0x0008(sp)              // ~
-        sw      s0, 0x000C(sp)              // ~
-        sw      s1, 0x0010(sp)              // ~
-
-        lli     t1, 0x00BC                  // t1 = size of VS CSS Panel Struct
-        multu   t1, a0                      // mflo = offset to port's panel struct
-        li      t0, CSS_PLAYER_STRUCT       // t0 = VS CSS Panel Struct, p1
-        mflo    t1                          // t1 = offset to ports panel struct
-        addu    s0, t0, t1                  // s0 = port's VS CSS Panel Struct (expected in get_random_char_id)
-        sw      s0, 0x0014(sp)              // save panel struct to stack
-
-        jal     get_random_char_id_
-        or      s1, a0, r0                  // s1 = port (expected in get_random_char_id)
-
-        lw      a0, 0x0008(sp)              // a0 = port
-        lw      a1, 0x0014(sp)              // a1 = css panel struct
-
-        // set up as selected
-        sw      v0, 0x0048(a1)              // set char_id
-        addiu   t1, r0, -0x0001             // t1 = -1
-        sw      t1, 0x0080(a1)              // set held token ID
-        lli     t1, 0x0004                  // t1 = 4
-        sw      t1, 0x007C(a1)              // set ?
-        lli     t1, 0x0001                  // t1 = 1
-        sw      t1, 0x0058(a1)              // set selected flag
-        sw      t1, 0x0088(a1)              // set selected flag
-
-        // a0 - panel index
-        // a1 - CSS player struct
-        // a2 - play announcer? 1 = yes, 0 = no
-        jal     TwelveCharBattle.update_character_panel_
-        lli     a2, 0x0001                  // a2 = 1 (do play announcer)
-
-        OS.read_word(VsRemixMenu.vs_mode_flag, t0) // t0 = vs_mode_flag
-        lli     t1, VsRemixMenu.mode.TAG_TEAM
-        bne     t0, t1, _place_token        // if not Tag Team, skip
+        addiu sp, sp, -0x30
+        sw ra, 0x4(sp)
+        sw a0, 0x8(sp)
+        sw s0, 0xc(sp)
+        sw s1, 0x10(sp)
+        ori t1, r0, 0xbc
+        multu t1, a0
+        lui t0, 0x8013
+        ori t0, t0, 0xba88
+        mflo t1
+        addu s0, t0, t1
+        sw s0, 0x14(sp)
+        lui t0, (CharacterSelect._recent_randoms_lookup.placeholder_port >> 16)
+        ori t0, t0, (CharacterSelect._recent_randoms_lookup.placeholder_port & 0xFFFF)
+        sw a0, 0x0(t0)
+        jal K76NativeMatchHistory.br_random_retry_entry
+        or s1, a0, r0
+        lw a0, 0x8(sp)
+        lw a1, 0x14(sp)
+        sw v0, 0x48(a1)
+        addiu t1, r0, -0x1
+        sw t1, 0x80(a1)
+        ori t1, r0, 0x4
+        sw t1, 0x7c(a1)
+        ori t1, r0, 0x1
+        sw t1, 0x58(a1)
+        sw t1, 0x88(a1)
+        jal TwelveCharBattle.update_character_panel_
+        ori a2, r0, 0x1
+        lui t0, ((VsRemixMenu.vs_mode_flag + 0x8000) >> 16)
+        lw t0, VsRemixMenu.vs_mode_flag & 0xFFFF(t0)
+        ori t1, r0, 0x2
+        bne t0, t1, _place_token
         nop
-        lw      a0, 0x0014(sp)              // a0 = gMnBattlePanels[held_port_id]
-        jal     TagTeam.css.update_slot_
-        lw      a1, 0x0008(sp)              // a0 = port_id
-
-        _place_token:
-        lw      a2, 0x0014(sp)              // a2 = panel struct
-        lw      a1, 0x0048(a2)              // a1 = char_id
-        li      t0, _place_token_return     // t0 = ra for place_token_from_id
-        addiu   sp, sp, -0x0018             // deallocate stack space for place_token_from_id
-        sw      t0, 0x0014(sp)              // store ra for place_token_from_id
-        jal     place_token_from_id_
-        lw      a2, 0x0004(a2)              // a2 = token object
-        _place_token_return:
-        jal     0x8013647C                  // do white flash
-        lw      a0, 0x0008(sp)              // a0 = port
-
-        li      t1, TwelveCharBattle.twelve_cb_flag
-        lw      t1, 0x0000(t1)              // t1 = 1 if 12cb
-        bnez    t1, _check_handicap         // if 12cb, skip regional flag redrawing
+        lw a0, 0x14(sp)
+        jal TagTeam.css.update_slot_
+        lw a1, 0x8(sp)
+    _place_token:
+        lw a2, 0x14(sp)
+        lw a1, 0x48(a2)
+        lui t0, (CharacterSelect.select_random_char_._place_token_return >> 16)
+        ori t0, t0, (CharacterSelect.select_random_char_._place_token_return & 0xFFFF)
+        addiu sp, sp, -0x18
+        sw t0, 0x14(sp)
+        jal CharacterSelect.place_token_from_id_
+        lw a2, 0x4(a2)
+    _place_token_return:
+        jal Global.native_entry.css.flash_selection_token
+        lw a0, 0x8(sp)
+        lui t1, (TwelveCharBattle.twelve_cb_flag >> 16)
+        ori t1, t1, (TwelveCharBattle.twelve_cb_flag & 0xFFFF)
+        lw t1, 0x0(t1)
+        bnez t1, _check_handicap
         nop
-        li      t0, render_control_object
-        lw      t0, 0x0000(t0)              // t0 = render control object
-        lw      a0, 0x0008(sp)              // a0 = port
-        sll     t1, a0, 0x0002              // t1 = offset for port
-        addu    t0, t0, t1                  // t0 = render control object, offset for port
-        lw      t0, 0x0030(t0)              // t0 = dpad object
-        sw      r0, 0x003C(t0)              // clear previous state to force redraw of regional flags
-
-        _check_handicap:
-        OS.read_byte(Global.vs.handicap, t0) // t0 = 0 if handicap off
-        beqz    t0, _finish                 // if handicap is off, skip
+        lui t0, (CharacterSelect.render_control_object >> 16)
+        ori t0, t0, (CharacterSelect.render_control_object & 0xFFFF)
+        lw t0, 0x0(t0)
+        lw a0, 0x8(sp)
+        sll t1, a0, 0x2
+        addu t0, t0, t1
+        lw t0, 0x30(t0)
+        sw r0, 0x3c(t0)
+    _check_handicap:
+        lui t0, ((Global.vs.handicap + 0x8000) >> 16)
+        lb t0, Global.vs.handicap & 0xFFFF(t0)
+        beqz t0, _finish
         nop
-        jal     0x80137004                  // fix Handicap display
-        lw      a0, 0x0008(sp)              // a0 = port
-
-        _finish:
-        lw      ra, 0x0004(sp)              // restore registers
-        lw      a0, 0x0008(sp)              // ~
-        lw      s0, 0x000C(sp)              // ~
-        lw      s1, 0x0010(sp)              // ~
-        addiu   sp, sp, 0x0030              // deallocate stack space
-
-        _end:
-        jr      ra
+        jal Global.native_entry.css.refresh_handicap_display
+        lw a0, 0x8(sp)
+    _finish:
+        lw ra, 0x4(sp)
+        lw a0, 0x8(sp)
+        lw s0, 0xc(sp)
+        lw s1, 0x10(sp)
+        addiu sp, sp, 0x30
+    _end:
+        jr ra
         nop
     }
 
@@ -6738,8 +6746,9 @@ scope CharacterSelect {
         bnezl   t0, pc() + 8                // if 12cb, use 12cb routine
         or      t1, t2, r0                  // t1 = get random routine
 
-        li      a0, _recent_randoms_lookup.placeholder_port
-        sw      v1, 0x0000(a0)              // store port in flag
+        jal K76NativeRandom.native_random_context_and_retry_
+        nop
+        nop
 
         jalr    t1
         or      s1, v1, r0                  // s1 = port (expected in get_random_char_id)
@@ -6748,9 +6757,10 @@ scope CharacterSelect {
         beql    v0, t9, _vs_loop            // if Random was rolled (can happen in 12cb), then roll again
         lw      v1, 0x002C(sp)              // restore port to v1
 
-        or      t9, v0, r0                  // t9 = char_id
-        sw      v0, 0x0034(sp)              // save char_id
+        j K76NativeRandom.native_random_validator_entry
+        nop
 
+        random_check_team_costume:
         OS.read_byte(Global.vs.teams, a0)   // a0 = 1 if teams
         bnezl   a0, _get_team_costume       // if teams, skip costume randomization
         lw      t5, 0x0018(sp)              // t5 = normal costume_id
@@ -7118,6 +7128,8 @@ scope CharacterSelect {
         // It's a Flag
         afk_timer:
         dw 0
+        legacy_css_float_constants:
+        float32 1.08, 1.09
     }
 
     // @ Description
@@ -7238,6 +7250,12 @@ scope CharacterSelect {
     add_to_css(Character.id.NBANJO,  FGM.announcer.names.NFIGHTER,       1.50,         0x00010001, SMASH,        name_texture.NBANJO,         portrait_offsets.BANJO,          29)
     add_to_css(Character.id.NPEACH,  FGM.announcer.names.NFIGHTER,       1.50,         0x00010004, SMASH,        name_texture.NPEACH,         portrait_offsets.PEACH,          23)
     add_to_css(Character.id.NCRASH,  FGM.announcer.names.NFIGHTER,       1.50,         0x00010004, SMASH,        name_texture.NCRASH,         portrait_offsets.CRASH,          21)
+
+}
+include "Unified/Gameplay/FalconRemix/ResidentLayout.asm"
+scope K76CSSDebugScratch {
+    menu_scratch: // existing 0x1FC-byte reservation; preserve original extent
+    fill 0x1FC, 0
 }
 
 

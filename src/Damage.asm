@@ -91,7 +91,7 @@ scope Damage {
     // @ Description
     // Jump table routine for creating "shadow" GFX on hit
     scope create_shadow_gfx_: {
-        li      t6, GFX.current_gfx_id      // t6 = current_gfx_id
+        li      t6, GFX.live_current_gfx_id // t6 = current_gfx_id
         lli     at, 0x006C                  // at = dark cross id
         j       0x800E3FF4                  // jump to original fire effect
         sw      at, 0x0000(t6)              // set dark cross as current GFX id
@@ -971,4 +971,5 @@ scope Damage {
         constant SLEEP(0x6)
     }
 }
+
 }

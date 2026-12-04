@@ -607,7 +607,7 @@ scope DededeNSP {
 
 		lw		v1, 0x0084(a1)				// v1 = projectile struct
 		// save projectile object to last_reflected_object_table
-        li      at, last_reflected_object_table
+        li      at, K76RecoveredState.dedede_last_reflected_object
         lbu     t1, 0x000D(a0)
         sll     t1, t1, 2
         addu    t1, t1, at                  // v0 = entry in Reflect.last_reflected_object_table
@@ -2138,7 +2138,7 @@ scope DededeNSP {
 		nop
 
 		// shoot projectile
-        li      at, last_reflected_object_table
+        li      at, K76RecoveredState.dedede_last_reflected_object
         lbu     t1, 0x000D(v0)
         sll     t1, t1, 2
         addu    t1, t1, at                  // t1 = entry in Reflect.last_reflected_object_table

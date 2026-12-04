@@ -3,6 +3,7 @@
 // @ Description
 // Adds the Brawl mechanic allowing players to footstool jump off eachother
 // by halofactory
+
 scope FootStool {
 
     // @ Description
@@ -225,7 +226,7 @@ scope FootStool {
 
         lw      at, 0x0084(a2)              // first get size multiplier
         lbu     at, 0x000D(at)              // at = player port
-        li      v0, Size.multiplier_table
+        li      v0, K76RecoveredState.size_multiplier
         sll     at, at, 2
         addu    at, v0, at
         lwc1    f14, 0x0000(at)             // f14 = entry in size multiplier table

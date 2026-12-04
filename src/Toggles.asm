@@ -1050,6 +1050,18 @@ scope Toggles {
         Menu.entry_bool_with_extra({title}, {default_ce}, {n}, {next})
     }
 
+    // Native boolean descriptor with the existing K76 persisted profile slot.
+    macro entry_bool_recovered(title, default_ce, default_te, default_ne, default_jp, value, profile_slot, next) {
+        global variable num_toggles(num_toggles + 1)
+        evaluate n(num_toggles)
+        global define TOGGLE_{n}_DEFAULT_CE({default_ce})
+        global define TOGGLE_{n}_DEFAULT_TE({default_te})
+        global define TOGGLE_{n}_DEFAULT_NE({default_ne})
+        global define TOGGLE_{n}_DEFAULT_JP({default_jp})
+        update_block_size(1)
+        Menu.entry_bool_with_extra({title}, {value}, {profile_slot}, {next})
+    }
+
     // @ Description
     // Wrapper for Menu.entry_bool()
     macro entry_bool_with_a(title, default_ce, default_te, default_ne, default_jp, a_function, extra, next) {
@@ -2435,7 +2447,7 @@ scope Toggles {
     entry_default_cpu_level:;           entry("Default CPU LVL (V.S.)", Menu.type.INT, 0, 10, 0, 0, 0, 10, set_cpu_level, string_table_cpu_levels, OS.NULL, entry_puff_sing_anim)
     entry_puff_sing_anim:;              entry_bool("Jigglypuff Sing GFX Anims", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_l_random_char)
     entry_l_random_char:;               entry_bool("'L' Selects Random Character", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_dpad_css_control)
-    entry_dpad_css_control:;            entry_bool("Dpad CSS Cursor Control", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_pk_thunder_reflect_crash_fix)
+    entry_dpad_css_control:;            entry_bool_recovered("Dpad CSS Cursor Control", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 1, 28, entry_pk_thunder_reflect_crash_fix)
     entry_pk_thunder_reflect_crash_fix:;entry_bool("PK Thunder Reflect Crash Fix", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_flash_guard)
     entry_flash_guard:;                 entry_bool("Flash Guard", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_screenshake)
     entry_screenshake:;                 entry("Screenshake", Menu.type.INT, OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 2, OS.NULL, string_table_screenshake, OS.NULL, entry_blastzone_gfx)
@@ -2461,32 +2473,34 @@ scope Toggles {
     entry_improved_ai:;                 entry_bool("Improved AI", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_tripping)
     entry_tripping:;                    entry("Tripping", Menu.type.INT, 0, 0, 0, 0, 0, 3, OS.NULL, string_table_tripping, OS.NULL, entry_rage)
     entry_rage:;                        entry("Rage", Menu.type.INT, 0, 0, 0, 0, 0, 4, OS.NULL, string_table_rage, OS.NULL, entry_footstool)
-    entry_footstool:;                   entry_bool("Footstool Jumping", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_air_dodge)
+    entry_footstool:;                   entry_bool_recovered("Footstool Jumping", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 46, entry_tap_jump)
+    entry_tap_jump:; Menu.entry("Tap Jump", Menu.type.BOOL, 1, 0, 1, OS.NULL, 47, Menu.bool_string_table, OS.NULL, entry_air_dodge)
     entry_air_dodge:;                   entry("Air Dodging", Menu.type.INT, 0, 0, 0, 0, 0, 3, OS.NULL, string_table_air_dodge, OS.NULL, entry_jab_lock)
-    entry_jab_lock:;                    entry_bool("Jab Locking", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_ledge_jump)
-    entry_ledge_jump:;                  entry_bool("Edge C-Jumping", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_perfect_shield)
-    entry_perfect_shield:;              entry_bool("Perfect Shielding", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_parry)
-    entry_parry:;                       entry_bool("Parrying (BETA)", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_spot_dodge)
-    entry_spot_dodge:;                  entry_bool("Spot Dodging", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_fast_fall_aerials)
-    entry_fast_fall_aerials:;           entry_bool("Fast Fall Aerials", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_ledge_trump)
-    entry_ledge_trump:;                 entry_bool("Ledge Trumping", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_wall_teching)
-    entry_wall_teching:;                entry_bool("Wall Teching", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_charged_smashes)
-    entry_charged_smashes:;             entry("Charge Smashes", Menu.type.INT, 0, 0, 0, 0, 0, 2, OS.NULL, string_table_charged_smash, OS.NULL, entry_item_containers)
+    entry_jab_lock:;                    entry_bool_recovered("Jab Locking", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 49, entry_ledge_jump)
+    entry_ledge_jump:;                  entry_bool_recovered("Edge C-Jumping", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 50, entry_perfect_shield)
+    entry_perfect_shield:;              entry_bool_recovered("Perfect Shielding", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 51, entry_parry)
+    entry_parry:;                       entry_bool_recovered("Parrying (BETA)", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 52, entry_spot_dodge)
+    entry_spot_dodge:;                  entry_bool_recovered("Spot Dodging", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 53, entry_fast_fall_aerials)
+    entry_fast_fall_aerials:;           entry_bool_recovered("Fast Fall Aerials", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 54, entry_ledge_trump)
+    entry_ledge_trump:;                 entry_bool_recovered("Ledge Trumping", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 55, entry_wall_teching)
+    entry_wall_teching:;                entry_bool_recovered("Wall Teching", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 56, entry_charged_smashes)
+    entry_charged_smashes:;             entry("Charge Smashes", Menu.type.INT, 0, 0, 0, 0, 0, 2, OS.NULL, string_table_charged_smash, OS.NULL, entry_charge_falcon_punch)
+    entry_charge_falcon_punch:; Menu.entry("Charge Falcon Punch", Menu.type.BOOL, 1, 0, 1, OS.NULL, 58, Menu.bool_string_table, OS.NULL, entry_item_containers)
     entry_item_containers:;             entry("Item Containers", Menu.type.INT, 0, 0, 0, 0, 0, 3, OS.NULL, string_table_item_containers, OS.NULL, entry_game_speed)
     entry_game_speed:;                  entry("Game Speed", Menu.type.INT, 0, 0, 0, 0, 0, 12, OS.NULL, string_table_speed, OS.NULL, entry_special_zoom)
     entry_special_zoom:;                entry("Special Zoom (BETA)", Menu.type.INT, 0, 0, 0, 0, 0, 2, OS.NULL, string_table_special_zoom, OS.NULL, entry_blastzone_warp)
     entry_blastzone_warp:;              entry("BlastZone Warp (BETA)", Menu.type.INT, 0, 0, 0, 0, 0, 3, OS.NULL, string_table_blast_zone, OS.NULL, entry_single_button_mode)
     entry_single_button_mode:;          entry("Single Button Mode", Menu.type.INT, 0, 0, 0, 0, 0, 6, OS.NULL, string_table_single_button_mode, OS.NULL, entry_item_dropping)
-    entry_item_dropping:;               entry_bool("All Items R Drop (Aerial)", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_move_staling)
+    entry_item_dropping:;               entry_bool_recovered("All Items R Drop (Aerial)", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 64, entry_move_staling)
     entry_move_staling:;                entry("Move Staling", Menu.type.INT, 0, 0, 0, 0, 0, 6, OS.NULL, string_table_move_staling, OS.NULL, entry_stopwatch_behaviour)
     entry_stopwatch_behaviour:;         entry("Stopwatch Item", Menu.type.INT, 0, 0, 0, 0, 0, 4, OS.NULL, string_table_stopwatch_item, OS.NULL, entry_tag_team_manual_swap)
-    entry_tag_team_manual_swap:;        entry_bool("Tag Team L+Z Swap", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_tag_team_heal)
-    entry_tag_team_heal:;               entry_bool("Tag Team Heal", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_tag_team_heal_rate)
+    entry_tag_team_manual_swap:;        entry_bool_recovered("Tag Team L+Z Swap", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 67, entry_tag_team_heal)
+    entry_tag_team_heal:;               entry_bool_recovered("Tag Team Heal", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 68, entry_tag_team_heal_rate)
     // Heal Rate stores the array index into string_table_tag_team_heal_rate
     // (0..4 ⇒ "1".."5"). TagTeam.apply_stock_heal_tick_ converts the stored
     // value to the actual percent by adding 1, so the UI shows the % directly.
     entry_tag_team_heal_rate:;          entry("Tag Team Heal Rate", Menu.type.INT, 1, 1, 1, 1, 0, 4, OS.NULL, string_table_tag_team_heal_rate, OS.NULL, entry_combo_pressure)
-    entry_combo_pressure:;              entry_bool("Combo Pressure", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_pressure_window)
+    entry_combo_pressure:;              entry_bool_recovered("Combo Pressure", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 70, entry_pressure_window)
     // Pressure Window stores 0..4 ⇒ "5".."30". The actual threshold (in
     // frames) is looked up in ComboPressure.threshold_frames_table so the
     // labels stay independent of the gameplay tuning.
@@ -2495,8 +2509,8 @@ scope Toggles {
     // default ON so the flagship feature is "loud and visible" by default;
     // either can be flipped off independently for a quieter / cleaner
     // experience without disabling the gameplay mechanic itself.
-    entry_combo_pressure_sound:;        entry_bool("Combo Pressure SFX", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_combo_pressure_display)
-    entry_combo_pressure_display:;      entry_bool("Combo Pressure HUD", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, OS.NULL)
+    entry_combo_pressure_sound:;        entry_bool_recovered("Combo Pressure SFX", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 72, entry_combo_pressure_display)
+    entry_combo_pressure_display:;      entry_bool_recovered("Combo Pressure HUD", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 73, entry_BalloonKnockback)
 
 
     evaluate num_gameplay_toggles(num_toggles - {num_remix_toggles})
@@ -2506,15 +2520,15 @@ scope Toggles {
     // @ Description
     // Random Music Toggles
     head_music_settings:
-    entry_play_music:;                      entry_bool("Play Music", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_random_music)
-    entry_random_music:;                    entry_bool("Random Music", OS.FALSE, OS.FALSE, OS.TRUE, OS.FALSE, entry_preserve_salty_song)
-    entry_preserve_salty_song:;             entry_bool("Salty Runback Preserves Song", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_menu_music)
+    entry_play_music:;                      entry_bool_recovered("Play Music", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 74, entry_random_music)
+    entry_random_music:;                    entry_bool_recovered("Random Music", OS.FALSE, OS.FALSE, OS.TRUE, OS.FALSE, 0, 75, entry_preserve_salty_song)
+    entry_preserve_salty_song:;             entry_bool_recovered("Salty Runback Preserves Song", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 76, entry_menu_music)
     entry_menu_music:;                      entry("Menu Music", Menu.type.INT, 0, 0, 1, 0, 0, menu_music.MAX_VALUE, play_menu_music_, string_table_menu_music, OS.NULL, entry_show_music_title)
-    entry_show_music_title:;                entry_bool("Music Title at Match Start", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_bgm_volume)
+    entry_show_music_title:;                entry_bool_recovered("Music Title at Match Start", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 78, entry_bgm_volume)
     entry_bgm_volume:;                      entry("BGM Volume", Menu.type.INT, 10, 10, 10, 10, 0, 10, update_bgm_volume, string_table_volume, OS.NULL, entry_fgm_volume)
     entry_fgm_volume:;                      entry("SFX  Volume", Menu.type.INT, 10, 10, 10, 10, 0, 10, update_fgm_volume, string_table_volume, OS.NULL, entry_load_profile_music)
     evaluate LOAD_PROFILE_MUSIC_ENTRY_ORIGIN(origin())
-    entry_load_profile_music:;              entry("Load Profile:", Menu.type.INT, 0, 0, 0, 0, 0, 0, load_sub_profile_, num_toggles, string_table_music_profile, OS.NULL, entry_random_music_title)
+    entry_load_profile_music:;              entry("Load Profile:", Menu.type.INT, 0, 0, 0, 0, 0, 0, load_sub_profile_, num_toggles + 2, string_table_music_profile, OS.NULL, entry_random_music_title)
     entry_random_music_title:;              Menu.entry_title("Random Music Toggles:", toggle_all_, entry_random_music_bonus)
     evaluate first_music_toggle(num_toggles)
     entry_random_music_bonus:;              entry_bool_with_a("Bonus", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, preview_bgm_, BGM.menu.BONUS, entry_random_music_congo_jungle)
@@ -2606,27 +2620,27 @@ scope Toggles {
     entry_announcer_mode:;                      entry("Pokemon Announcer", Menu.type.INT, announcer_mode.POKEMON, announcer_mode.OFF, announcer_mode.POKEMON, announcer_mode.OFF, 0, 2, OS.NULL, string_table_announcer_mode, OS.NULL, entry_dragon_king_hud)
     entry_dragon_king_hud:;                     entry("Dragon King HUD", Menu.type.INT, dragon_king_hud.DEFAULT, dragon_king_hud.OFF, dragon_king_hud.DEFAULT, dragon_king_hud.DEFAULT, 0, 2, OS.NULL, string_table_dragon_king_hud, OS.NULL, entry_camera_mode)
     entry_camera_mode:;                         entry("Camera Mode", Menu.type.INT, Camera.type.NORMAL, Camera.type.NORMAL, Camera.type.NORMAL, Camera.type.NORMAL, 0, 3, OS.NULL, Camera.type_string_table, OS.NULL, entry_yi_clouds)
-    entry_yi_clouds:;                           entry_bool("Yoshi's Island Cloud Anims", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_load_profile_stage)
+    entry_yi_clouds:;                           entry_bool_recovered("Yoshi's Island Cloud Anims", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 382, entry_load_profile_stage)
     evaluate LOAD_PROFILE_STAGE_ENTRY_ORIGIN(origin())
-    entry_load_profile_stage:;                  entry("Load Profile:", Menu.type.INT, 0, 1, 2, 0, 0, 2, load_sub_profile_, num_toggles, string_table_stage_profile, OS.NULL, entry_random_stage_title)
+    entry_load_profile_stage:;                  entry("Load Profile:", Menu.type.INT, 0, 1, 2, 0, 0, 2, load_sub_profile_, num_toggles + 2, string_table_stage_profile, OS.NULL, entry_random_stage_title)
     entry_random_stage_title:;                  Menu.entry_title("Random Stage Toggles:", toggle_all_, entry_random_stage_congo_jungle)
     evaluate first_stage_toggle(num_toggles)
-    entry_random_stage_congo_jungle:;           entry_bool("Congo Jungle", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_random_stage_dream_land)
-    entry_random_stage_dream_land:;             entry_bool("Dream Land", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_random_stage_dream_land_beta_1)
-    entry_random_stage_dream_land_beta_1:;      entry_bool("Dream Land Beta 1", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_random_stage_dream_land_beta_2)
-    entry_random_stage_dream_land_beta_2:;      entry_bool("Dream Land Beta 2", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_random_stage_duel_zone)
-    entry_random_stage_duel_zone:;              entry_bool("Duel Zone", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, entry_random_stage_final_destination)
-    entry_random_stage_final_destination:;      entry_bool("Final Destination", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, entry_random_stage_how_to_play)
-    entry_random_stage_how_to_play:;            entry_bool("How to Play", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_random_stage_hyrule_castle)
-    entry_random_stage_hyrule_castle:;          entry_bool("Hyrule Castle", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_random_stage_meta_crystal)
-    entry_random_stage_meta_crystal:;           entry_bool("Meta Crystal", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_random_stage_mushroom_kingdom)
-    entry_random_stage_mushroom_kingdom:;       entry_bool("Mushroom Kingdom", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, entry_random_stage_peachs_castle)
-    entry_random_stage_peachs_castle:;          entry_bool("Peach's Castle", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_random_stage_planet_zebes)
-    entry_random_stage_planet_zebes:;           entry_bool("Planet Zebes", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, entry_random_stage_saffron_city)
-    entry_random_stage_saffron_city:;           entry_bool("Saffron City", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_random_stage_sector_z)
-    entry_random_stage_sector_z:;               entry_bool("Sector Z", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, entry_random_stage_yoshis_island)
-    entry_random_stage_yoshis_island:;          entry_bool("Yoshi's Island", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, entry_random_stage_mini_yoshis_island)
-    entry_random_stage_mini_yoshis_island:;     entry_bool("Mini Yoshi's Island", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, entry_random_stage_first_custom)
+    entry_random_stage_congo_jungle:;           entry_bool_recovered("Congo Jungle", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 384, entry_random_stage_dream_land)
+    entry_random_stage_dream_land:;             entry_bool_recovered("Dream Land", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 385, entry_random_stage_dream_land_beta_1)
+    entry_random_stage_dream_land_beta_1:;      entry_bool_recovered("Dream Land Beta 1", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 386, entry_random_stage_dream_land_beta_2)
+    entry_random_stage_dream_land_beta_2:;      entry_bool_recovered("Dream Land Beta 2", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 387, entry_random_stage_duel_zone)
+    entry_random_stage_duel_zone:;              entry_bool_recovered("Duel Zone", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, 1, 388, entry_random_stage_final_destination)
+    entry_random_stage_final_destination:;      entry_bool_recovered("Final Destination", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, 1, 389, entry_random_stage_how_to_play)
+    entry_random_stage_how_to_play:;            entry_bool_recovered("How to Play", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, 0, 390, entry_random_stage_hyrule_castle)
+    entry_random_stage_hyrule_castle:;          entry_bool_recovered("Hyrule Castle", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 391, entry_random_stage_meta_crystal)
+    entry_random_stage_meta_crystal:;           entry_bool_recovered("Meta Crystal", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 392, entry_random_stage_mushroom_kingdom)
+    entry_random_stage_mushroom_kingdom:;       entry_bool_recovered("Mushroom Kingdom", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, 1, 393, entry_random_stage_peachs_castle)
+    entry_random_stage_peachs_castle:;          entry_bool_recovered("Peach's Castle", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 394, entry_random_stage_planet_zebes)
+    entry_random_stage_planet_zebes:;           entry_bool_recovered("Planet Zebes", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, 1, 395, entry_random_stage_saffron_city)
+    entry_random_stage_saffron_city:;           entry_bool_recovered("Saffron City", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 396, entry_random_stage_sector_z)
+    entry_random_stage_sector_z:;               entry_bool_recovered("Sector Z", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, 1, 397, entry_random_stage_yoshis_island)
+    entry_random_stage_yoshis_island:;          entry_bool_recovered("Yoshi's Island", OS.TRUE, OS.FALSE, OS.FALSE, OS.TRUE, 1, 398, entry_random_stage_mini_yoshis_island)
+    entry_random_stage_mini_yoshis_island:;     entry_bool_recovered("Mini Yoshi's Island", OS.TRUE, OS.FALSE, OS.TRUE, OS.TRUE, 1, 399, entry_random_stage_42)
 
     entry_random_stage_first_custom:
     // Add custom stages
@@ -2655,7 +2669,8 @@ scope Toggles {
                 evaluate next(entry_random_stage_{m})
             }
             evaluate stage_toggle_{Stages.STAGE_{id}_NAME}(num_toggles - {first_stage_toggle})
-            entry_bool({Stages.STAGE_{id}_TITLE}, OS.TRUE, {Stages.STAGE_{id}_TE}, {Stages.STAGE_{id}_NE}, OS.TRUE, {next})
+            // K76's sorted-stage descriptors retain the two extra profile slots.
+            entry_bool_with_a({Stages.STAGE_{id}_TITLE}, OS.TRUE, {Stages.STAGE_{id}_TE}, {Stages.STAGE_{id}_NE}, OS.TRUE, OS.NULL, num_toggles+2, {next})
         }
         evaluate n({n}+1)
     }
@@ -2672,19 +2687,19 @@ scope Toggles {
     head_pokemon_settings:
     entry_pokemon_voices:;                 entry("Pokemon SFX", Menu.type.INT, 0, 0, 0, 1, 0, 2, OS.NULL, string_table_pokemon_voices, OS.NULL, entry_pokemon_toggle_all)
     entry_pokemon_toggle_all:;             Menu.entry_title("Toggle:", toggle_all_, entry_pokemon_onix)
-    entry_pokemon_onix:;                   entry_bool("Onix", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_snorlax)
-    entry_pokemon_snorlax:;                entry_bool("Snorlax", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_goldeen)
-    entry_pokemon_goldeen:;                entry_bool("Goldeen", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_meowth)
-    entry_pokemon_meowth:;                 entry_bool("Meowth", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_charizard)
-    entry_pokemon_charizard:;              entry_bool("Charizard", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_beedrill)
-    entry_pokemon_beedrill:;               entry_bool("Beedrill", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_blastoise)
-    entry_pokemon_blastoise:;              entry_bool("Blastoise", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_chansey)
-    entry_pokemon_chansey:;                entry_bool("Chansey", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_starmie)
-    entry_pokemon_starmie:;                entry_bool("Starmie", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_hitmonlee)
-    entry_pokemon_hitmonlee:;              entry_bool("Hitmonlee", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_koffing)
-    entry_pokemon_koffing:;                entry_bool("Koffing", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_clefairy)
-    entry_pokemon_clefairy:;               entry_bool("Clefairy", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, entry_pokemon_mew)
-    entry_pokemon_mew:;                    entry_bool("Mew", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, OS.NULL)
+    entry_pokemon_onix:;                   entry_bool_recovered("Onix", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 529, entry_pokemon_snorlax)
+    entry_pokemon_snorlax:;                entry_bool_recovered("Snorlax", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 530, entry_pokemon_goldeen)
+    entry_pokemon_goldeen:;                entry_bool_recovered("Goldeen", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 531, entry_pokemon_meowth)
+    entry_pokemon_meowth:;                 entry_bool_recovered("Meowth", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 532, entry_pokemon_charizard)
+    entry_pokemon_charizard:;              entry_bool_recovered("Charizard", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 533, entry_pokemon_beedrill)
+    entry_pokemon_beedrill:;               entry_bool_recovered("Beedrill", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 534, entry_pokemon_blastoise)
+    entry_pokemon_blastoise:;              entry_bool_recovered("Blastoise", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 535, entry_pokemon_chansey)
+    entry_pokemon_chansey:;                entry_bool_recovered("Chansey", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 536, entry_pokemon_starmie)
+    entry_pokemon_starmie:;                entry_bool_recovered("Starmie", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 537, entry_pokemon_hitmonlee)
+    entry_pokemon_hitmonlee:;              entry_bool_recovered("Hitmonlee", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 538, entry_pokemon_koffing)
+    entry_pokemon_koffing:;                entry_bool_recovered("Koffing", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 539, entry_pokemon_clefairy)
+    entry_pokemon_clefairy:;               entry_bool_recovered("Clefairy", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 540, entry_pokemon_mew)
+    entry_pokemon_mew:;                    entry_bool_recovered("Mew", OS.TRUE, OS.TRUE, OS.TRUE, OS.TRUE, 1, 541, OS.NULL)
     // entry_pokemon_psyduck:;                entry_bool("Psyduck", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_pokemon_shellder)
     // entry_pokemon_shellder:;               entry_bool("Shellder", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, entry_pokemon_staryu)
     // entry_pokemon_staryu:;                 entry_bool("Staryu", OS.FALSE, OS.FALSE, OS.FALSE, OS.FALSE, OS.NULL)
@@ -2945,6 +2960,8 @@ scope Toggles {
     // Custom-Profile mirror — populated by custom_save_ from the live values
     // and replayed back into the Global.vs.* addresses by custom_load_.
     OS.align(16)
+    k76_reserved_sram_block:; SRAM.block(16) // Preserved historical reservation; not in block table
+    OS.align(16)
     block_custom_vs_options:; SRAM.block(32)
 
     constant VS_OPTIONS_MAGIC(0x564F5054)        // ASCII "VOPT"
@@ -3021,10 +3038,2190 @@ scope Toggles {
     dw 0 // block_custom_vs_options   — handled by custom_load_
     dw 0 // real list terminator
 
-    profile_defaults_CE:; write_defaults_for(CE)
-    profile_defaults_TE:; write_defaults_for(TE)
-    profile_defaults_NE:; write_defaults_for(NE)
-    profile_defaults_JP:; write_defaults_for(JP)
+    profile_defaults_CE:
+    dw 0 // profile slot 1: Planet Zebes
+    dw 0 // profile slot 2: ambiguous descriptor index
+    dw 1 // profile slot 3: CSS Panel Menu
+    dw 0 // profile slot 4: ambiguous descriptor index
+    dw 0 // profile slot 5: Congo Jungle
+    dw 0 // profile slot 6: ambiguous descriptor index
+    dw 0 // profile slot 7: Saffron City
+    dw 0 // profile slot 8: Yoshi's Island
+    dw 0 // profile slot 9: Hyrule Castle
+    dw 0 // profile slot 10: Advanced Hurtbox Display
+    dw 0 // profile slot 11: Hold To Exit Training
+    dw 1 // profile slot 12: Improved Combo Meter
+    dw 1 // profile slot 13: Tech Chase Combo Meter
+    dw 1 // profile slot 14: Combo Meter
+    dw 0 // profile slot 15: 1v1 Combo Meter Swap
+    dw 1 // profile slot 16: Neutral Spawns
+    dw 1 // profile slot 17: non-boolean or unidentified slot
+    dw 0 // profile slot 18: Widescreen
+    dw 1 // profile slot 19: Stereo Fix for Hit SFX
+    dw 0 // profile slot 20: non-boolean or unidentified slot
+    dw 0 // profile slot 21: non-boolean or unidentified slot
+    dw 0 // profile slot 22: Disable Anti-Aliasing
+    dw 1 // profile slot 23: Always Show Full Results
+    dw 0 // profile slot 24: non-boolean or unidentified slot
+    dw 0 // profile slot 25: Final Destination
+    dw 0 // profile slot 26: ambiguous descriptor index
+    dw 0 // profile slot 27: 'L' Selects Random Character
+    dw 0 // profile slot 28: Dpad CSS Cursor Control
+    dw 1 // profile slot 29: PK Thunder Reflect Crash Fix
+    dw 0 // profile slot 30: Flash Guard
+    dw 0 // profile slot 31: non-boolean or unidentified slot
+    dw 0 // profile slot 32: non-boolean or unidentified slot
+    dw 0 // profile slot 33: Master Hand (LINK variant)
+    dw 0 // profile slot 34: How To Play
+    dw 0 // profile slot 35: non-boolean or unidentified slot
+    dw 0 // profile slot 36: Duel Zone
+    dw 0 // profile slot 37: Meta Crystal
+    dw 0 // profile slot 38: Japanese Stun/Sleep
+    dw 0 // profile slot 39: ambiguous descriptor index
+    dw 0 // profile slot 40: non-boolean or unidentified slot
+    dw 0 // profile slot 41: non-boolean or unidentified slot
+    dw 0 // profile slot 42: non-boolean or unidentified slot
+    dw 1 // profile slot 43: ambiguous descriptor index
+    dw 0 // profile slot 44: non-boolean or unidentified slot
+    dw 0 // profile slot 45: non-boolean or unidentified slot
+    dw 0 // profile slot 46: Footstool Jumping
+    dw 1 // profile slot 47: ambiguous descriptor index
+    dw 0 // profile slot 48: Corneria
+    dw 0 // profile slot 49: ambiguous descriptor index
+    dw 0 // profile slot 50: ambiguous descriptor index
+    dw 0 // profile slot 51: ambiguous descriptor index
+    dw 0 // profile slot 52: ambiguous descriptor index
+    dw 0 // profile slot 53: ambiguous descriptor index
+    dw 0 // profile slot 54: ambiguous descriptor index
+    dw 0 // profile slot 55: ambiguous descriptor index
+    dw 0 // profile slot 56: ambiguous descriptor index
+    dw 0 // profile slot 57: Saria's Song
+    dw 1 // profile slot 58: ambiguous descriptor index
+    dw 0 // profile slot 59: Gourmet Race (Melee)
+    dw 0 // profile slot 60: Muda Kingdom
+    dw 0 // profile slot 61: Last Surprise
+    dw 0 // profile slot 62: Spiral Mountain
+    dw 0 // profile slot 63: Dire, Dire Docks
+    dw 0 // profile slot 64: ambiguous descriptor index
+    dw 0 // profile slot 65: Battlefield
+    dw 0 // profile slot 66: Mad Monster Mansion
+    dw 1 // profile slot 67: Tag Team L+Z Swap
+    dw 0 // profile slot 68: Tag Team Heal
+    dw 1 // profile slot 69: non-boolean or unidentified slot
+    dw 0 // profile slot 70: Combo Pressure
+    dw 1 // profile slot 71: non-boolean or unidentified slot
+    dw 1 // profile slot 72: ambiguous descriptor index
+    dw 1 // profile slot 73: ambiguous descriptor index
+    dw 1 // profile slot 74: ambiguous descriptor index
+    dw 0 // profile slot 75: ambiguous descriptor index
+    dw 0 // profile slot 76: ambiguous descriptor index
+    dw 0 // profile slot 77: Ultimate Koopa
+    dw 1 // profile slot 78: ambiguous descriptor index
+    dw 10 // profile slot 79: Delfino Plaza
+    dw 10 // profile slot 80: Vs. Klungo
+    dw 0 // profile slot 81: Big Blue
+    dw 1 // profile slot 82: non-boolean or unidentified slot
+    dw 1 // profile slot 83: Onett
+    dw 1 // profile slot 84: Upper Brinstar
+    dw 1 // profile slot 85: Frosty Village
+    dw 1 // profile slot 86: Easton Kingdom
+    dw 1 // profile slot 87: Powerful Mario
+    dw 1 // profile slot 88: Gym Leader Battle
+    dw 1 // profile slot 89: Wario Land
+    dw 1 // profile slot 90: River Stage
+    dw 1 // profile slot 91: DK Rap
+    dw 1 // profile slot 92: non-boolean or unidentified slot
+    dw 1 // profile slot 93: Mach Rider (Melee)
+    dw 1 // profile slot 94: Red & Blue Medley
+    dw 1 // profile slot 95: Gerudo Valley
+    dw 1 // profile slot 96: Pop Star
+    dw 1 // profile slot 97: Star Wolf
+    dw 1 // profile slot 98: Starring Wario!
+    dw 1 // profile slot 99: non-boolean or unidentified slot
+    dw 1 // profile slot 100: Champion Battle
+    dw 1 // profile slot 101: Title Theme (Wild World)
+    dw 1 // profile slot 102: Temple Theme (Melee)
+    dw 1 // profile slot 103: Pollyanna (Melee)
+    dw 1 // profile slot 104: Samba de Combo
+    dw 1 // profile slot 105: Master Porky Medley
+    dw 1 // profile slot 106: Unfounded Revenge
+    dw 1 // profile slot 107: The Days When My Mother Was There
+    dw 1 // profile slot 108: non-boolean or unidentified slot
+    dw 1 // profile slot 109: NBA Jam Medley
+    dw 1 // profile slot 110: Call Me Jr.
+    dw 1 // profile slot 111: Clock Tower
+    dw 1 // profile slot 112: Bein' Friends
+    dw 1 // profile slot 113: Go K.K. Rider!
+    dw 1 // profile slot 114: Snakey Chantey
+    dw 1 // profile slot 115: Mom's Hometown
+    dw 1 // profile slot 116: Flat Zone
+    dw 1 // profile slot 117: Flat Zone II
+    dw 1 // profile slot 118: Yoshi's Island (Mario Golf)
+    dw 1 // profile slot 119: Great Temple/Dark Link
+    dw 1 // profile slot 120: Obstacle Course
+    dw 1 // profile slot 121: Even Drier Guys
+    dw 1 // profile slot 122: F-Zero Medley
+    dw 1 // profile slot 123: Princess Peach's Castle (Melee)
+    dw 1 // profile slot 124: Main Title (Banjo-Kazooie)
+    dw 1 // profile slot 125: non-boolean or unidentified slot
+    dw 1 // profile slot 126: Multi-Man Melee
+    dw 1 // profile slot 127: Boss Battle Song 2
+    dw 1 // profile slot 128: Gang-Plank Galleon
+    dw 1 // profile slot 129: Final Destination (Brawl)
+    dw 1 // profile slot 130: Astral Observatory
+    dw 1 // profile slot 131: Aria of the Soul
+    dw 1 // profile slot 132: Battle Fanfare
+    dw 1 // profile slot 133: King of the Koopas
+    dw 1 // profile slot 134: Mr. Patch
+    dw 1 // profile slot 135: K. Rool's Acid Punk
+    dw 1 // profile slot 136: Beware the Forest's Mushrooms
+    dw 1 // profile slot 137: Fight Against Bowser
+    dw 1 // profile slot 138: Boss Challenges
+    dw 1 // profile slot 139: Crescent Island
+    dw 1 // profile slot 140: non-boolean or unidentified slot
+    dw 1 // profile slot 141: Rith Essa
+    dw 1 // profile slot 142: Targets!
+    dw 1 // profile slot 143: Venom
+    dw 1 // profile slot 144: Surprise Attack
+    dw 1 // profile slot 145: Final Battle (Banjo-Kazooie)
+    dw 1 // profile slot 146: non-boolean or unidentified slot
+    dw 1 // profile slot 147: Ole!
+    dw 1 // profile slot 148: Windy and Co.
+    dw 1 // profile slot 149: Star Fox Medley (Melee)
+    dw 1 // profile slot 150: dataDyne Central: Defection
+    dw 1 // profile slot 151: dataDyne Central: Investigation X
+    dw 1 // profile slot 152: Antenna Cradle
+    dw 1 // profile slot 153: Opening Title (Mischief Makers)
+    dw 1 // profile slot 154: Esperance
+    dw 1 // profile slot 155: Sloprano
+    dw 1 // profile slot 156: non-boolean or unidentified slot
+    dw 1 // profile slot 157: Overworld Theme
+    dw 1 // profile slot 158: Jungle Japes (Melee)
+    dw 1 // profile slot 159: Forest Interlude
+    dw 1 // profile slot 160: Toad's Turnpike
+    dw 1 // profile slot 161: Game Boy Medley
+    dw 1 // profile slot 162: non-boolean or unidentified slot
+    dw 1 // profile slot 163: non-boolean or unidentified slot
+    dw 1 // profile slot 164: non-boolean or unidentified slot
+    dw 1 // profile slot 165: non-boolean or unidentified slot
+    dw 1 // profile slot 166: non-boolean or unidentified slot
+    dw 1 // profile slot 167: Fire Emblem Medley
+    dw 1 // profile slot 168: Yoshi's Tale
+    dw 1 // profile slot 169: Flower Garden
+    dw 1 // profile slot 170: Wildlands
+    dw 1 // profile slot 171: Vs. Marx
+    dw 1 // profile slot 172: non-boolean or unidentified slot
+    dw 1 // profile slot 173: S.S. Aqua
+    dw 1 // profile slot 174: Metal Battle
+    dw 1 // profile slot 175: Slider
+    dw 1 // profile slot 176: Multi-Man Melee 2
+    dw 1 // profile slot 177: Together We Ride (Melee)
+    dw 1 // profile slot 178: Kanto Wild Pokemon Battle
+    dw 1 // profile slot 179: Super Mario Bros. 2 Overworld
+    dw 1 // profile slot 180: Pirate Land
+    dw 1 // profile slot 181: Yoshi's Tropical Island
+    dw 1 // profile slot 182: Flying Battery
+    dw 1 // profile slot 183: Open Your Heart
+    dw 1 // profile slot 184: Sonic 2 Boss
+    dw 1 // profile slot 185: non-boolean or unidentified slot
+    dw 1 // profile slot 186: Casino Night Zone
+    dw 1 // profile slot 187: Monkey Watch
+    dw 1 // profile slot 188: Sonic 2 Special Stage
+    dw 1 // profile slot 189: Sonic CD Special Stage
+    dw 1 // profile slot 190: Giant Wing
+    dw 1 // profile slot 191: Emerald Hill Zone
+    dw 1 // profile slot 192: Live and Learn
+    dw 1 // profile slot 193: Stardust Speedway B Mix
+    dw 1 // profile slot 194: Green Hill Zone
+    dw 1 // profile slot 195: Chemical Plant Zone
+    dw 1 // profile slot 196: Baby Bowser
+    dw 1 // profile slot 197: Ocean Medley
+    dw 1 // profile slot 198: Metallic Madness
+    dw 1 // profile slot 199: Everything (Super Sonic)
+    dw 1 // profile slot 200: Rock Solid
+    dw 1 // profile slot 201: Rainbow Road
+    dw 1 // profile slot 202: Victory Lap
+    dw 1 // profile slot 203: Raceways
+    dw 1 // profile slot 204: Link's Awakening Medley
+    dw 1 // profile slot 205: Corridors of Time
+    dw 1 // profile slot 206: Kirby 64 Boss
+    dw 1 // profile slot 207: Waluigi Pinball
+    dw 1 // profile slot 208: non-boolean or unidentified slot
+    dw 1 // profile slot 209: non-boolean or unidentified slot
+    dw 1 // profile slot 210: non-boolean or unidentified slot
+    dw 1 // profile slot 211: Super Mario Bros. 2 Medley
+    dw 1 // profile slot 212: Super Mario World Title/Credits
+    dw 1 // profile slot 213: non-boolean or unidentified slot
+    dw 1 // profile slot 214: King Dedede's Theme
+    dw 1 // profile slot 215: Dracula's Castle
+    dw 1 // profile slot 216: Iron-Blue Intention
+    dw 1 // profile slot 217: Dracula's Tears
+    dw 1 // profile slot 218: WarioWare, Inc.
+    dw 1 // profile slot 219: Bloody Tears
+    dw 1 // profile slot 220: Frozen Hillside
+    dw 1 // profile slot 221: Meta Knight's Revenge
+    dw 1 // profile slot 222: Main Menu (ISS64)
+    dw 1 // profile slot 223: Trouble Maker
+    dw 1 // profile slot 224: non-boolean or unidentified slot
+    dw 1 // profile slot 225: Perfect!
+    dw 1 // profile slot 226: Control Center
+    dw 1 // profile slot 227: Edo Castle Medley
+    dw 1 // profile slot 228: In The Final
+    dw 1 // profile slot 229: non-boolean or unidentified slot
+    dw 1 // profile slot 230: Middle Boss Battle
+    dw 1 // profile slot 231: non-boolean or unidentified slot
+    dw 1 // profile slot 232: Kai Highway
+    dw 1 // profile slot 233: Athletic Theme
+    dw 1 // profile slot 234: Crateria Surface
+    dw 1 // profile slot 235: Rainbow Road (SNES)
+    dw 1 // profile slot 236: Ocarina of Time Medley
+    dw 1 // profile slot 237: Boss E
+    dw 1 // profile slot 238: Marine Fortress
+    dw 1 // profile slot 239: Twilight City
+    dw 1 // profile slot 240: Southern Island/Main Theme
+    dw 1 // profile slot 241: Battle Theme (Quest 64)
+    dw 1 // profile slot 242: Gorgeous Musical Castle
+    dw 1 // profile slot 243: Decisive
+    dw 1 // profile slot 244: Battlefield Ver. 2
+    dw 1 // profile slot 245: Main Theme (Super Mario 64)
+    dw 1 // profile slot 246: Area 6
+    dw 1 // profile slot 247: Hilltop Chase
+    dw 1 // profile slot 248: Status
+    dw 1 // profile slot 249: Boss Encounter
+    dw 1 // profile slot 250: Grim Reaper's Cavern
+    dw 1 // profile slot 251: Shitto Kai / World of Envy
+    dw 1 // profile slot 252: Day/Night Traveling
+    dw 1 // profile slot 253: Burning Town
+    dw 1 // profile slot 254: Boss Battle (Shantae)
+    dw 1 // profile slot 255: Fortress Boss
+    dw 1 // profile slot 256: Horror Land
+    dw 1 // profile slot 257: Animal Crossing Theme
+    dw 1 // profile slot 258: Dark World
+    dw 1 // profile slot 259: non-boolean or unidentified slot
+    dw 1 // profile slot 260: non-boolean or unidentified slot
+    dw 1 // profile slot 261: non-boolean or unidentified slot
+    dw 1 // profile slot 262: non-boolean or unidentified slot
+    dw 1 // profile slot 263: Frappe Snowland
+    dw 1 // profile slot 264: Fight Against Monsters
+    dw 1 // profile slot 265: Traveling
+    dw 1 // profile slot 266: Chill
+    dw 1 // profile slot 267: Roll's Theme
+    dw 1 // profile slot 268: Stickerbrush Symphony
+    dw 1 // profile slot 269: DOOM Medley
+    dw 1 // profile slot 270: Running From Evil
+    dw 1 // profile slot 271: non-boolean or unidentified slot
+    dw 1 // profile slot 272: Grabbag
+    dw 1 // profile slot 273: With Mila's Divine Protection
+    dw 1 // profile slot 274: Opening (Donkey Kong)
+    dw 1 // profile slot 275: Plantation
+    dw 1 // profile slot 276: Gold & Silver Medley
+    dw 1 // profile slot 277: Haunted House
+    dw 1 // profile slot 278: non-boolean or unidentified slot
+    dw 1 // profile slot 279: 7AM
+    dw 1 // profile slot 280: non-boolean or unidentified slot
+    dw 1 // profile slot 281: non-boolean or unidentified slot
+    dw 1 // profile slot 282: Que Que
+    dw 1 // profile slot 283: non-boolean or unidentified slot
+    dw 1 // profile slot 284: Goldenrod City
+    dw 1 // profile slot 285: Clock Town
+    dw 1 // profile slot 286: Bumper Crop Bump
+    dw 1 // profile slot 287: Vs. Ridley
+    dw 1 // profile slot 288: Ganon Battle Medley
+    dw 1 // profile slot 289: Little Fugue
+    dw 1 // profile slot 290: Nutty Noon
+    dw 1 // profile slot 291: Ghost Gulping
+    dw 1 // profile slot 292: non-boolean or unidentified slot
+    dw 1 // profile slot 293: Climb Up! And Get the Last Chance!
+    dw 1 // profile slot 294: Character Select (Jet Force Gemini)
+    dw 1 // profile slot 295: Yoshi's Song
+    dw 1 // profile slot 296: Board Shop
+    dw 1 // profile slot 297: U.N. Owen Was Her?
+    dw 1 // profile slot 298: Final Boss (Nightmare's Battle)
+    dw 1 // profile slot 299: The Aloof Soldier
+    dw 1 // profile slot 300: Wendy's House
+    dw 1 // profile slot 301: Battle Against a Dangerous Foe
+    dw 1 // profile slot 302: Big Snowman
+    dw 1 // profile slot 303: Pika Cup Battles 1-3
+    dw 1 // profile slot 304: Ashley's Theme
+    dw 1 // profile slot 305: Silver Mountain
+    dw 1 // profile slot 306: Wizpig Challenge
+    dw 1 // profile slot 307: Talent Studio Medley
+    dw 1 // profile slot 308: Battle C1
+    dw 1 // profile slot 309: non-boolean or unidentified slot
+    dw 1 // profile slot 310: Credits (Brawl)
+    dw 1 // profile slot 311: non-boolean or unidentified slot
+    dw 1 // profile slot 312: non-boolean or unidentified slot
+    dw 1 // profile slot 313: non-boolean or unidentified slot
+    dw 1 // profile slot 314: Porky Means Business!
+    dw 1 // profile slot 315: Underground Theme
+    dw 1 // profile slot 316: non-boolean or unidentified slot
+    dw 1 // profile slot 317: Time Twister
+    dw 1 // profile slot 318: N. Sanity Beach
+    dw 1 // profile slot 319: non-boolean or unidentified slot
+    dw 1 // profile slot 320: Discovery Falls
+    dw 1 // profile slot 321: non-boolean or unidentified slot
+    dw 1 // profile slot 322: Donkey Kong Medley
+    dw 1 // profile slot 323: Staff Roll (Super Mario 64)
+    dw 1 // profile slot 324: Clash on the Big Bridge
+    dw 1 // profile slot 325: Hog Wild
+    dw 1 // profile slot 326: Marathon 2 Title Theme
+    dw 1 // profile slot 327: Foregone Destruction
+    dw 1 // profile slot 328: Theme of Morrigan
+    dw 1 // profile slot 329: Eladard
+    dw 1 // profile slot 330: Mad Maze Maul
+    dw 1 // profile slot 331: OrangSprint
+    dw 1 // profile slot 332: Drake Lake
+    dw 1 // profile slot 333: Bubblegum K.K.
+    dw 1 // profile slot 334: F-Zero X Medley
+    dw 1 // profile slot 335: Freeze!
+    dw 1 // profile slot 336: Titania
+    dw 1 // profile slot 337: Theater
+    dw 1 // profile slot 338: non-boolean or unidentified slot
+    dw 1 // profile slot 339: Shevat, the Wind is Calling
+    dw 1 // profile slot 340: Dr. Neo Cortex
+    dw 1 // profile slot 341: Wily's Field
+    dw 1 // profile slot 342: Boss Battle (Sunshine)
+    dw 1 // profile slot 343: Cobalt Coast
+    dw 1 // profile slot 344: Vs. Dark Samus
+    dw 1 // profile slot 345: Strike the Earth!
+    dw 1 // profile slot 346: Vampire Killer
+    dw 1 // profile slot 347: Attack of the Koopa Bros.
+    dw 1 // profile slot 348: Redial
+    dw 1 // profile slot 349: Agave
+    dw 1 // profile slot 350: Raid Blue
+    dw 1 // profile slot 351: Risk One's Neck
+    dw 1 // profile slot 352: Sherbet Land
+    dw 1 // profile slot 353: Dark Mountain Forest
+    dw 1 // profile slot 354: Battle Among Friends
+    dw 1 // profile slot 355: Butter Building
+    dw 1 // profile slot 356: Murasaki Forest
+    dw 1 // profile slot 357: Overworld (Kid Icarus)
+    dw 1 // profile slot 358: Binding Blade Medley
+    dw 1 // profile slot 359: non-boolean or unidentified slot
+    dw 1 // profile slot 360: non-boolean or unidentified slot
+    dw 1 // profile slot 361: non-boolean or unidentified slot
+    dw 1 // profile slot 362: Level 1 (Silver Surfer)
+    dw 1 // profile slot 363: Opus 13
+    dw 1 // profile slot 364: Fourside
+    dw 1 // profile slot 365: Balloon Fight
+    dw 1 // profile slot 366: Lip's Theme
+    dw 1 // profile slot 367: non-boolean or unidentified slot
+    dw 1 // profile slot 368: Treasure Trove Cove
+    dw 1 // profile slot 369: non-boolean or unidentified slot
+    dw 1 // profile slot 370: Old King Coal
+    dw 1 // profile slot 371: non-boolean or unidentified slot
+    dw 1 // profile slot 372: Green Garden
+    dw 1 // profile slot 373: Blue Resort
+    dw 1 // profile slot 374: Lost
+    dw 0 // profile slot 375: non-boolean or unidentified slot
+    dw 0 // profile slot 376: non-boolean or unidentified slot
+    dw 0 // profile slot 377: non-boolean or unidentified slot
+    dw 0 // profile slot 378: non-boolean or unidentified slot
+    dw 0 // profile slot 379: non-boolean or unidentified slot
+    dw 0 // profile slot 380: non-boolean or unidentified slot
+    dw 0 // profile slot 381: non-boolean or unidentified slot
+    dw 0 // profile slot 382: Yoshi's Island Cloud Anims
+    dw 0 // profile slot 383: non-boolean or unidentified slot
+    dw 1 // profile slot 384: Congo Jungle
+    dw 1 // profile slot 385: Dream Land
+    dw 0 // profile slot 386: Dream Land Beta 1
+    dw 0 // profile slot 387: Dream Land Beta 2
+    dw 1 // profile slot 388: Duel Zone
+    dw 1 // profile slot 389: Final Destination
+    dw 0 // profile slot 390: How to Play
+    dw 1 // profile slot 391: Hyrule Castle
+    dw 1 // profile slot 392: Meta Crystal
+    dw 1 // profile slot 393: Mushroom Kingdom
+    dw 1 // profile slot 394: Peach's Castle
+    dw 1 // profile slot 395: Planet Zebes
+    dw 1 // profile slot 396: Saffron City
+    dw 1 // profile slot 397: Sector Z
+    dw 1 // profile slot 398: Yoshi's Island
+    dw 1 // profile slot 399: Mini Yoshi's Island
+    dw 1 // profile slot 400: Autumn How to Play
+    dw 1 // profile slot 401: Battlefield
+    dw 1 // profile slot 402: Battlefield DL
+    dw 1 // profile slot 403: Big Blue
+    dw 1 // profile slot 404: Big Boo's Haunt
+    dw 1 // profile slot 405: Big Snowman
+    dw 1 // profile slot 406: Bowser's Keep
+    dw 1 // profile slot 407: Bowser's Stadium
+    dw 1 // profile slot 408: Casino Night Zone
+    dw 1 // profile slot 409: Castle Siege
+    dw 1 // profile slot 410: Congo Falls
+    dw 1 // profile slot 411: non-boolean or unidentified slot
+    dw 1 // profile slot 412: Congo Jungle DL
+    dw 1 // profile slot 413: Cool Cool Mountain
+    dw 1 // profile slot 414: Cool Cool Mountain DL
+    dw 1 // profile slot 415: Cool Cool Mountain SR
+    dw 1 // profile slot 416: Corneria
+    dw 1 // profile slot 417: Crateria
+    dw 1 // profile slot 418: Crateria DL
+    dw 1 // profile slot 419: dataDyne Central
+    dw 1 // profile slot 420: Deku Tree
+    dw 1 // profile slot 421: Deku Tree DL
+    dw 1 // profile slot 422: Delfino Plaza
+    dw 1 // profile slot 423: Dinosaur Land
+    dw 1 // profile slot 424: Discovery Falls
+    dw 1 // profile slot 425: Discovery Falls Remix
+    dw 1 // profile slot 426: Dr. Mario
+    dw 1 // profile slot 427: Dracula's Castle
+    dw 1 // profile slot 428: Dragon King
+    dw 1 // profile slot 429: Dragon King Remix
+    dw 1 // profile slot 430: Dream Greens
+    dw 1 // profile slot 431: non-boolean or unidentified slot
+    dw 1 // profile slot 432: Dream Land Beta DL
+    dw 1 // profile slot 433: Duel Zone DL
+    dw 1 // profile slot 434: Edo Town
+    dw 1 // profile slot 435: Final Destination DL
+    dw 1 // profile slot 436: Final Tentination
+    dw 1 // profile slot 437: First Destination
+    dw 1 // profile slot 438: First Destination Remix
+    dw 1 // profile slot 439: Flat Zone
+    dw 1 // profile slot 440: Flat Zone II
+    dw 1 // profile slot 441: Fountain of Dreams
+    dw 1 // profile slot 442: Fray's Stage
+    dw 1 // profile slot 443: Fray's Stage - Night
+    dw 1 // profile slot 444: Frosty Village
+    dw 1 // profile slot 445: Future Frenzy
+    dw 1 // profile slot 446: Game Boy Land
+    dw 1 // profile slot 447: Ganon's Tower
+    dw 1 // profile slot 448: Gerudo Valley
+    dw 1 // profile slot 449: Glacial River
+    dw 1 // profile slot 450: Glacial River Remix
+    dw 1 // profile slot 451: Goomba Road
+    dw 1 // profile slot 452: Great Bay
+    dw 1 // profile slot 453: Green Hill Zone
+    dw 1 // profile slot 454: Grim Reaper's Cavern
+    dw 1 // profile slot 455: Gym Leader Castle
+    dw 1 // profile slot 456: non-boolean or unidentified slot
+    dw 1 // profile slot 457: Hyrule Castle DL
+    dw 1 // profile slot 458: Hyrule Castle SR
+    dw 1 // profile slot 459: Hyrule Temple
+    dw 1 // profile slot 460: Jungle Japes
+    dw 1 // profile slot 461: Kitchen Island
+    dw 1 // profile slot 462: LMAO Castle
+    dw 1 // profile slot 463: Mad Monster Mansion
+    dw 1 // profile slot 464: Melrode
+    dw 1 // profile slot 465: Mementos
+    dw 1 // profile slot 466: Meta Crystal DL
+    dw 1 // profile slot 467: Meta Crystent
+    dw 1 // profile slot 468: Metallic Madness
+    dw 1 // profile slot 469: Mt. Dedede
+    dw 1 // profile slot 470: Muda Kingdom
+    dw 1 // profile slot 471: non-boolean or unidentified slot
+    dw 1 // profile slot 472: Mushroom Kingdom DL
+    dw 1 // profile slot 473: Mushroom Kingdom SR
+    dw 1 // profile slot 474: Mute City
+    dw 1 // profile slot 475: Mute City DL
+    dw 1 // profile slot 476: N. Sanity Beach
+    dw 1 // profile slot 477: N64
+    dw 1 // profile slot 478: N64 Remix
+    dw 1 // profile slot 479: New Pork City
+    dw 1 // profile slot 480: Norfair
+    dw 1 // profile slot 481: Norfair Remix
+    dw 1 // profile slot 482: Onett
+    dw 1 // profile slot 483: non-boolean or unidentified slot
+    dw 1 // profile slot 484: Peach's Castle Beta
+    dw 1 // profile slot 485: Peach's Castle DL
+    dw 1 // profile slot 486: Peach's Castle II
+    dw 1 // profile slot 487: Pigmask Fortress
+    dw 1 // profile slot 488: Pirate Land
+    dw 1 // profile slot 489: Planet Clancer
+    dw 1 // profile slot 490: non-boolean or unidentified slot
+    dw 1 // profile slot 491: Planet Zebes DL
+    dw 1 // profile slot 492: Poke Floats
+    dw 1 // profile slot 493: Pokemon Stadium
+    dw 1 // profile slot 494: Pokemon Stadium 2
+    dw 1 // profile slot 495: Raid Blue
+    dw 1 // profile slot 496: Rainbow Road
+    dw 1 // profile slot 497: Reverse Castle
+    dw 1 // profile slot 498: Rith Essa
+    dw 1 // profile slot 499: non-boolean or unidentified slot
+    dw 1 // profile slot 500: Saffron City DL
+    dw 1 // profile slot 501: Scuttle Town
+    dw 1 // profile slot 502: non-boolean or unidentified slot
+    dw 1 // profile slot 503: Sector Z DL
+    dw 1 // profile slot 504: Sector Z SR
+    dw 1 // profile slot 505: Showdown
+    dw 1 // profile slot 506: Smashketball
+    dw 1 // profile slot 507: Smashville
+    dw 1 // profile slot 508: Smashville Remix
+    dw 1 // profile slot 509: Snow Go
+    dw 1 // profile slot 510: Spawned Fear
+    dw 1 // profile slot 511: Spiral Mountain
+    dw 1 // profile slot 512: Subcon
+    dw 1 // profile slot 513: Tal Tal Heights
+    dw 1 // profile slot 514: Tal Tal Heights Remix
+    dw 1 // profile slot 515: Time Twister
+    dw 1 // profile slot 516: Toad's Turnpike
+    dw 1 // profile slot 517: Tower of Heaven
+    dw 1 // profile slot 518: Twilight City
+    dw 1 // profile slot 519: Venom
+    dw 1 // profile slot 520: WarioWare, Inc.
+    dw 1 // profile slot 521: Windy
+    dw 1 // profile slot 522: Winter Dream Land
+    dw 1 // profile slot 523: World 1-1
+    dw 1 // profile slot 524: non-boolean or unidentified slot
+    dw 1 // profile slot 525: Yoshi's Island DL
+    dw 1 // profile slot 526: Yoshi's Island II
+    dw 1 // profile slot 527: Yoshi's Story
+    dw 0 // profile slot 528: non-boolean or unidentified slot
+    dw 1 // profile slot 529: Onix
+    dw 1 // profile slot 530: Snorlax
+    dw 1 // profile slot 531: Goldeen
+    dw 1 // profile slot 532: Meowth
+    dw 1 // profile slot 533: Charizard
+    dw 1 // profile slot 534: Beedrill
+    dw 1 // profile slot 535: Blastoise
+    dw 1 // profile slot 536: Chansey
+    dw 1 // profile slot 537: Starmie
+    dw 1 // profile slot 538: Hitmonlee
+    dw 1 // profile slot 539: Koffing
+    dw 1 // profile slot 540: Clefairy
+    dw 1 // profile slot 541: Mew
+    dw 0 // profile slot 542: non-boolean or unidentified slot
+    if pc() - profile_defaults_CE != 0x878 {
+        error "K76 profile table length changed"
+    }
+    profile_defaults_TE:
+    dw 0 // profile slot 1: Planet Zebes
+    dw 1 // profile slot 2: ambiguous descriptor index
+    dw 0 // profile slot 3: CSS Panel Menu
+    dw 0 // profile slot 4: ambiguous descriptor index
+    dw 0 // profile slot 5: Congo Jungle
+    dw 0 // profile slot 6: ambiguous descriptor index
+    dw 0 // profile slot 7: Saffron City
+    dw 0 // profile slot 8: Yoshi's Island
+    dw 0 // profile slot 9: Hyrule Castle
+    dw 0 // profile slot 10: Advanced Hurtbox Display
+    dw 1 // profile slot 11: Hold To Exit Training
+    dw 0 // profile slot 12: Improved Combo Meter
+    dw 0 // profile slot 13: Tech Chase Combo Meter
+    dw 0 // profile slot 14: Combo Meter
+    dw 0 // profile slot 15: 1v1 Combo Meter Swap
+    dw 1 // profile slot 16: Neutral Spawns
+    dw 0 // profile slot 17: non-boolean or unidentified slot
+    dw 0 // profile slot 18: Widescreen
+    dw 1 // profile slot 19: Stereo Fix for Hit SFX
+    dw 0 // profile slot 20: non-boolean or unidentified slot
+    dw 0 // profile slot 21: non-boolean or unidentified slot
+    dw 0 // profile slot 22: Disable Anti-Aliasing
+    dw 1 // profile slot 23: Always Show Full Results
+    dw 0 // profile slot 24: non-boolean or unidentified slot
+    dw 10 // profile slot 25: Final Destination
+    dw 0 // profile slot 26: ambiguous descriptor index
+    dw 0 // profile slot 27: 'L' Selects Random Character
+    dw 0 // profile slot 28: Dpad CSS Cursor Control
+    dw 1 // profile slot 29: PK Thunder Reflect Crash Fix
+    dw 0 // profile slot 30: Flash Guard
+    dw 0 // profile slot 31: non-boolean or unidentified slot
+    dw 0 // profile slot 32: non-boolean or unidentified slot
+    dw 0 // profile slot 33: Master Hand (LINK variant)
+    dw 0 // profile slot 34: How To Play
+    dw 0 // profile slot 35: non-boolean or unidentified slot
+    dw 0 // profile slot 36: Duel Zone
+    dw 0 // profile slot 37: Meta Crystal
+    dw 0 // profile slot 38: Japanese Stun/Sleep
+    dw 0 // profile slot 39: ambiguous descriptor index
+    dw 0 // profile slot 40: non-boolean or unidentified slot
+    dw 0 // profile slot 41: non-boolean or unidentified slot
+    dw 0 // profile slot 42: non-boolean or unidentified slot
+    dw 0 // profile slot 43: ambiguous descriptor index
+    dw 0 // profile slot 44: non-boolean or unidentified slot
+    dw 0 // profile slot 45: non-boolean or unidentified slot
+    dw 0 // profile slot 46: Footstool Jumping
+    dw 1 // profile slot 47: ambiguous descriptor index
+    dw 0 // profile slot 48: Corneria
+    dw 0 // profile slot 49: ambiguous descriptor index
+    dw 0 // profile slot 50: ambiguous descriptor index
+    dw 0 // profile slot 51: ambiguous descriptor index
+    dw 0 // profile slot 52: ambiguous descriptor index
+    dw 0 // profile slot 53: ambiguous descriptor index
+    dw 0 // profile slot 54: ambiguous descriptor index
+    dw 0 // profile slot 55: ambiguous descriptor index
+    dw 0 // profile slot 56: ambiguous descriptor index
+    dw 0 // profile slot 57: Saria's Song
+    dw 1 // profile slot 58: ambiguous descriptor index
+    dw 0 // profile slot 59: Gourmet Race (Melee)
+    dw 0 // profile slot 60: Muda Kingdom
+    dw 0 // profile slot 61: Last Surprise
+    dw 0 // profile slot 62: Spiral Mountain
+    dw 0 // profile slot 63: Dire, Dire Docks
+    dw 0 // profile slot 64: ambiguous descriptor index
+    dw 0 // profile slot 65: Battlefield
+    dw 0 // profile slot 66: Mad Monster Mansion
+    dw 1 // profile slot 67: Tag Team L+Z Swap
+    dw 0 // profile slot 68: Tag Team Heal
+    dw 1 // profile slot 69: non-boolean or unidentified slot
+    dw 0 // profile slot 70: Combo Pressure
+    dw 1 // profile slot 71: non-boolean or unidentified slot
+    dw 1 // profile slot 72: ambiguous descriptor index
+    dw 1 // profile slot 73: ambiguous descriptor index
+    dw 1 // profile slot 74: ambiguous descriptor index
+    dw 0 // profile slot 75: ambiguous descriptor index
+    dw 0 // profile slot 76: ambiguous descriptor index
+    dw 0 // profile slot 77: Ultimate Koopa
+    dw 0 // profile slot 78: ambiguous descriptor index
+    dw 10 // profile slot 79: Delfino Plaza
+    dw 10 // profile slot 80: Vs. Klungo
+    dw 0 // profile slot 81: Big Blue
+    dw 1 // profile slot 82: non-boolean or unidentified slot
+    dw 1 // profile slot 83: Onett
+    dw 1 // profile slot 84: Upper Brinstar
+    dw 1 // profile slot 85: Frosty Village
+    dw 1 // profile slot 86: Easton Kingdom
+    dw 1 // profile slot 87: Powerful Mario
+    dw 1 // profile slot 88: Gym Leader Battle
+    dw 1 // profile slot 89: Wario Land
+    dw 1 // profile slot 90: River Stage
+    dw 1 // profile slot 91: DK Rap
+    dw 1 // profile slot 92: non-boolean or unidentified slot
+    dw 1 // profile slot 93: Mach Rider (Melee)
+    dw 1 // profile slot 94: Red & Blue Medley
+    dw 1 // profile slot 95: Gerudo Valley
+    dw 1 // profile slot 96: Pop Star
+    dw 1 // profile slot 97: Star Wolf
+    dw 1 // profile slot 98: Starring Wario!
+    dw 1 // profile slot 99: non-boolean or unidentified slot
+    dw 1 // profile slot 100: Champion Battle
+    dw 1 // profile slot 101: Title Theme (Wild World)
+    dw 1 // profile slot 102: Temple Theme (Melee)
+    dw 1 // profile slot 103: Pollyanna (Melee)
+    dw 1 // profile slot 104: Samba de Combo
+    dw 1 // profile slot 105: Master Porky Medley
+    dw 1 // profile slot 106: Unfounded Revenge
+    dw 1 // profile slot 107: The Days When My Mother Was There
+    dw 1 // profile slot 108: non-boolean or unidentified slot
+    dw 1 // profile slot 109: NBA Jam Medley
+    dw 1 // profile slot 110: Call Me Jr.
+    dw 1 // profile slot 111: Clock Tower
+    dw 1 // profile slot 112: Bein' Friends
+    dw 1 // profile slot 113: Go K.K. Rider!
+    dw 1 // profile slot 114: Snakey Chantey
+    dw 1 // profile slot 115: Mom's Hometown
+    dw 1 // profile slot 116: Flat Zone
+    dw 1 // profile slot 117: Flat Zone II
+    dw 1 // profile slot 118: Yoshi's Island (Mario Golf)
+    dw 1 // profile slot 119: Great Temple/Dark Link
+    dw 1 // profile slot 120: Obstacle Course
+    dw 1 // profile slot 121: Even Drier Guys
+    dw 1 // profile slot 122: F-Zero Medley
+    dw 1 // profile slot 123: Princess Peach's Castle (Melee)
+    dw 1 // profile slot 124: Main Title (Banjo-Kazooie)
+    dw 1 // profile slot 125: non-boolean or unidentified slot
+    dw 1 // profile slot 126: Multi-Man Melee
+    dw 1 // profile slot 127: Boss Battle Song 2
+    dw 1 // profile slot 128: Gang-Plank Galleon
+    dw 1 // profile slot 129: Final Destination (Brawl)
+    dw 1 // profile slot 130: Astral Observatory
+    dw 1 // profile slot 131: Aria of the Soul
+    dw 1 // profile slot 132: Battle Fanfare
+    dw 1 // profile slot 133: King of the Koopas
+    dw 1 // profile slot 134: Mr. Patch
+    dw 1 // profile slot 135: K. Rool's Acid Punk
+    dw 1 // profile slot 136: Beware the Forest's Mushrooms
+    dw 1 // profile slot 137: Fight Against Bowser
+    dw 1 // profile slot 138: Boss Challenges
+    dw 1 // profile slot 139: Crescent Island
+    dw 1 // profile slot 140: non-boolean or unidentified slot
+    dw 1 // profile slot 141: Rith Essa
+    dw 1 // profile slot 142: Targets!
+    dw 1 // profile slot 143: Venom
+    dw 1 // profile slot 144: Surprise Attack
+    dw 1 // profile slot 145: Final Battle (Banjo-Kazooie)
+    dw 1 // profile slot 146: non-boolean or unidentified slot
+    dw 1 // profile slot 147: Ole!
+    dw 1 // profile slot 148: Windy and Co.
+    dw 1 // profile slot 149: Star Fox Medley (Melee)
+    dw 1 // profile slot 150: dataDyne Central: Defection
+    dw 1 // profile slot 151: dataDyne Central: Investigation X
+    dw 1 // profile slot 152: Antenna Cradle
+    dw 1 // profile slot 153: Opening Title (Mischief Makers)
+    dw 1 // profile slot 154: Esperance
+    dw 1 // profile slot 155: Sloprano
+    dw 1 // profile slot 156: non-boolean or unidentified slot
+    dw 1 // profile slot 157: Overworld Theme
+    dw 1 // profile slot 158: Jungle Japes (Melee)
+    dw 1 // profile slot 159: Forest Interlude
+    dw 1 // profile slot 160: Toad's Turnpike
+    dw 1 // profile slot 161: Game Boy Medley
+    dw 1 // profile slot 162: non-boolean or unidentified slot
+    dw 1 // profile slot 163: non-boolean or unidentified slot
+    dw 1 // profile slot 164: non-boolean or unidentified slot
+    dw 1 // profile slot 165: non-boolean or unidentified slot
+    dw 1 // profile slot 166: non-boolean or unidentified slot
+    dw 1 // profile slot 167: Fire Emblem Medley
+    dw 1 // profile slot 168: Yoshi's Tale
+    dw 1 // profile slot 169: Flower Garden
+    dw 1 // profile slot 170: Wildlands
+    dw 1 // profile slot 171: Vs. Marx
+    dw 1 // profile slot 172: non-boolean or unidentified slot
+    dw 1 // profile slot 173: S.S. Aqua
+    dw 1 // profile slot 174: Metal Battle
+    dw 1 // profile slot 175: Slider
+    dw 1 // profile slot 176: Multi-Man Melee 2
+    dw 1 // profile slot 177: Together We Ride (Melee)
+    dw 1 // profile slot 178: Kanto Wild Pokemon Battle
+    dw 1 // profile slot 179: Super Mario Bros. 2 Overworld
+    dw 1 // profile slot 180: Pirate Land
+    dw 1 // profile slot 181: Yoshi's Tropical Island
+    dw 1 // profile slot 182: Flying Battery
+    dw 1 // profile slot 183: Open Your Heart
+    dw 1 // profile slot 184: Sonic 2 Boss
+    dw 1 // profile slot 185: non-boolean or unidentified slot
+    dw 1 // profile slot 186: Casino Night Zone
+    dw 1 // profile slot 187: Monkey Watch
+    dw 1 // profile slot 188: Sonic 2 Special Stage
+    dw 1 // profile slot 189: Sonic CD Special Stage
+    dw 1 // profile slot 190: Giant Wing
+    dw 1 // profile slot 191: Emerald Hill Zone
+    dw 1 // profile slot 192: Live and Learn
+    dw 1 // profile slot 193: Stardust Speedway B Mix
+    dw 1 // profile slot 194: Green Hill Zone
+    dw 1 // profile slot 195: Chemical Plant Zone
+    dw 1 // profile slot 196: Baby Bowser
+    dw 1 // profile slot 197: Ocean Medley
+    dw 1 // profile slot 198: Metallic Madness
+    dw 1 // profile slot 199: Everything (Super Sonic)
+    dw 1 // profile slot 200: Rock Solid
+    dw 1 // profile slot 201: Rainbow Road
+    dw 1 // profile slot 202: Victory Lap
+    dw 1 // profile slot 203: Raceways
+    dw 1 // profile slot 204: Link's Awakening Medley
+    dw 1 // profile slot 205: Corridors of Time
+    dw 1 // profile slot 206: Kirby 64 Boss
+    dw 1 // profile slot 207: Waluigi Pinball
+    dw 1 // profile slot 208: non-boolean or unidentified slot
+    dw 1 // profile slot 209: non-boolean or unidentified slot
+    dw 1 // profile slot 210: non-boolean or unidentified slot
+    dw 1 // profile slot 211: Super Mario Bros. 2 Medley
+    dw 1 // profile slot 212: Super Mario World Title/Credits
+    dw 1 // profile slot 213: non-boolean or unidentified slot
+    dw 1 // profile slot 214: King Dedede's Theme
+    dw 1 // profile slot 215: Dracula's Castle
+    dw 1 // profile slot 216: Iron-Blue Intention
+    dw 1 // profile slot 217: Dracula's Tears
+    dw 1 // profile slot 218: WarioWare, Inc.
+    dw 1 // profile slot 219: Bloody Tears
+    dw 1 // profile slot 220: Frozen Hillside
+    dw 1 // profile slot 221: Meta Knight's Revenge
+    dw 1 // profile slot 222: Main Menu (ISS64)
+    dw 1 // profile slot 223: Trouble Maker
+    dw 1 // profile slot 224: non-boolean or unidentified slot
+    dw 1 // profile slot 225: Perfect!
+    dw 1 // profile slot 226: Control Center
+    dw 1 // profile slot 227: Edo Castle Medley
+    dw 1 // profile slot 228: In The Final
+    dw 1 // profile slot 229: non-boolean or unidentified slot
+    dw 1 // profile slot 230: Middle Boss Battle
+    dw 1 // profile slot 231: non-boolean or unidentified slot
+    dw 1 // profile slot 232: Kai Highway
+    dw 1 // profile slot 233: Athletic Theme
+    dw 1 // profile slot 234: Crateria Surface
+    dw 1 // profile slot 235: Rainbow Road (SNES)
+    dw 1 // profile slot 236: Ocarina of Time Medley
+    dw 1 // profile slot 237: Boss E
+    dw 1 // profile slot 238: Marine Fortress
+    dw 1 // profile slot 239: Twilight City
+    dw 1 // profile slot 240: Southern Island/Main Theme
+    dw 1 // profile slot 241: Battle Theme (Quest 64)
+    dw 1 // profile slot 242: Gorgeous Musical Castle
+    dw 1 // profile slot 243: Decisive
+    dw 1 // profile slot 244: Battlefield Ver. 2
+    dw 1 // profile slot 245: Main Theme (Super Mario 64)
+    dw 1 // profile slot 246: Area 6
+    dw 1 // profile slot 247: Hilltop Chase
+    dw 1 // profile slot 248: Status
+    dw 1 // profile slot 249: Boss Encounter
+    dw 1 // profile slot 250: Grim Reaper's Cavern
+    dw 1 // profile slot 251: Shitto Kai / World of Envy
+    dw 1 // profile slot 252: Day/Night Traveling
+    dw 1 // profile slot 253: Burning Town
+    dw 1 // profile slot 254: Boss Battle (Shantae)
+    dw 1 // profile slot 255: Fortress Boss
+    dw 1 // profile slot 256: Horror Land
+    dw 1 // profile slot 257: Animal Crossing Theme
+    dw 1 // profile slot 258: Dark World
+    dw 1 // profile slot 259: non-boolean or unidentified slot
+    dw 1 // profile slot 260: non-boolean or unidentified slot
+    dw 1 // profile slot 261: non-boolean or unidentified slot
+    dw 1 // profile slot 262: non-boolean or unidentified slot
+    dw 1 // profile slot 263: Frappe Snowland
+    dw 1 // profile slot 264: Fight Against Monsters
+    dw 1 // profile slot 265: Traveling
+    dw 1 // profile slot 266: Chill
+    dw 1 // profile slot 267: Roll's Theme
+    dw 1 // profile slot 268: Stickerbrush Symphony
+    dw 1 // profile slot 269: DOOM Medley
+    dw 1 // profile slot 270: Running From Evil
+    dw 1 // profile slot 271: non-boolean or unidentified slot
+    dw 1 // profile slot 272: Grabbag
+    dw 1 // profile slot 273: With Mila's Divine Protection
+    dw 1 // profile slot 274: Opening (Donkey Kong)
+    dw 1 // profile slot 275: Plantation
+    dw 1 // profile slot 276: Gold & Silver Medley
+    dw 1 // profile slot 277: Haunted House
+    dw 1 // profile slot 278: non-boolean or unidentified slot
+    dw 1 // profile slot 279: 7AM
+    dw 1 // profile slot 280: non-boolean or unidentified slot
+    dw 1 // profile slot 281: non-boolean or unidentified slot
+    dw 1 // profile slot 282: Que Que
+    dw 1 // profile slot 283: non-boolean or unidentified slot
+    dw 1 // profile slot 284: Goldenrod City
+    dw 1 // profile slot 285: Clock Town
+    dw 1 // profile slot 286: Bumper Crop Bump
+    dw 1 // profile slot 287: Vs. Ridley
+    dw 1 // profile slot 288: Ganon Battle Medley
+    dw 1 // profile slot 289: Little Fugue
+    dw 1 // profile slot 290: Nutty Noon
+    dw 1 // profile slot 291: Ghost Gulping
+    dw 1 // profile slot 292: non-boolean or unidentified slot
+    dw 1 // profile slot 293: Climb Up! And Get the Last Chance!
+    dw 1 // profile slot 294: Character Select (Jet Force Gemini)
+    dw 1 // profile slot 295: Yoshi's Song
+    dw 1 // profile slot 296: Board Shop
+    dw 1 // profile slot 297: U.N. Owen Was Her?
+    dw 1 // profile slot 298: Final Boss (Nightmare's Battle)
+    dw 1 // profile slot 299: The Aloof Soldier
+    dw 1 // profile slot 300: Wendy's House
+    dw 1 // profile slot 301: Battle Against a Dangerous Foe
+    dw 1 // profile slot 302: Big Snowman
+    dw 1 // profile slot 303: Pika Cup Battles 1-3
+    dw 1 // profile slot 304: Ashley's Theme
+    dw 1 // profile slot 305: Silver Mountain
+    dw 1 // profile slot 306: Wizpig Challenge
+    dw 1 // profile slot 307: Talent Studio Medley
+    dw 1 // profile slot 308: Battle C1
+    dw 1 // profile slot 309: non-boolean or unidentified slot
+    dw 1 // profile slot 310: Credits (Brawl)
+    dw 1 // profile slot 311: non-boolean or unidentified slot
+    dw 1 // profile slot 312: non-boolean or unidentified slot
+    dw 1 // profile slot 313: non-boolean or unidentified slot
+    dw 1 // profile slot 314: Porky Means Business!
+    dw 1 // profile slot 315: Underground Theme
+    dw 1 // profile slot 316: non-boolean or unidentified slot
+    dw 1 // profile slot 317: Time Twister
+    dw 1 // profile slot 318: N. Sanity Beach
+    dw 1 // profile slot 319: non-boolean or unidentified slot
+    dw 1 // profile slot 320: Discovery Falls
+    dw 1 // profile slot 321: non-boolean or unidentified slot
+    dw 1 // profile slot 322: Donkey Kong Medley
+    dw 1 // profile slot 323: Staff Roll (Super Mario 64)
+    dw 1 // profile slot 324: Clash on the Big Bridge
+    dw 1 // profile slot 325: Hog Wild
+    dw 1 // profile slot 326: Marathon 2 Title Theme
+    dw 1 // profile slot 327: Foregone Destruction
+    dw 1 // profile slot 328: Theme of Morrigan
+    dw 1 // profile slot 329: Eladard
+    dw 1 // profile slot 330: Mad Maze Maul
+    dw 1 // profile slot 331: OrangSprint
+    dw 1 // profile slot 332: Drake Lake
+    dw 1 // profile slot 333: Bubblegum K.K.
+    dw 1 // profile slot 334: F-Zero X Medley
+    dw 1 // profile slot 335: Freeze!
+    dw 1 // profile slot 336: Titania
+    dw 1 // profile slot 337: Theater
+    dw 1 // profile slot 338: non-boolean or unidentified slot
+    dw 1 // profile slot 339: Shevat, the Wind is Calling
+    dw 1 // profile slot 340: Dr. Neo Cortex
+    dw 1 // profile slot 341: Wily's Field
+    dw 1 // profile slot 342: Boss Battle (Sunshine)
+    dw 1 // profile slot 343: Cobalt Coast
+    dw 1 // profile slot 344: Vs. Dark Samus
+    dw 1 // profile slot 345: Strike the Earth!
+    dw 1 // profile slot 346: Vampire Killer
+    dw 1 // profile slot 347: Attack of the Koopa Bros.
+    dw 1 // profile slot 348: Redial
+    dw 1 // profile slot 349: Agave
+    dw 1 // profile slot 350: Raid Blue
+    dw 1 // profile slot 351: Risk One's Neck
+    dw 1 // profile slot 352: Sherbet Land
+    dw 1 // profile slot 353: Dark Mountain Forest
+    dw 1 // profile slot 354: Battle Among Friends
+    dw 1 // profile slot 355: Butter Building
+    dw 1 // profile slot 356: Murasaki Forest
+    dw 1 // profile slot 357: Overworld (Kid Icarus)
+    dw 1 // profile slot 358: Binding Blade Medley
+    dw 1 // profile slot 359: non-boolean or unidentified slot
+    dw 1 // profile slot 360: non-boolean or unidentified slot
+    dw 1 // profile slot 361: non-boolean or unidentified slot
+    dw 1 // profile slot 362: Level 1 (Silver Surfer)
+    dw 1 // profile slot 363: Opus 13
+    dw 1 // profile slot 364: Fourside
+    dw 1 // profile slot 365: Balloon Fight
+    dw 1 // profile slot 366: Lip's Theme
+    dw 1 // profile slot 367: non-boolean or unidentified slot
+    dw 1 // profile slot 368: Treasure Trove Cove
+    dw 1 // profile slot 369: non-boolean or unidentified slot
+    dw 1 // profile slot 370: Old King Coal
+    dw 1 // profile slot 371: non-boolean or unidentified slot
+    dw 1 // profile slot 372: Green Garden
+    dw 1 // profile slot 373: Blue Resort
+    dw 1 // profile slot 374: Lost
+    dw 1 // profile slot 375: non-boolean or unidentified slot
+    dw 0 // profile slot 376: non-boolean or unidentified slot
+    dw 0 // profile slot 377: non-boolean or unidentified slot
+    dw 0 // profile slot 378: non-boolean or unidentified slot
+    dw 2 // profile slot 379: non-boolean or unidentified slot
+    dw 2 // profile slot 380: non-boolean or unidentified slot
+    dw 0 // profile slot 381: non-boolean or unidentified slot
+    dw 0 // profile slot 382: Yoshi's Island Cloud Anims
+    dw 1 // profile slot 383: non-boolean or unidentified slot
+    dw 0 // profile slot 384: Congo Jungle
+    dw 1 // profile slot 385: Dream Land
+    dw 0 // profile slot 386: Dream Land Beta 1
+    dw 0 // profile slot 387: Dream Land Beta 2
+    dw 0 // profile slot 388: Duel Zone
+    dw 0 // profile slot 389: Final Destination
+    dw 0 // profile slot 390: How to Play
+    dw 0 // profile slot 391: Hyrule Castle
+    dw 0 // profile slot 392: Meta Crystal
+    dw 0 // profile slot 393: Mushroom Kingdom
+    dw 0 // profile slot 394: Peach's Castle
+    dw 0 // profile slot 395: Planet Zebes
+    dw 0 // profile slot 396: Saffron City
+    dw 0 // profile slot 397: Sector Z
+    dw 0 // profile slot 398: Yoshi's Island
+    dw 0 // profile slot 399: Mini Yoshi's Island
+    dw 0 // profile slot 400: Autumn How to Play
+    dw 1 // profile slot 401: Battlefield
+    dw 1 // profile slot 402: Battlefield DL
+    dw 0 // profile slot 403: Big Blue
+    dw 1 // profile slot 404: Big Boo's Haunt
+    dw 0 // profile slot 405: Big Snowman
+    dw 1 // profile slot 406: Bowser's Keep
+    dw 0 // profile slot 407: Bowser's Stadium
+    dw 0 // profile slot 408: Casino Night Zone
+    dw 1 // profile slot 409: Castle Siege
+    dw 0 // profile slot 410: Congo Falls
+    dw 0 // profile slot 411: non-boolean or unidentified slot
+    dw 1 // profile slot 412: Congo Jungle DL
+    dw 0 // profile slot 413: Cool Cool Mountain
+    dw 0 // profile slot 414: Cool Cool Mountain DL
+    dw 0 // profile slot 415: Cool Cool Mountain SR
+    dw 0 // profile slot 416: Corneria
+    dw 0 // profile slot 417: Crateria
+    dw 1 // profile slot 418: Crateria DL
+    dw 1 // profile slot 419: dataDyne Central
+    dw 0 // profile slot 420: Deku Tree
+    dw 1 // profile slot 421: Deku Tree DL
+    dw 1 // profile slot 422: Delfino Plaza
+    dw 0 // profile slot 423: Dinosaur Land
+    dw 0 // profile slot 424: Discovery Falls
+    dw 0 // profile slot 425: Discovery Falls Remix
+    dw 1 // profile slot 426: Dr. Mario
+    dw 0 // profile slot 427: Dracula's Castle
+    dw 0 // profile slot 428: Dragon King
+    dw 0 // profile slot 429: Dragon King Remix
+    dw 0 // profile slot 430: Dream Greens
+    dw 0 // profile slot 431: non-boolean or unidentified slot
+    dw 0 // profile slot 432: Dream Land Beta DL
+    dw 1 // profile slot 433: Duel Zone DL
+    dw 0 // profile slot 434: Edo Town
+    dw 1 // profile slot 435: Final Destination DL
+    dw 0 // profile slot 436: Final Tentination
+    dw 1 // profile slot 437: First Destination
+    dw 0 // profile slot 438: First Destination Remix
+    dw 0 // profile slot 439: Flat Zone
+    dw 0 // profile slot 440: Flat Zone II
+    dw 1 // profile slot 441: Fountain of Dreams
+    dw 1 // profile slot 442: Fray's Stage
+    dw 1 // profile slot 443: Fray's Stage - Night
+    dw 0 // profile slot 444: Frosty Village
+    dw 0 // profile slot 445: Future Frenzy
+    dw 0 // profile slot 446: Game Boy Land
+    dw 1 // profile slot 447: Ganon's Tower
+    dw 1 // profile slot 448: Gerudo Valley
+    dw 1 // profile slot 449: Glacial River
+    dw 1 // profile slot 450: Glacial River Remix
+    dw 1 // profile slot 451: Goomba Road
+    dw 0 // profile slot 452: Great Bay
+    dw 1 // profile slot 453: Green Hill Zone
+    dw 0 // profile slot 454: Grim Reaper's Cavern
+    dw 1 // profile slot 455: Gym Leader Castle
+    dw 0 // profile slot 456: non-boolean or unidentified slot
+    dw 1 // profile slot 457: Hyrule Castle DL
+    dw 0 // profile slot 458: Hyrule Castle SR
+    dw 0 // profile slot 459: Hyrule Temple
+    dw 0 // profile slot 460: Jungle Japes
+    dw 0 // profile slot 461: Kitchen Island
+    dw 0 // profile slot 462: LMAO Castle
+    dw 0 // profile slot 463: Mad Monster Mansion
+    dw 1 // profile slot 464: Melrode
+    dw 1 // profile slot 465: Mementos
+    dw 1 // profile slot 466: Meta Crystal DL
+    dw 0 // profile slot 467: Meta Crystent
+    dw 0 // profile slot 468: Metallic Madness
+    dw 0 // profile slot 469: Mt. Dedede
+    dw 0 // profile slot 470: Muda Kingdom
+    dw 0 // profile slot 471: non-boolean or unidentified slot
+    dw 1 // profile slot 472: Mushroom Kingdom DL
+    dw 0 // profile slot 473: Mushroom Kingdom SR
+    dw 0 // profile slot 474: Mute City
+    dw 1 // profile slot 475: Mute City DL
+    dw 0 // profile slot 476: N. Sanity Beach
+    dw 0 // profile slot 477: N64
+    dw 0 // profile slot 478: N64 Remix
+    dw 1 // profile slot 479: New Pork City
+    dw 0 // profile slot 480: Norfair
+    dw 0 // profile slot 481: Norfair Remix
+    dw 0 // profile slot 482: Onett
+    dw 0 // profile slot 483: non-boolean or unidentified slot
+    dw 0 // profile slot 484: Peach's Castle Beta
+    dw 1 // profile slot 485: Peach's Castle DL
+    dw 0 // profile slot 486: Peach's Castle II
+    dw 0 // profile slot 487: Pigmask Fortress
+    dw 0 // profile slot 488: Pirate Land
+    dw 1 // profile slot 489: Planet Clancer
+    dw 0 // profile slot 490: non-boolean or unidentified slot
+    dw 1 // profile slot 491: Planet Zebes DL
+    dw 0 // profile slot 492: Poke Floats
+    dw 1 // profile slot 493: Pokemon Stadium
+    dw 1 // profile slot 494: Pokemon Stadium 2
+    dw 0 // profile slot 495: Raid Blue
+    dw 0 // profile slot 496: Rainbow Road
+    dw 0 // profile slot 497: Reverse Castle
+    dw 0 // profile slot 498: Rith Essa
+    dw 0 // profile slot 499: non-boolean or unidentified slot
+    dw 1 // profile slot 500: Saffron City DL
+    dw 0 // profile slot 501: Scuttle Town
+    dw 0 // profile slot 502: non-boolean or unidentified slot
+    dw 1 // profile slot 503: Sector Z DL
+    dw 0 // profile slot 504: Sector Z SR
+    dw 0 // profile slot 505: Showdown
+    dw 0 // profile slot 506: Smashketball
+    dw 1 // profile slot 507: Smashville
+    dw 1 // profile slot 508: Smashville Remix
+    dw 0 // profile slot 509: Snow Go
+    dw 0 // profile slot 510: Spawned Fear
+    dw 1 // profile slot 511: Spiral Mountain
+    dw 0 // profile slot 512: Subcon
+    dw 1 // profile slot 513: Tal Tal Heights
+    dw 0 // profile slot 514: Tal Tal Heights Remix
+    dw 0 // profile slot 515: Time Twister
+    dw 0 // profile slot 516: Toad's Turnpike
+    dw 0 // profile slot 517: Tower of Heaven
+    dw 0 // profile slot 518: Twilight City
+    dw 0 // profile slot 519: Venom
+    dw 1 // profile slot 520: WarioWare, Inc.
+    dw 0 // profile slot 521: Windy
+    dw 1 // profile slot 522: Winter Dream Land
+    dw 0 // profile slot 523: World 1-1
+    dw 0 // profile slot 524: non-boolean or unidentified slot
+    dw 1 // profile slot 525: Yoshi's Island DL
+    dw 1 // profile slot 526: Yoshi's Island II
+    dw 1 // profile slot 527: Yoshi's Story
+    dw 0 // profile slot 528: non-boolean or unidentified slot
+    dw 1 // profile slot 529: Onix
+    dw 1 // profile slot 530: Snorlax
+    dw 1 // profile slot 531: Goldeen
+    dw 1 // profile slot 532: Meowth
+    dw 1 // profile slot 533: Charizard
+    dw 1 // profile slot 534: Beedrill
+    dw 1 // profile slot 535: Blastoise
+    dw 1 // profile slot 536: Chansey
+    dw 1 // profile slot 537: Starmie
+    dw 1 // profile slot 538: Hitmonlee
+    dw 1 // profile slot 539: Koffing
+    dw 1 // profile slot 540: Clefairy
+    dw 1 // profile slot 541: Mew
+    dw 0 // profile slot 542: non-boolean or unidentified slot
+    if pc() - profile_defaults_TE != 0x878 {
+        error "K76 profile table length changed"
+    }
+    profile_defaults_NE:
+    dw 1 // profile slot 1: Planet Zebes
+    dw 1 // profile slot 2: ambiguous descriptor index
+    dw 1 // profile slot 3: CSS Panel Menu
+    dw 0 // profile slot 4: ambiguous descriptor index
+    dw 0 // profile slot 5: Congo Jungle
+    dw 0 // profile slot 6: ambiguous descriptor index
+    dw 0 // profile slot 7: Saffron City
+    dw 1 // profile slot 8: Yoshi's Island
+    dw 0 // profile slot 9: Hyrule Castle
+    dw 0 // profile slot 10: Advanced Hurtbox Display
+    dw 0 // profile slot 11: Hold To Exit Training
+    dw 1 // profile slot 12: Improved Combo Meter
+    dw 1 // profile slot 13: Tech Chase Combo Meter
+    dw 1 // profile slot 14: Combo Meter
+    dw 0 // profile slot 15: 1v1 Combo Meter Swap
+    dw 1 // profile slot 16: Neutral Spawns
+    dw 1 // profile slot 17: non-boolean or unidentified slot
+    dw 0 // profile slot 18: Widescreen
+    dw 1 // profile slot 19: Stereo Fix for Hit SFX
+    dw 0 // profile slot 20: non-boolean or unidentified slot
+    dw 0 // profile slot 21: non-boolean or unidentified slot
+    dw 0 // profile slot 22: Disable Anti-Aliasing
+    dw 1 // profile slot 23: Always Show Full Results
+    dw 0 // profile slot 24: non-boolean or unidentified slot
+    dw 0 // profile slot 25: Final Destination
+    dw 0 // profile slot 26: ambiguous descriptor index
+    dw 0 // profile slot 27: 'L' Selects Random Character
+    dw 0 // profile slot 28: Dpad CSS Cursor Control
+    dw 1 // profile slot 29: PK Thunder Reflect Crash Fix
+    dw 0 // profile slot 30: Flash Guard
+    dw 0 // profile slot 31: non-boolean or unidentified slot
+    dw 0 // profile slot 32: non-boolean or unidentified slot
+    dw 0 // profile slot 33: Master Hand (LINK variant)
+    dw 0 // profile slot 34: How To Play
+    dw 0 // profile slot 35: non-boolean or unidentified slot
+    dw 0 // profile slot 36: Duel Zone
+    dw 0 // profile slot 37: Meta Crystal
+    dw 0 // profile slot 38: Japanese Stun/Sleep
+    dw 0 // profile slot 39: ambiguous descriptor index
+    dw 0 // profile slot 40: non-boolean or unidentified slot
+    dw 0 // profile slot 41: non-boolean or unidentified slot
+    dw 0 // profile slot 42: non-boolean or unidentified slot
+    dw 1 // profile slot 43: ambiguous descriptor index
+    dw 0 // profile slot 44: non-boolean or unidentified slot
+    dw 0 // profile slot 45: non-boolean or unidentified slot
+    dw 0 // profile slot 46: Footstool Jumping
+    dw 1 // profile slot 47: ambiguous descriptor index
+    dw 0 // profile slot 48: Corneria
+    dw 0 // profile slot 49: ambiguous descriptor index
+    dw 0 // profile slot 50: ambiguous descriptor index
+    dw 0 // profile slot 51: ambiguous descriptor index
+    dw 0 // profile slot 52: ambiguous descriptor index
+    dw 0 // profile slot 53: ambiguous descriptor index
+    dw 0 // profile slot 54: ambiguous descriptor index
+    dw 0 // profile slot 55: ambiguous descriptor index
+    dw 0 // profile slot 56: ambiguous descriptor index
+    dw 0 // profile slot 57: Saria's Song
+    dw 1 // profile slot 58: ambiguous descriptor index
+    dw 0 // profile slot 59: Gourmet Race (Melee)
+    dw 0 // profile slot 60: Muda Kingdom
+    dw 0 // profile slot 61: Last Surprise
+    dw 0 // profile slot 62: Spiral Mountain
+    dw 0 // profile slot 63: Dire, Dire Docks
+    dw 0 // profile slot 64: ambiguous descriptor index
+    dw 0 // profile slot 65: Battlefield
+    dw 0 // profile slot 66: Mad Monster Mansion
+    dw 1 // profile slot 67: Tag Team L+Z Swap
+    dw 0 // profile slot 68: Tag Team Heal
+    dw 1 // profile slot 69: non-boolean or unidentified slot
+    dw 0 // profile slot 70: Combo Pressure
+    dw 1 // profile slot 71: non-boolean or unidentified slot
+    dw 1 // profile slot 72: ambiguous descriptor index
+    dw 1 // profile slot 73: ambiguous descriptor index
+    dw 1 // profile slot 74: ambiguous descriptor index
+    dw 1 // profile slot 75: ambiguous descriptor index
+    dw 0 // profile slot 76: ambiguous descriptor index
+    dw 1 // profile slot 77: Ultimate Koopa
+    dw 1 // profile slot 78: ambiguous descriptor index
+    dw 10 // profile slot 79: Delfino Plaza
+    dw 10 // profile slot 80: Vs. Klungo
+    dw 0 // profile slot 81: Big Blue
+    dw 1 // profile slot 82: non-boolean or unidentified slot
+    dw 1 // profile slot 83: Onett
+    dw 1 // profile slot 84: Upper Brinstar
+    dw 1 // profile slot 85: Frosty Village
+    dw 1 // profile slot 86: Easton Kingdom
+    dw 1 // profile slot 87: Powerful Mario
+    dw 1 // profile slot 88: Gym Leader Battle
+    dw 1 // profile slot 89: Wario Land
+    dw 1 // profile slot 90: River Stage
+    dw 1 // profile slot 91: DK Rap
+    dw 1 // profile slot 92: non-boolean or unidentified slot
+    dw 1 // profile slot 93: Mach Rider (Melee)
+    dw 1 // profile slot 94: Red & Blue Medley
+    dw 1 // profile slot 95: Gerudo Valley
+    dw 1 // profile slot 96: Pop Star
+    dw 1 // profile slot 97: Star Wolf
+    dw 1 // profile slot 98: Starring Wario!
+    dw 1 // profile slot 99: non-boolean or unidentified slot
+    dw 1 // profile slot 100: Champion Battle
+    dw 1 // profile slot 101: Title Theme (Wild World)
+    dw 1 // profile slot 102: Temple Theme (Melee)
+    dw 1 // profile slot 103: Pollyanna (Melee)
+    dw 1 // profile slot 104: Samba de Combo
+    dw 1 // profile slot 105: Master Porky Medley
+    dw 1 // profile slot 106: Unfounded Revenge
+    dw 1 // profile slot 107: The Days When My Mother Was There
+    dw 1 // profile slot 108: non-boolean or unidentified slot
+    dw 1 // profile slot 109: NBA Jam Medley
+    dw 1 // profile slot 110: Call Me Jr.
+    dw 1 // profile slot 111: Clock Tower
+    dw 1 // profile slot 112: Bein' Friends
+    dw 1 // profile slot 113: Go K.K. Rider!
+    dw 1 // profile slot 114: Snakey Chantey
+    dw 1 // profile slot 115: Mom's Hometown
+    dw 1 // profile slot 116: Flat Zone
+    dw 1 // profile slot 117: Flat Zone II
+    dw 1 // profile slot 118: Yoshi's Island (Mario Golf)
+    dw 1 // profile slot 119: Great Temple/Dark Link
+    dw 1 // profile slot 120: Obstacle Course
+    dw 1 // profile slot 121: Even Drier Guys
+    dw 1 // profile slot 122: F-Zero Medley
+    dw 1 // profile slot 123: Princess Peach's Castle (Melee)
+    dw 1 // profile slot 124: Main Title (Banjo-Kazooie)
+    dw 1 // profile slot 125: non-boolean or unidentified slot
+    dw 1 // profile slot 126: Multi-Man Melee
+    dw 1 // profile slot 127: Boss Battle Song 2
+    dw 1 // profile slot 128: Gang-Plank Galleon
+    dw 1 // profile slot 129: Final Destination (Brawl)
+    dw 1 // profile slot 130: Astral Observatory
+    dw 1 // profile slot 131: Aria of the Soul
+    dw 1 // profile slot 132: Battle Fanfare
+    dw 1 // profile slot 133: King of the Koopas
+    dw 1 // profile slot 134: Mr. Patch
+    dw 1 // profile slot 135: K. Rool's Acid Punk
+    dw 1 // profile slot 136: Beware the Forest's Mushrooms
+    dw 1 // profile slot 137: Fight Against Bowser
+    dw 1 // profile slot 138: Boss Challenges
+    dw 1 // profile slot 139: Crescent Island
+    dw 1 // profile slot 140: non-boolean or unidentified slot
+    dw 1 // profile slot 141: Rith Essa
+    dw 1 // profile slot 142: Targets!
+    dw 1 // profile slot 143: Venom
+    dw 1 // profile slot 144: Surprise Attack
+    dw 1 // profile slot 145: Final Battle (Banjo-Kazooie)
+    dw 1 // profile slot 146: non-boolean or unidentified slot
+    dw 1 // profile slot 147: Ole!
+    dw 1 // profile slot 148: Windy and Co.
+    dw 1 // profile slot 149: Star Fox Medley (Melee)
+    dw 1 // profile slot 150: dataDyne Central: Defection
+    dw 1 // profile slot 151: dataDyne Central: Investigation X
+    dw 1 // profile slot 152: Antenna Cradle
+    dw 1 // profile slot 153: Opening Title (Mischief Makers)
+    dw 1 // profile slot 154: Esperance
+    dw 1 // profile slot 155: Sloprano
+    dw 1 // profile slot 156: non-boolean or unidentified slot
+    dw 1 // profile slot 157: Overworld Theme
+    dw 1 // profile slot 158: Jungle Japes (Melee)
+    dw 1 // profile slot 159: Forest Interlude
+    dw 1 // profile slot 160: Toad's Turnpike
+    dw 1 // profile slot 161: Game Boy Medley
+    dw 1 // profile slot 162: non-boolean or unidentified slot
+    dw 1 // profile slot 163: non-boolean or unidentified slot
+    dw 1 // profile slot 164: non-boolean or unidentified slot
+    dw 1 // profile slot 165: non-boolean or unidentified slot
+    dw 1 // profile slot 166: non-boolean or unidentified slot
+    dw 1 // profile slot 167: Fire Emblem Medley
+    dw 1 // profile slot 168: Yoshi's Tale
+    dw 1 // profile slot 169: Flower Garden
+    dw 1 // profile slot 170: Wildlands
+    dw 1 // profile slot 171: Vs. Marx
+    dw 1 // profile slot 172: non-boolean or unidentified slot
+    dw 1 // profile slot 173: S.S. Aqua
+    dw 1 // profile slot 174: Metal Battle
+    dw 1 // profile slot 175: Slider
+    dw 1 // profile slot 176: Multi-Man Melee 2
+    dw 1 // profile slot 177: Together We Ride (Melee)
+    dw 1 // profile slot 178: Kanto Wild Pokemon Battle
+    dw 1 // profile slot 179: Super Mario Bros. 2 Overworld
+    dw 1 // profile slot 180: Pirate Land
+    dw 1 // profile slot 181: Yoshi's Tropical Island
+    dw 1 // profile slot 182: Flying Battery
+    dw 1 // profile slot 183: Open Your Heart
+    dw 1 // profile slot 184: Sonic 2 Boss
+    dw 1 // profile slot 185: non-boolean or unidentified slot
+    dw 1 // profile slot 186: Casino Night Zone
+    dw 1 // profile slot 187: Monkey Watch
+    dw 1 // profile slot 188: Sonic 2 Special Stage
+    dw 1 // profile slot 189: Sonic CD Special Stage
+    dw 1 // profile slot 190: Giant Wing
+    dw 1 // profile slot 191: Emerald Hill Zone
+    dw 1 // profile slot 192: Live and Learn
+    dw 1 // profile slot 193: Stardust Speedway B Mix
+    dw 1 // profile slot 194: Green Hill Zone
+    dw 1 // profile slot 195: Chemical Plant Zone
+    dw 1 // profile slot 196: Baby Bowser
+    dw 1 // profile slot 197: Ocean Medley
+    dw 1 // profile slot 198: Metallic Madness
+    dw 1 // profile slot 199: Everything (Super Sonic)
+    dw 1 // profile slot 200: Rock Solid
+    dw 1 // profile slot 201: Rainbow Road
+    dw 1 // profile slot 202: Victory Lap
+    dw 1 // profile slot 203: Raceways
+    dw 1 // profile slot 204: Link's Awakening Medley
+    dw 1 // profile slot 205: Corridors of Time
+    dw 1 // profile slot 206: Kirby 64 Boss
+    dw 1 // profile slot 207: Waluigi Pinball
+    dw 1 // profile slot 208: non-boolean or unidentified slot
+    dw 1 // profile slot 209: non-boolean or unidentified slot
+    dw 1 // profile slot 210: non-boolean or unidentified slot
+    dw 1 // profile slot 211: Super Mario Bros. 2 Medley
+    dw 1 // profile slot 212: Super Mario World Title/Credits
+    dw 1 // profile slot 213: non-boolean or unidentified slot
+    dw 1 // profile slot 214: King Dedede's Theme
+    dw 1 // profile slot 215: Dracula's Castle
+    dw 1 // profile slot 216: Iron-Blue Intention
+    dw 1 // profile slot 217: Dracula's Tears
+    dw 1 // profile slot 218: WarioWare, Inc.
+    dw 1 // profile slot 219: Bloody Tears
+    dw 1 // profile slot 220: Frozen Hillside
+    dw 1 // profile slot 221: Meta Knight's Revenge
+    dw 1 // profile slot 222: Main Menu (ISS64)
+    dw 1 // profile slot 223: Trouble Maker
+    dw 1 // profile slot 224: non-boolean or unidentified slot
+    dw 1 // profile slot 225: Perfect!
+    dw 1 // profile slot 226: Control Center
+    dw 1 // profile slot 227: Edo Castle Medley
+    dw 1 // profile slot 228: In The Final
+    dw 1 // profile slot 229: non-boolean or unidentified slot
+    dw 1 // profile slot 230: Middle Boss Battle
+    dw 1 // profile slot 231: non-boolean or unidentified slot
+    dw 1 // profile slot 232: Kai Highway
+    dw 1 // profile slot 233: Athletic Theme
+    dw 1 // profile slot 234: Crateria Surface
+    dw 1 // profile slot 235: Rainbow Road (SNES)
+    dw 1 // profile slot 236: Ocarina of Time Medley
+    dw 1 // profile slot 237: Boss E
+    dw 1 // profile slot 238: Marine Fortress
+    dw 1 // profile slot 239: Twilight City
+    dw 1 // profile slot 240: Southern Island/Main Theme
+    dw 1 // profile slot 241: Battle Theme (Quest 64)
+    dw 1 // profile slot 242: Gorgeous Musical Castle
+    dw 1 // profile slot 243: Decisive
+    dw 1 // profile slot 244: Battlefield Ver. 2
+    dw 1 // profile slot 245: Main Theme (Super Mario 64)
+    dw 1 // profile slot 246: Area 6
+    dw 1 // profile slot 247: Hilltop Chase
+    dw 1 // profile slot 248: Status
+    dw 1 // profile slot 249: Boss Encounter
+    dw 1 // profile slot 250: Grim Reaper's Cavern
+    dw 1 // profile slot 251: Shitto Kai / World of Envy
+    dw 1 // profile slot 252: Day/Night Traveling
+    dw 1 // profile slot 253: Burning Town
+    dw 1 // profile slot 254: Boss Battle (Shantae)
+    dw 1 // profile slot 255: Fortress Boss
+    dw 1 // profile slot 256: Horror Land
+    dw 1 // profile slot 257: Animal Crossing Theme
+    dw 1 // profile slot 258: Dark World
+    dw 1 // profile slot 259: non-boolean or unidentified slot
+    dw 1 // profile slot 260: non-boolean or unidentified slot
+    dw 1 // profile slot 261: non-boolean or unidentified slot
+    dw 1 // profile slot 262: non-boolean or unidentified slot
+    dw 1 // profile slot 263: Frappe Snowland
+    dw 1 // profile slot 264: Fight Against Monsters
+    dw 1 // profile slot 265: Traveling
+    dw 1 // profile slot 266: Chill
+    dw 1 // profile slot 267: Roll's Theme
+    dw 1 // profile slot 268: Stickerbrush Symphony
+    dw 1 // profile slot 269: DOOM Medley
+    dw 1 // profile slot 270: Running From Evil
+    dw 1 // profile slot 271: non-boolean or unidentified slot
+    dw 1 // profile slot 272: Grabbag
+    dw 1 // profile slot 273: With Mila's Divine Protection
+    dw 1 // profile slot 274: Opening (Donkey Kong)
+    dw 1 // profile slot 275: Plantation
+    dw 1 // profile slot 276: Gold & Silver Medley
+    dw 1 // profile slot 277: Haunted House
+    dw 1 // profile slot 278: non-boolean or unidentified slot
+    dw 1 // profile slot 279: 7AM
+    dw 1 // profile slot 280: non-boolean or unidentified slot
+    dw 1 // profile slot 281: non-boolean or unidentified slot
+    dw 1 // profile slot 282: Que Que
+    dw 1 // profile slot 283: non-boolean or unidentified slot
+    dw 1 // profile slot 284: Goldenrod City
+    dw 1 // profile slot 285: Clock Town
+    dw 1 // profile slot 286: Bumper Crop Bump
+    dw 1 // profile slot 287: Vs. Ridley
+    dw 1 // profile slot 288: Ganon Battle Medley
+    dw 1 // profile slot 289: Little Fugue
+    dw 1 // profile slot 290: Nutty Noon
+    dw 1 // profile slot 291: Ghost Gulping
+    dw 1 // profile slot 292: non-boolean or unidentified slot
+    dw 1 // profile slot 293: Climb Up! And Get the Last Chance!
+    dw 1 // profile slot 294: Character Select (Jet Force Gemini)
+    dw 1 // profile slot 295: Yoshi's Song
+    dw 1 // profile slot 296: Board Shop
+    dw 1 // profile slot 297: U.N. Owen Was Her?
+    dw 1 // profile slot 298: Final Boss (Nightmare's Battle)
+    dw 1 // profile slot 299: The Aloof Soldier
+    dw 1 // profile slot 300: Wendy's House
+    dw 1 // profile slot 301: Battle Against a Dangerous Foe
+    dw 1 // profile slot 302: Big Snowman
+    dw 1 // profile slot 303: Pika Cup Battles 1-3
+    dw 1 // profile slot 304: Ashley's Theme
+    dw 1 // profile slot 305: Silver Mountain
+    dw 1 // profile slot 306: Wizpig Challenge
+    dw 1 // profile slot 307: Talent Studio Medley
+    dw 1 // profile slot 308: Battle C1
+    dw 1 // profile slot 309: non-boolean or unidentified slot
+    dw 1 // profile slot 310: Credits (Brawl)
+    dw 1 // profile slot 311: non-boolean or unidentified slot
+    dw 1 // profile slot 312: non-boolean or unidentified slot
+    dw 1 // profile slot 313: non-boolean or unidentified slot
+    dw 1 // profile slot 314: Porky Means Business!
+    dw 1 // profile slot 315: Underground Theme
+    dw 1 // profile slot 316: non-boolean or unidentified slot
+    dw 1 // profile slot 317: Time Twister
+    dw 1 // profile slot 318: N. Sanity Beach
+    dw 1 // profile slot 319: non-boolean or unidentified slot
+    dw 1 // profile slot 320: Discovery Falls
+    dw 1 // profile slot 321: non-boolean or unidentified slot
+    dw 1 // profile slot 322: Donkey Kong Medley
+    dw 1 // profile slot 323: Staff Roll (Super Mario 64)
+    dw 1 // profile slot 324: Clash on the Big Bridge
+    dw 1 // profile slot 325: Hog Wild
+    dw 1 // profile slot 326: Marathon 2 Title Theme
+    dw 1 // profile slot 327: Foregone Destruction
+    dw 1 // profile slot 328: Theme of Morrigan
+    dw 1 // profile slot 329: Eladard
+    dw 1 // profile slot 330: Mad Maze Maul
+    dw 1 // profile slot 331: OrangSprint
+    dw 1 // profile slot 332: Drake Lake
+    dw 1 // profile slot 333: Bubblegum K.K.
+    dw 1 // profile slot 334: F-Zero X Medley
+    dw 1 // profile slot 335: Freeze!
+    dw 1 // profile slot 336: Titania
+    dw 1 // profile slot 337: Theater
+    dw 1 // profile slot 338: non-boolean or unidentified slot
+    dw 1 // profile slot 339: Shevat, the Wind is Calling
+    dw 1 // profile slot 340: Dr. Neo Cortex
+    dw 1 // profile slot 341: Wily's Field
+    dw 1 // profile slot 342: Boss Battle (Sunshine)
+    dw 1 // profile slot 343: Cobalt Coast
+    dw 1 // profile slot 344: Vs. Dark Samus
+    dw 1 // profile slot 345: Strike the Earth!
+    dw 1 // profile slot 346: Vampire Killer
+    dw 1 // profile slot 347: Attack of the Koopa Bros.
+    dw 1 // profile slot 348: Redial
+    dw 1 // profile slot 349: Agave
+    dw 1 // profile slot 350: Raid Blue
+    dw 1 // profile slot 351: Risk One's Neck
+    dw 1 // profile slot 352: Sherbet Land
+    dw 1 // profile slot 353: Dark Mountain Forest
+    dw 1 // profile slot 354: Battle Among Friends
+    dw 1 // profile slot 355: Butter Building
+    dw 1 // profile slot 356: Murasaki Forest
+    dw 1 // profile slot 357: Overworld (Kid Icarus)
+    dw 1 // profile slot 358: Binding Blade Medley
+    dw 1 // profile slot 359: non-boolean or unidentified slot
+    dw 1 // profile slot 360: non-boolean or unidentified slot
+    dw 1 // profile slot 361: non-boolean or unidentified slot
+    dw 1 // profile slot 362: Level 1 (Silver Surfer)
+    dw 1 // profile slot 363: Opus 13
+    dw 1 // profile slot 364: Fourside
+    dw 1 // profile slot 365: Balloon Fight
+    dw 1 // profile slot 366: Lip's Theme
+    dw 1 // profile slot 367: non-boolean or unidentified slot
+    dw 1 // profile slot 368: Treasure Trove Cove
+    dw 1 // profile slot 369: non-boolean or unidentified slot
+    dw 1 // profile slot 370: Old King Coal
+    dw 1 // profile slot 371: non-boolean or unidentified slot
+    dw 1 // profile slot 372: Green Garden
+    dw 1 // profile slot 373: Blue Resort
+    dw 1 // profile slot 374: Lost
+    dw 0 // profile slot 375: non-boolean or unidentified slot
+    dw 0 // profile slot 376: non-boolean or unidentified slot
+    dw 0 // profile slot 377: non-boolean or unidentified slot
+    dw 0 // profile slot 378: non-boolean or unidentified slot
+    dw 0 // profile slot 379: non-boolean or unidentified slot
+    dw 0 // profile slot 380: non-boolean or unidentified slot
+    dw 0 // profile slot 381: non-boolean or unidentified slot
+    dw 0 // profile slot 382: Yoshi's Island Cloud Anims
+    dw 2 // profile slot 383: non-boolean or unidentified slot
+    dw 1 // profile slot 384: Congo Jungle
+    dw 1 // profile slot 385: Dream Land
+    dw 0 // profile slot 386: Dream Land Beta 1
+    dw 0 // profile slot 387: Dream Land Beta 2
+    dw 0 // profile slot 388: Duel Zone
+    dw 0 // profile slot 389: Final Destination
+    dw 0 // profile slot 390: How to Play
+    dw 1 // profile slot 391: Hyrule Castle
+    dw 1 // profile slot 392: Meta Crystal
+    dw 0 // profile slot 393: Mushroom Kingdom
+    dw 1 // profile slot 394: Peach's Castle
+    dw 0 // profile slot 395: Planet Zebes
+    dw 1 // profile slot 396: Saffron City
+    dw 0 // profile slot 397: Sector Z
+    dw 0 // profile slot 398: Yoshi's Island
+    dw 1 // profile slot 399: Mini Yoshi's Island
+    dw 0 // profile slot 400: Autumn How to Play
+    dw 1 // profile slot 401: Battlefield
+    dw 0 // profile slot 402: Battlefield DL
+    dw 0 // profile slot 403: Big Blue
+    dw 1 // profile slot 404: Big Boo's Haunt
+    dw 1 // profile slot 405: Big Snowman
+    dw 1 // profile slot 406: Bowser's Keep
+    dw 1 // profile slot 407: Bowser's Stadium
+    dw 1 // profile slot 408: Casino Night Zone
+    dw 1 // profile slot 409: Castle Siege
+    dw 1 // profile slot 410: Congo Falls
+    dw 0 // profile slot 411: non-boolean or unidentified slot
+    dw 0 // profile slot 412: Congo Jungle DL
+    dw 0 // profile slot 413: Cool Cool Mountain
+    dw 1 // profile slot 414: Cool Cool Mountain DL
+    dw 1 // profile slot 415: Cool Cool Mountain SR
+    dw 1 // profile slot 416: Corneria
+    dw 0 // profile slot 417: Crateria
+    dw 1 // profile slot 418: Crateria DL
+    dw 1 // profile slot 419: dataDyne Central
+    dw 0 // profile slot 420: Deku Tree
+    dw 0 // profile slot 421: Deku Tree DL
+    dw 1 // profile slot 422: Delfino Plaza
+    dw 1 // profile slot 423: Dinosaur Land
+    dw 0 // profile slot 424: Discovery Falls
+    dw 0 // profile slot 425: Discovery Falls Remix
+    dw 1 // profile slot 426: Dr. Mario
+    dw 0 // profile slot 427: Dracula's Castle
+    dw 1 // profile slot 428: Dragon King
+    dw 0 // profile slot 429: Dragon King Remix
+    dw 0 // profile slot 430: Dream Greens
+    dw 0 // profile slot 431: non-boolean or unidentified slot
+    dw 1 // profile slot 432: Dream Land Beta DL
+    dw 0 // profile slot 433: Duel Zone DL
+    dw 0 // profile slot 434: Edo Town
+    dw 0 // profile slot 435: Final Destination DL
+    dw 0 // profile slot 436: Final Tentination
+    dw 1 // profile slot 437: First Destination
+    dw 0 // profile slot 438: First Destination Remix
+    dw 0 // profile slot 439: Flat Zone
+    dw 0 // profile slot 440: Flat Zone II
+    dw 1 // profile slot 441: Fountain of Dreams
+    dw 1 // profile slot 442: Fray's Stage
+    dw 1 // profile slot 443: Fray's Stage - Night
+    dw 0 // profile slot 444: Frosty Village
+    dw 0 // profile slot 445: Future Frenzy
+    dw 0 // profile slot 446: Game Boy Land
+    dw 1 // profile slot 447: Ganon's Tower
+    dw 1 // profile slot 448: Gerudo Valley
+    dw 1 // profile slot 449: Glacial River
+    dw 1 // profile slot 450: Glacial River Remix
+    dw 1 // profile slot 451: Goomba Road
+    dw 0 // profile slot 452: Great Bay
+    dw 1 // profile slot 453: Green Hill Zone
+    dw 1 // profile slot 454: Grim Reaper's Cavern
+    dw 1 // profile slot 455: Gym Leader Castle
+    dw 0 // profile slot 456: non-boolean or unidentified slot
+    dw 0 // profile slot 457: Hyrule Castle DL
+    dw 0 // profile slot 458: Hyrule Castle SR
+    dw 0 // profile slot 459: Hyrule Temple
+    dw 0 // profile slot 460: Jungle Japes
+    dw 1 // profile slot 461: Kitchen Island
+    dw 0 // profile slot 462: LMAO Castle
+    dw 1 // profile slot 463: Mad Monster Mansion
+    dw 1 // profile slot 464: Melrode
+    dw 1 // profile slot 465: Mementos
+    dw 0 // profile slot 466: Meta Crystal DL
+    dw 0 // profile slot 467: Meta Crystent
+    dw 1 // profile slot 468: Metallic Madness
+    dw 0 // profile slot 469: Mt. Dedede
+    dw 1 // profile slot 470: Muda Kingdom
+    dw 0 // profile slot 471: non-boolean or unidentified slot
+    dw 0 // profile slot 472: Mushroom Kingdom DL
+    dw 1 // profile slot 473: Mushroom Kingdom SR
+    dw 1 // profile slot 474: Mute City
+    dw 1 // profile slot 475: Mute City DL
+    dw 0 // profile slot 476: N. Sanity Beach
+    dw 0 // profile slot 477: N64
+    dw 0 // profile slot 478: N64 Remix
+    dw 1 // profile slot 479: New Pork City
+    dw 1 // profile slot 480: Norfair
+    dw 1 // profile slot 481: Norfair Remix
+    dw 0 // profile slot 482: Onett
+    dw 0 // profile slot 483: non-boolean or unidentified slot
+    dw 0 // profile slot 484: Peach's Castle Beta
+    dw 0 // profile slot 485: Peach's Castle DL
+    dw 0 // profile slot 486: Peach's Castle II
+    dw 0 // profile slot 487: Pigmask Fortress
+    dw 1 // profile slot 488: Pirate Land
+    dw 1 // profile slot 489: Planet Clancer
+    dw 0 // profile slot 490: non-boolean or unidentified slot
+    dw 0 // profile slot 491: Planet Zebes DL
+    dw 0 // profile slot 492: Poke Floats
+    dw 1 // profile slot 493: Pokemon Stadium
+    dw 1 // profile slot 494: Pokemon Stadium 2
+    dw 1 // profile slot 495: Raid Blue
+    dw 0 // profile slot 496: Rainbow Road
+    dw 0 // profile slot 497: Reverse Castle
+    dw 0 // profile slot 498: Rith Essa
+    dw 0 // profile slot 499: non-boolean or unidentified slot
+    dw 1 // profile slot 500: Saffron City DL
+    dw 1 // profile slot 501: Scuttle Town
+    dw 0 // profile slot 502: non-boolean or unidentified slot
+    dw 0 // profile slot 503: Sector Z DL
+    dw 0 // profile slot 504: Sector Z SR
+    dw 0 // profile slot 505: Showdown
+    dw 0 // profile slot 506: Smashketball
+    dw 1 // profile slot 507: Smashville
+    dw 1 // profile slot 508: Smashville Remix
+    dw 0 // profile slot 509: Snow Go
+    dw 1 // profile slot 510: Spawned Fear
+    dw 1 // profile slot 511: Spiral Mountain
+    dw 1 // profile slot 512: Subcon
+    dw 1 // profile slot 513: Tal Tal Heights
+    dw 1 // profile slot 514: Tal Tal Heights Remix
+    dw 0 // profile slot 515: Time Twister
+    dw 0 // profile slot 516: Toad's Turnpike
+    dw 1 // profile slot 517: Tower of Heaven
+    dw 1 // profile slot 518: Twilight City
+    dw 0 // profile slot 519: Venom
+    dw 1 // profile slot 520: WarioWare, Inc.
+    dw 1 // profile slot 521: Windy
+    dw 1 // profile slot 522: Winter Dream Land
+    dw 0 // profile slot 523: World 1-1
+    dw 0 // profile slot 524: non-boolean or unidentified slot
+    dw 1 // profile slot 525: Yoshi's Island DL
+    dw 1 // profile slot 526: Yoshi's Island II
+    dw 1 // profile slot 527: Yoshi's Story
+    dw 0 // profile slot 528: non-boolean or unidentified slot
+    dw 1 // profile slot 529: Onix
+    dw 1 // profile slot 530: Snorlax
+    dw 1 // profile slot 531: Goldeen
+    dw 1 // profile slot 532: Meowth
+    dw 1 // profile slot 533: Charizard
+    dw 1 // profile slot 534: Beedrill
+    dw 1 // profile slot 535: Blastoise
+    dw 1 // profile slot 536: Chansey
+    dw 1 // profile slot 537: Starmie
+    dw 1 // profile slot 538: Hitmonlee
+    dw 1 // profile slot 539: Koffing
+    dw 1 // profile slot 540: Clefairy
+    dw 1 // profile slot 541: Mew
+    dw 0 // profile slot 542: non-boolean or unidentified slot
+    if pc() - profile_defaults_NE != 0x878 {
+        error "K76 profile table length changed"
+    }
+    profile_defaults_JP:
+    dw 0 // profile slot 1: Planet Zebes
+    dw 0 // profile slot 2: ambiguous descriptor index
+    dw 1 // profile slot 3: CSS Panel Menu
+    dw 0 // profile slot 4: ambiguous descriptor index
+    dw 0 // profile slot 5: Congo Jungle
+    dw 0 // profile slot 6: ambiguous descriptor index
+    dw 0 // profile slot 7: Saffron City
+    dw 0 // profile slot 8: Yoshi's Island
+    dw 0 // profile slot 9: Hyrule Castle
+    dw 0 // profile slot 10: Advanced Hurtbox Display
+    dw 0 // profile slot 11: Hold To Exit Training
+    dw 1 // profile slot 12: Improved Combo Meter
+    dw 1 // profile slot 13: Tech Chase Combo Meter
+    dw 1 // profile slot 14: Combo Meter
+    dw 0 // profile slot 15: 1v1 Combo Meter Swap
+    dw 1 // profile slot 16: Neutral Spawns
+    dw 1 // profile slot 17: non-boolean or unidentified slot
+    dw 0 // profile slot 18: Widescreen
+    dw 1 // profile slot 19: Stereo Fix for Hit SFX
+    dw 0 // profile slot 20: non-boolean or unidentified slot
+    dw 0 // profile slot 21: non-boolean or unidentified slot
+    dw 0 // profile slot 22: Disable Anti-Aliasing
+    dw 1 // profile slot 23: Always Show Full Results
+    dw 0 // profile slot 24: non-boolean or unidentified slot
+    dw 0 // profile slot 25: Final Destination
+    dw 0 // profile slot 26: ambiguous descriptor index
+    dw 0 // profile slot 27: 'L' Selects Random Character
+    dw 0 // profile slot 28: Dpad CSS Cursor Control
+    dw 1 // profile slot 29: PK Thunder Reflect Crash Fix
+    dw 0 // profile slot 30: Flash Guard
+    dw 0 // profile slot 31: non-boolean or unidentified slot
+    dw 0 // profile slot 32: non-boolean or unidentified slot
+    dw 0 // profile slot 33: Master Hand (LINK variant)
+    dw 0 // profile slot 34: How To Play
+    dw 1 // profile slot 35: non-boolean or unidentified slot
+    dw 1 // profile slot 36: Duel Zone
+    dw 1 // profile slot 37: Meta Crystal
+    dw 1 // profile slot 38: Japanese Stun/Sleep
+    dw 1 // profile slot 39: ambiguous descriptor index
+    dw 1 // profile slot 40: non-boolean or unidentified slot
+    dw 0 // profile slot 41: non-boolean or unidentified slot
+    dw 0 // profile slot 42: non-boolean or unidentified slot
+    dw 1 // profile slot 43: ambiguous descriptor index
+    dw 0 // profile slot 44: non-boolean or unidentified slot
+    dw 0 // profile slot 45: non-boolean or unidentified slot
+    dw 0 // profile slot 46: Footstool Jumping
+    dw 1 // profile slot 47: ambiguous descriptor index
+    dw 0 // profile slot 48: Corneria
+    dw 0 // profile slot 49: ambiguous descriptor index
+    dw 0 // profile slot 50: ambiguous descriptor index
+    dw 0 // profile slot 51: ambiguous descriptor index
+    dw 0 // profile slot 52: ambiguous descriptor index
+    dw 0 // profile slot 53: ambiguous descriptor index
+    dw 0 // profile slot 54: ambiguous descriptor index
+    dw 0 // profile slot 55: ambiguous descriptor index
+    dw 0 // profile slot 56: ambiguous descriptor index
+    dw 0 // profile slot 57: Saria's Song
+    dw 1 // profile slot 58: ambiguous descriptor index
+    dw 0 // profile slot 59: Gourmet Race (Melee)
+    dw 0 // profile slot 60: Muda Kingdom
+    dw 0 // profile slot 61: Last Surprise
+    dw 0 // profile slot 62: Spiral Mountain
+    dw 0 // profile slot 63: Dire, Dire Docks
+    dw 0 // profile slot 64: ambiguous descriptor index
+    dw 0 // profile slot 65: Battlefield
+    dw 0 // profile slot 66: Mad Monster Mansion
+    dw 1 // profile slot 67: Tag Team L+Z Swap
+    dw 0 // profile slot 68: Tag Team Heal
+    dw 1 // profile slot 69: non-boolean or unidentified slot
+    dw 0 // profile slot 70: Combo Pressure
+    dw 1 // profile slot 71: non-boolean or unidentified slot
+    dw 1 // profile slot 72: ambiguous descriptor index
+    dw 1 // profile slot 73: ambiguous descriptor index
+    dw 1 // profile slot 74: ambiguous descriptor index
+    dw 0 // profile slot 75: ambiguous descriptor index
+    dw 0 // profile slot 76: ambiguous descriptor index
+    dw 0 // profile slot 77: Ultimate Koopa
+    dw 1 // profile slot 78: ambiguous descriptor index
+    dw 10 // profile slot 79: Delfino Plaza
+    dw 10 // profile slot 80: Vs. Klungo
+    dw 0 // profile slot 81: Big Blue
+    dw 1 // profile slot 82: non-boolean or unidentified slot
+    dw 1 // profile slot 83: Onett
+    dw 1 // profile slot 84: Upper Brinstar
+    dw 1 // profile slot 85: Frosty Village
+    dw 1 // profile slot 86: Easton Kingdom
+    dw 1 // profile slot 87: Powerful Mario
+    dw 1 // profile slot 88: Gym Leader Battle
+    dw 1 // profile slot 89: Wario Land
+    dw 1 // profile slot 90: River Stage
+    dw 1 // profile slot 91: DK Rap
+    dw 1 // profile slot 92: non-boolean or unidentified slot
+    dw 1 // profile slot 93: Mach Rider (Melee)
+    dw 1 // profile slot 94: Red & Blue Medley
+    dw 1 // profile slot 95: Gerudo Valley
+    dw 1 // profile slot 96: Pop Star
+    dw 1 // profile slot 97: Star Wolf
+    dw 1 // profile slot 98: Starring Wario!
+    dw 1 // profile slot 99: non-boolean or unidentified slot
+    dw 1 // profile slot 100: Champion Battle
+    dw 1 // profile slot 101: Title Theme (Wild World)
+    dw 1 // profile slot 102: Temple Theme (Melee)
+    dw 1 // profile slot 103: Pollyanna (Melee)
+    dw 1 // profile slot 104: Samba de Combo
+    dw 1 // profile slot 105: Master Porky Medley
+    dw 1 // profile slot 106: Unfounded Revenge
+    dw 1 // profile slot 107: The Days When My Mother Was There
+    dw 1 // profile slot 108: non-boolean or unidentified slot
+    dw 1 // profile slot 109: NBA Jam Medley
+    dw 1 // profile slot 110: Call Me Jr.
+    dw 1 // profile slot 111: Clock Tower
+    dw 1 // profile slot 112: Bein' Friends
+    dw 1 // profile slot 113: Go K.K. Rider!
+    dw 1 // profile slot 114: Snakey Chantey
+    dw 1 // profile slot 115: Mom's Hometown
+    dw 1 // profile slot 116: Flat Zone
+    dw 1 // profile slot 117: Flat Zone II
+    dw 1 // profile slot 118: Yoshi's Island (Mario Golf)
+    dw 1 // profile slot 119: Great Temple/Dark Link
+    dw 1 // profile slot 120: Obstacle Course
+    dw 1 // profile slot 121: Even Drier Guys
+    dw 1 // profile slot 122: F-Zero Medley
+    dw 1 // profile slot 123: Princess Peach's Castle (Melee)
+    dw 1 // profile slot 124: Main Title (Banjo-Kazooie)
+    dw 1 // profile slot 125: non-boolean or unidentified slot
+    dw 1 // profile slot 126: Multi-Man Melee
+    dw 1 // profile slot 127: Boss Battle Song 2
+    dw 1 // profile slot 128: Gang-Plank Galleon
+    dw 1 // profile slot 129: Final Destination (Brawl)
+    dw 1 // profile slot 130: Astral Observatory
+    dw 1 // profile slot 131: Aria of the Soul
+    dw 1 // profile slot 132: Battle Fanfare
+    dw 1 // profile slot 133: King of the Koopas
+    dw 1 // profile slot 134: Mr. Patch
+    dw 1 // profile slot 135: K. Rool's Acid Punk
+    dw 1 // profile slot 136: Beware the Forest's Mushrooms
+    dw 1 // profile slot 137: Fight Against Bowser
+    dw 1 // profile slot 138: Boss Challenges
+    dw 1 // profile slot 139: Crescent Island
+    dw 1 // profile slot 140: non-boolean or unidentified slot
+    dw 1 // profile slot 141: Rith Essa
+    dw 1 // profile slot 142: Targets!
+    dw 1 // profile slot 143: Venom
+    dw 1 // profile slot 144: Surprise Attack
+    dw 1 // profile slot 145: Final Battle (Banjo-Kazooie)
+    dw 1 // profile slot 146: non-boolean or unidentified slot
+    dw 1 // profile slot 147: Ole!
+    dw 1 // profile slot 148: Windy and Co.
+    dw 1 // profile slot 149: Star Fox Medley (Melee)
+    dw 1 // profile slot 150: dataDyne Central: Defection
+    dw 1 // profile slot 151: dataDyne Central: Investigation X
+    dw 1 // profile slot 152: Antenna Cradle
+    dw 1 // profile slot 153: Opening Title (Mischief Makers)
+    dw 1 // profile slot 154: Esperance
+    dw 1 // profile slot 155: Sloprano
+    dw 1 // profile slot 156: non-boolean or unidentified slot
+    dw 1 // profile slot 157: Overworld Theme
+    dw 1 // profile slot 158: Jungle Japes (Melee)
+    dw 1 // profile slot 159: Forest Interlude
+    dw 1 // profile slot 160: Toad's Turnpike
+    dw 1 // profile slot 161: Game Boy Medley
+    dw 1 // profile slot 162: non-boolean or unidentified slot
+    dw 1 // profile slot 163: non-boolean or unidentified slot
+    dw 1 // profile slot 164: non-boolean or unidentified slot
+    dw 1 // profile slot 165: non-boolean or unidentified slot
+    dw 1 // profile slot 166: non-boolean or unidentified slot
+    dw 1 // profile slot 167: Fire Emblem Medley
+    dw 1 // profile slot 168: Yoshi's Tale
+    dw 1 // profile slot 169: Flower Garden
+    dw 1 // profile slot 170: Wildlands
+    dw 1 // profile slot 171: Vs. Marx
+    dw 1 // profile slot 172: non-boolean or unidentified slot
+    dw 1 // profile slot 173: S.S. Aqua
+    dw 1 // profile slot 174: Metal Battle
+    dw 1 // profile slot 175: Slider
+    dw 1 // profile slot 176: Multi-Man Melee 2
+    dw 1 // profile slot 177: Together We Ride (Melee)
+    dw 1 // profile slot 178: Kanto Wild Pokemon Battle
+    dw 1 // profile slot 179: Super Mario Bros. 2 Overworld
+    dw 1 // profile slot 180: Pirate Land
+    dw 1 // profile slot 181: Yoshi's Tropical Island
+    dw 1 // profile slot 182: Flying Battery
+    dw 1 // profile slot 183: Open Your Heart
+    dw 1 // profile slot 184: Sonic 2 Boss
+    dw 1 // profile slot 185: non-boolean or unidentified slot
+    dw 1 // profile slot 186: Casino Night Zone
+    dw 1 // profile slot 187: Monkey Watch
+    dw 1 // profile slot 188: Sonic 2 Special Stage
+    dw 1 // profile slot 189: Sonic CD Special Stage
+    dw 1 // profile slot 190: Giant Wing
+    dw 1 // profile slot 191: Emerald Hill Zone
+    dw 1 // profile slot 192: Live and Learn
+    dw 1 // profile slot 193: Stardust Speedway B Mix
+    dw 1 // profile slot 194: Green Hill Zone
+    dw 1 // profile slot 195: Chemical Plant Zone
+    dw 1 // profile slot 196: Baby Bowser
+    dw 1 // profile slot 197: Ocean Medley
+    dw 1 // profile slot 198: Metallic Madness
+    dw 1 // profile slot 199: Everything (Super Sonic)
+    dw 1 // profile slot 200: Rock Solid
+    dw 1 // profile slot 201: Rainbow Road
+    dw 1 // profile slot 202: Victory Lap
+    dw 1 // profile slot 203: Raceways
+    dw 1 // profile slot 204: Link's Awakening Medley
+    dw 1 // profile slot 205: Corridors of Time
+    dw 1 // profile slot 206: Kirby 64 Boss
+    dw 1 // profile slot 207: Waluigi Pinball
+    dw 1 // profile slot 208: non-boolean or unidentified slot
+    dw 1 // profile slot 209: non-boolean or unidentified slot
+    dw 1 // profile slot 210: non-boolean or unidentified slot
+    dw 1 // profile slot 211: Super Mario Bros. 2 Medley
+    dw 1 // profile slot 212: Super Mario World Title/Credits
+    dw 1 // profile slot 213: non-boolean or unidentified slot
+    dw 1 // profile slot 214: King Dedede's Theme
+    dw 1 // profile slot 215: Dracula's Castle
+    dw 1 // profile slot 216: Iron-Blue Intention
+    dw 1 // profile slot 217: Dracula's Tears
+    dw 1 // profile slot 218: WarioWare, Inc.
+    dw 1 // profile slot 219: Bloody Tears
+    dw 1 // profile slot 220: Frozen Hillside
+    dw 1 // profile slot 221: Meta Knight's Revenge
+    dw 1 // profile slot 222: Main Menu (ISS64)
+    dw 1 // profile slot 223: Trouble Maker
+    dw 1 // profile slot 224: non-boolean or unidentified slot
+    dw 1 // profile slot 225: Perfect!
+    dw 1 // profile slot 226: Control Center
+    dw 1 // profile slot 227: Edo Castle Medley
+    dw 1 // profile slot 228: In The Final
+    dw 1 // profile slot 229: non-boolean or unidentified slot
+    dw 1 // profile slot 230: Middle Boss Battle
+    dw 1 // profile slot 231: non-boolean or unidentified slot
+    dw 1 // profile slot 232: Kai Highway
+    dw 1 // profile slot 233: Athletic Theme
+    dw 1 // profile slot 234: Crateria Surface
+    dw 1 // profile slot 235: Rainbow Road (SNES)
+    dw 1 // profile slot 236: Ocarina of Time Medley
+    dw 1 // profile slot 237: Boss E
+    dw 1 // profile slot 238: Marine Fortress
+    dw 1 // profile slot 239: Twilight City
+    dw 1 // profile slot 240: Southern Island/Main Theme
+    dw 1 // profile slot 241: Battle Theme (Quest 64)
+    dw 1 // profile slot 242: Gorgeous Musical Castle
+    dw 1 // profile slot 243: Decisive
+    dw 1 // profile slot 244: Battlefield Ver. 2
+    dw 1 // profile slot 245: Main Theme (Super Mario 64)
+    dw 1 // profile slot 246: Area 6
+    dw 1 // profile slot 247: Hilltop Chase
+    dw 1 // profile slot 248: Status
+    dw 1 // profile slot 249: Boss Encounter
+    dw 1 // profile slot 250: Grim Reaper's Cavern
+    dw 1 // profile slot 251: Shitto Kai / World of Envy
+    dw 1 // profile slot 252: Day/Night Traveling
+    dw 1 // profile slot 253: Burning Town
+    dw 1 // profile slot 254: Boss Battle (Shantae)
+    dw 1 // profile slot 255: Fortress Boss
+    dw 1 // profile slot 256: Horror Land
+    dw 1 // profile slot 257: Animal Crossing Theme
+    dw 1 // profile slot 258: Dark World
+    dw 1 // profile slot 259: non-boolean or unidentified slot
+    dw 1 // profile slot 260: non-boolean or unidentified slot
+    dw 1 // profile slot 261: non-boolean or unidentified slot
+    dw 1 // profile slot 262: non-boolean or unidentified slot
+    dw 1 // profile slot 263: Frappe Snowland
+    dw 1 // profile slot 264: Fight Against Monsters
+    dw 1 // profile slot 265: Traveling
+    dw 1 // profile slot 266: Chill
+    dw 1 // profile slot 267: Roll's Theme
+    dw 1 // profile slot 268: Stickerbrush Symphony
+    dw 1 // profile slot 269: DOOM Medley
+    dw 1 // profile slot 270: Running From Evil
+    dw 1 // profile slot 271: non-boolean or unidentified slot
+    dw 1 // profile slot 272: Grabbag
+    dw 1 // profile slot 273: With Mila's Divine Protection
+    dw 1 // profile slot 274: Opening (Donkey Kong)
+    dw 1 // profile slot 275: Plantation
+    dw 1 // profile slot 276: Gold & Silver Medley
+    dw 1 // profile slot 277: Haunted House
+    dw 1 // profile slot 278: non-boolean or unidentified slot
+    dw 1 // profile slot 279: 7AM
+    dw 1 // profile slot 280: non-boolean or unidentified slot
+    dw 1 // profile slot 281: non-boolean or unidentified slot
+    dw 1 // profile slot 282: Que Que
+    dw 1 // profile slot 283: non-boolean or unidentified slot
+    dw 1 // profile slot 284: Goldenrod City
+    dw 1 // profile slot 285: Clock Town
+    dw 1 // profile slot 286: Bumper Crop Bump
+    dw 1 // profile slot 287: Vs. Ridley
+    dw 1 // profile slot 288: Ganon Battle Medley
+    dw 1 // profile slot 289: Little Fugue
+    dw 1 // profile slot 290: Nutty Noon
+    dw 1 // profile slot 291: Ghost Gulping
+    dw 1 // profile slot 292: non-boolean or unidentified slot
+    dw 1 // profile slot 293: Climb Up! And Get the Last Chance!
+    dw 1 // profile slot 294: Character Select (Jet Force Gemini)
+    dw 1 // profile slot 295: Yoshi's Song
+    dw 1 // profile slot 296: Board Shop
+    dw 1 // profile slot 297: U.N. Owen Was Her?
+    dw 1 // profile slot 298: Final Boss (Nightmare's Battle)
+    dw 1 // profile slot 299: The Aloof Soldier
+    dw 1 // profile slot 300: Wendy's House
+    dw 1 // profile slot 301: Battle Against a Dangerous Foe
+    dw 1 // profile slot 302: Big Snowman
+    dw 1 // profile slot 303: Pika Cup Battles 1-3
+    dw 1 // profile slot 304: Ashley's Theme
+    dw 1 // profile slot 305: Silver Mountain
+    dw 1 // profile slot 306: Wizpig Challenge
+    dw 1 // profile slot 307: Talent Studio Medley
+    dw 1 // profile slot 308: Battle C1
+    dw 1 // profile slot 309: non-boolean or unidentified slot
+    dw 1 // profile slot 310: Credits (Brawl)
+    dw 1 // profile slot 311: non-boolean or unidentified slot
+    dw 1 // profile slot 312: non-boolean or unidentified slot
+    dw 1 // profile slot 313: non-boolean or unidentified slot
+    dw 1 // profile slot 314: Porky Means Business!
+    dw 1 // profile slot 315: Underground Theme
+    dw 1 // profile slot 316: non-boolean or unidentified slot
+    dw 1 // profile slot 317: Time Twister
+    dw 1 // profile slot 318: N. Sanity Beach
+    dw 1 // profile slot 319: non-boolean or unidentified slot
+    dw 1 // profile slot 320: Discovery Falls
+    dw 1 // profile slot 321: non-boolean or unidentified slot
+    dw 1 // profile slot 322: Donkey Kong Medley
+    dw 1 // profile slot 323: Staff Roll (Super Mario 64)
+    dw 1 // profile slot 324: Clash on the Big Bridge
+    dw 1 // profile slot 325: Hog Wild
+    dw 1 // profile slot 326: Marathon 2 Title Theme
+    dw 1 // profile slot 327: Foregone Destruction
+    dw 1 // profile slot 328: Theme of Morrigan
+    dw 1 // profile slot 329: Eladard
+    dw 1 // profile slot 330: Mad Maze Maul
+    dw 1 // profile slot 331: OrangSprint
+    dw 1 // profile slot 332: Drake Lake
+    dw 1 // profile slot 333: Bubblegum K.K.
+    dw 1 // profile slot 334: F-Zero X Medley
+    dw 1 // profile slot 335: Freeze!
+    dw 1 // profile slot 336: Titania
+    dw 1 // profile slot 337: Theater
+    dw 1 // profile slot 338: non-boolean or unidentified slot
+    dw 1 // profile slot 339: Shevat, the Wind is Calling
+    dw 1 // profile slot 340: Dr. Neo Cortex
+    dw 1 // profile slot 341: Wily's Field
+    dw 1 // profile slot 342: Boss Battle (Sunshine)
+    dw 1 // profile slot 343: Cobalt Coast
+    dw 1 // profile slot 344: Vs. Dark Samus
+    dw 1 // profile slot 345: Strike the Earth!
+    dw 1 // profile slot 346: Vampire Killer
+    dw 1 // profile slot 347: Attack of the Koopa Bros.
+    dw 1 // profile slot 348: Redial
+    dw 1 // profile slot 349: Agave
+    dw 1 // profile slot 350: Raid Blue
+    dw 1 // profile slot 351: Risk One's Neck
+    dw 1 // profile slot 352: Sherbet Land
+    dw 1 // profile slot 353: Dark Mountain Forest
+    dw 1 // profile slot 354: Battle Among Friends
+    dw 1 // profile slot 355: Butter Building
+    dw 1 // profile slot 356: Murasaki Forest
+    dw 1 // profile slot 357: Overworld (Kid Icarus)
+    dw 1 // profile slot 358: Binding Blade Medley
+    dw 1 // profile slot 359: non-boolean or unidentified slot
+    dw 1 // profile slot 360: non-boolean or unidentified slot
+    dw 1 // profile slot 361: non-boolean or unidentified slot
+    dw 1 // profile slot 362: Level 1 (Silver Surfer)
+    dw 1 // profile slot 363: Opus 13
+    dw 1 // profile slot 364: Fourside
+    dw 1 // profile slot 365: Balloon Fight
+    dw 1 // profile slot 366: Lip's Theme
+    dw 1 // profile slot 367: non-boolean or unidentified slot
+    dw 1 // profile slot 368: Treasure Trove Cove
+    dw 1 // profile slot 369: non-boolean or unidentified slot
+    dw 1 // profile slot 370: Old King Coal
+    dw 1 // profile slot 371: non-boolean or unidentified slot
+    dw 1 // profile slot 372: Green Garden
+    dw 1 // profile slot 373: Blue Resort
+    dw 1 // profile slot 374: Lost
+    dw 0 // profile slot 375: non-boolean or unidentified slot
+    dw 0 // profile slot 376: non-boolean or unidentified slot
+    dw 1 // profile slot 377: non-boolean or unidentified slot
+    dw 0 // profile slot 378: non-boolean or unidentified slot
+    dw 2 // profile slot 379: non-boolean or unidentified slot
+    dw 0 // profile slot 380: non-boolean or unidentified slot
+    dw 0 // profile slot 381: non-boolean or unidentified slot
+    dw 0 // profile slot 382: Yoshi's Island Cloud Anims
+    dw 0 // profile slot 383: non-boolean or unidentified slot
+    dw 1 // profile slot 384: Congo Jungle
+    dw 1 // profile slot 385: Dream Land
+    dw 0 // profile slot 386: Dream Land Beta 1
+    dw 0 // profile slot 387: Dream Land Beta 2
+    dw 1 // profile slot 388: Duel Zone
+    dw 1 // profile slot 389: Final Destination
+    dw 0 // profile slot 390: How to Play
+    dw 1 // profile slot 391: Hyrule Castle
+    dw 1 // profile slot 392: Meta Crystal
+    dw 1 // profile slot 393: Mushroom Kingdom
+    dw 1 // profile slot 394: Peach's Castle
+    dw 1 // profile slot 395: Planet Zebes
+    dw 1 // profile slot 396: Saffron City
+    dw 1 // profile slot 397: Sector Z
+    dw 1 // profile slot 398: Yoshi's Island
+    dw 1 // profile slot 399: Mini Yoshi's Island
+    dw 1 // profile slot 400: Autumn How to Play
+    dw 1 // profile slot 401: Battlefield
+    dw 1 // profile slot 402: Battlefield DL
+    dw 1 // profile slot 403: Big Blue
+    dw 1 // profile slot 404: Big Boo's Haunt
+    dw 1 // profile slot 405: Big Snowman
+    dw 1 // profile slot 406: Bowser's Keep
+    dw 1 // profile slot 407: Bowser's Stadium
+    dw 1 // profile slot 408: Casino Night Zone
+    dw 1 // profile slot 409: Castle Siege
+    dw 1 // profile slot 410: Congo Falls
+    dw 1 // profile slot 411: non-boolean or unidentified slot
+    dw 1 // profile slot 412: Congo Jungle DL
+    dw 1 // profile slot 413: Cool Cool Mountain
+    dw 1 // profile slot 414: Cool Cool Mountain DL
+    dw 1 // profile slot 415: Cool Cool Mountain SR
+    dw 1 // profile slot 416: Corneria
+    dw 1 // profile slot 417: Crateria
+    dw 1 // profile slot 418: Crateria DL
+    dw 1 // profile slot 419: dataDyne Central
+    dw 1 // profile slot 420: Deku Tree
+    dw 1 // profile slot 421: Deku Tree DL
+    dw 1 // profile slot 422: Delfino Plaza
+    dw 1 // profile slot 423: Dinosaur Land
+    dw 1 // profile slot 424: Discovery Falls
+    dw 1 // profile slot 425: Discovery Falls Remix
+    dw 1 // profile slot 426: Dr. Mario
+    dw 1 // profile slot 427: Dracula's Castle
+    dw 1 // profile slot 428: Dragon King
+    dw 1 // profile slot 429: Dragon King Remix
+    dw 1 // profile slot 430: Dream Greens
+    dw 1 // profile slot 431: non-boolean or unidentified slot
+    dw 1 // profile slot 432: Dream Land Beta DL
+    dw 1 // profile slot 433: Duel Zone DL
+    dw 1 // profile slot 434: Edo Town
+    dw 1 // profile slot 435: Final Destination DL
+    dw 1 // profile slot 436: Final Tentination
+    dw 1 // profile slot 437: First Destination
+    dw 1 // profile slot 438: First Destination Remix
+    dw 1 // profile slot 439: Flat Zone
+    dw 1 // profile slot 440: Flat Zone II
+    dw 1 // profile slot 441: Fountain of Dreams
+    dw 1 // profile slot 442: Fray's Stage
+    dw 1 // profile slot 443: Fray's Stage - Night
+    dw 1 // profile slot 444: Frosty Village
+    dw 1 // profile slot 445: Future Frenzy
+    dw 1 // profile slot 446: Game Boy Land
+    dw 1 // profile slot 447: Ganon's Tower
+    dw 1 // profile slot 448: Gerudo Valley
+    dw 1 // profile slot 449: Glacial River
+    dw 1 // profile slot 450: Glacial River Remix
+    dw 1 // profile slot 451: Goomba Road
+    dw 1 // profile slot 452: Great Bay
+    dw 1 // profile slot 453: Green Hill Zone
+    dw 1 // profile slot 454: Grim Reaper's Cavern
+    dw 1 // profile slot 455: Gym Leader Castle
+    dw 1 // profile slot 456: non-boolean or unidentified slot
+    dw 1 // profile slot 457: Hyrule Castle DL
+    dw 1 // profile slot 458: Hyrule Castle SR
+    dw 1 // profile slot 459: Hyrule Temple
+    dw 1 // profile slot 460: Jungle Japes
+    dw 1 // profile slot 461: Kitchen Island
+    dw 1 // profile slot 462: LMAO Castle
+    dw 1 // profile slot 463: Mad Monster Mansion
+    dw 1 // profile slot 464: Melrode
+    dw 1 // profile slot 465: Mementos
+    dw 1 // profile slot 466: Meta Crystal DL
+    dw 1 // profile slot 467: Meta Crystent
+    dw 1 // profile slot 468: Metallic Madness
+    dw 1 // profile slot 469: Mt. Dedede
+    dw 1 // profile slot 470: Muda Kingdom
+    dw 1 // profile slot 471: non-boolean or unidentified slot
+    dw 1 // profile slot 472: Mushroom Kingdom DL
+    dw 1 // profile slot 473: Mushroom Kingdom SR
+    dw 1 // profile slot 474: Mute City
+    dw 1 // profile slot 475: Mute City DL
+    dw 1 // profile slot 476: N. Sanity Beach
+    dw 1 // profile slot 477: N64
+    dw 1 // profile slot 478: N64 Remix
+    dw 1 // profile slot 479: New Pork City
+    dw 1 // profile slot 480: Norfair
+    dw 1 // profile slot 481: Norfair Remix
+    dw 1 // profile slot 482: Onett
+    dw 1 // profile slot 483: non-boolean or unidentified slot
+    dw 1 // profile slot 484: Peach's Castle Beta
+    dw 1 // profile slot 485: Peach's Castle DL
+    dw 1 // profile slot 486: Peach's Castle II
+    dw 1 // profile slot 487: Pigmask Fortress
+    dw 1 // profile slot 488: Pirate Land
+    dw 1 // profile slot 489: Planet Clancer
+    dw 1 // profile slot 490: non-boolean or unidentified slot
+    dw 1 // profile slot 491: Planet Zebes DL
+    dw 1 // profile slot 492: Poke Floats
+    dw 1 // profile slot 493: Pokemon Stadium
+    dw 1 // profile slot 494: Pokemon Stadium 2
+    dw 1 // profile slot 495: Raid Blue
+    dw 1 // profile slot 496: Rainbow Road
+    dw 1 // profile slot 497: Reverse Castle
+    dw 1 // profile slot 498: Rith Essa
+    dw 1 // profile slot 499: non-boolean or unidentified slot
+    dw 1 // profile slot 500: Saffron City DL
+    dw 1 // profile slot 501: Scuttle Town
+    dw 1 // profile slot 502: non-boolean or unidentified slot
+    dw 1 // profile slot 503: Sector Z DL
+    dw 1 // profile slot 504: Sector Z SR
+    dw 1 // profile slot 505: Showdown
+    dw 1 // profile slot 506: Smashketball
+    dw 1 // profile slot 507: Smashville
+    dw 1 // profile slot 508: Smashville Remix
+    dw 1 // profile slot 509: Snow Go
+    dw 1 // profile slot 510: Spawned Fear
+    dw 1 // profile slot 511: Spiral Mountain
+    dw 1 // profile slot 512: Subcon
+    dw 1 // profile slot 513: Tal Tal Heights
+    dw 1 // profile slot 514: Tal Tal Heights Remix
+    dw 1 // profile slot 515: Time Twister
+    dw 1 // profile slot 516: Toad's Turnpike
+    dw 1 // profile slot 517: Tower of Heaven
+    dw 1 // profile slot 518: Twilight City
+    dw 1 // profile slot 519: Venom
+    dw 1 // profile slot 520: WarioWare, Inc.
+    dw 1 // profile slot 521: Windy
+    dw 1 // profile slot 522: Winter Dream Land
+    dw 1 // profile slot 523: World 1-1
+    dw 1 // profile slot 524: non-boolean or unidentified slot
+    dw 1 // profile slot 525: Yoshi's Island DL
+    dw 1 // profile slot 526: Yoshi's Island II
+    dw 1 // profile slot 527: Yoshi's Story
+    dw 1 // profile slot 528: non-boolean or unidentified slot
+    dw 1 // profile slot 529: Onix
+    dw 1 // profile slot 530: Snorlax
+    dw 1 // profile slot 531: Goldeen
+    dw 1 // profile slot 532: Meowth
+    dw 1 // profile slot 533: Charizard
+    dw 1 // profile slot 534: Beedrill
+    dw 1 // profile slot 535: Blastoise
+    dw 1 // profile slot 536: Chansey
+    dw 1 // profile slot 537: Starmie
+    dw 1 // profile slot 538: Hitmonlee
+    dw 1 // profile slot 539: Koffing
+    dw 1 // profile slot 540: Clefairy
+    dw 1 // profile slot 541: Mew
+    dw 0 // profile slot 542: non-boolean or unidentified slot
+    if pc() - profile_defaults_JP != 0x878 {
+        error "K76 profile table length changed"
+    }
 
     profiles:
     dw profile_defaults_CE
@@ -3183,7 +5380,7 @@ scope Toggles {
     include "/stages/profiles/staff.asm"
 
     music_profiles:
-    dw profile_defaults_CE + ({first_music_toggle} * 4)
+    dw profile_defaults_CE + (({first_music_toggle} + 2) * 4)
     evaluate n(0)
     while {n} < num_music_profiles {
         dw music_profile_defaults_{n}
@@ -3199,9 +5396,9 @@ scope Toggles {
     }
 
     stage_profiles:
-    dw profile_defaults_CE + ({first_stage_toggle} * 4)
-    dw profile_defaults_TE + ({first_stage_toggle} * 4)
-    dw profile_defaults_NE + ({first_stage_toggle} * 4)
+    dw profile_defaults_CE + (({first_stage_toggle} + 2) * 4)
+    dw profile_defaults_TE + (({first_stage_toggle} + 2) * 4)
+    dw profile_defaults_NE + (({first_stage_toggle} + 2) * 4)
     evaluate n(0)
     while {n} < num_stage_profiles {
         dw stage_profile_defaults_{n}
@@ -3272,8 +5469,8 @@ scope Toggles {
         beq     t4, t1, _skip                  // if (type == input), skip
         nop
 
-        lw      t1, 0x0000(t2)                 // t1 = default profile value
-        sw      t1, 0x0004(t0)                 // store default value as current value
+        jal     BuiltinProfileLoadValue
+        nop
         addiu   t2, t2, 0x0004                 // increment ram_address
 
         _skip:
@@ -3699,8 +5896,8 @@ scope Toggles {
         beq     t3, t1, _skip                  // if (type == input), skip
         nop
 
-        lw      t1, 0x0000(t2)                 // t1 = default profile value
-        lw      t3, 0x0004(t0)                 // t3 = current value
+        jal     BuiltinProfileCompareValue
+        nop
         bne     t1, t3, _next_profile          // if (default value != current value) then this profile isn't loaded
         nop
         addiu   t2, t2, 0x0004                 // increment ram_address

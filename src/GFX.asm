@@ -10,6 +10,8 @@ include "OS.asm"
 
 scope GFX {
 
+
+
     scope TEXTURE {
         constant FOOTSTEP_SMOKE(0x11)
         constant JUMP_SMOKE(0x13)
@@ -25,8 +27,9 @@ scope GFX {
     // @ Description
     // Stores the current gfx_id for custom use during GFX processing.
     // When 0, default functionality occurs.
-    current_gfx_id:
-    dw 0
+    constant current_gfx_id(Command.command_table_2 + 0xBC) // shared original null command slot
+    live_current_gfx_id:
+    dw 0 // K76 live GFX state, formerly an overlapping write into alignment padding
 
     // @ Description
 	// This may be necessary to ensure something below is aligned for console
@@ -47,7 +50,7 @@ scope GFX {
 
         // a1 = GFX_INSTRUCTIONS_ID
 
-        li      at, current_gfx_id                     // at = current_gfx_id address
+        li      at, GFX.live_current_gfx_id // at = current_gfx_id address
         lw      a2, 0x0000(at)                         // a2 = current_gfx_id - nonzero if a new gfx_id
         beqzl   a2, _original                          // if not set, then use default values
         or      a2, a1, r0                             // original line 1
@@ -83,7 +86,7 @@ scope GFX {
         nop
 
         _new_gfx_id:
-        li      at, current_gfx_id                       // at = address of current_gfx_id
+        li      at, GFX.live_current_gfx_id // at = address of current_gfx_id
         sw      t8, 0x0000(at)                           // store current_gfx_id
         li      at, extended_gfx_command_jump_table      // at = address of extended table
         addiu   t8, t8, -0x005C                          // t8 = slot in extended table
@@ -313,7 +316,7 @@ scope GFX {
         // The following lines are from 0x800EB0A4, the original chargeshot ground effect GFX assembly:
         gfx_assembly_{n}:
         // clear out current_gfx_id since no gfx instructions will load
-        li      at, current_gfx_id                       // at = current_gfx_id address
+        li      at, GFX.live_current_gfx_id // at = current_gfx_id address
         sw      r0, 0x0000(at)                           // clear the value
 
         lw      t0, 0x0054(sp)                           // original line 1 - t0 = player struct
@@ -555,5 +558,7 @@ scope GFX {
         nop                                               // ~
     }
 }
+
+// Resume the not-yet-recovered resident layout.
 
 } // __GFX__

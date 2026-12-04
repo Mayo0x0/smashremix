@@ -849,7 +849,7 @@ scope Bonus {
     db Character.id.CRASH,      0x0
     db Character.id.PEACH,      0x0
 
-    db Character.id.NMARIO,     Character.id.PIANO
+    db Character.id.NMARIO, Character.id.MARIO
     OS.align(4)
 
     // Set up high score table for Remix Bonus
@@ -889,6 +889,7 @@ scope Bonus {
     constant REMIX_BONUS3_HIGH_SCORE_TABLE_ORIGIN(origin() + 0x0010)
     REMIX_BONUS3_HIGH_SCORE_TABLE_BLOCK:; SRAM.block(Character.NUM_CHARACTERS * 0x4)
     constant REMIX_BONUS3_HIGH_SCORE_TABLE(REMIX_BONUS3_HIGH_SCORE_TABLE_BLOCK + 0x0010)
+
 }
 
 } // __BONUS__

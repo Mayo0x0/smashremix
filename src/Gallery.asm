@@ -482,7 +482,7 @@ scope Gallery {
     db Character.id.LANKY
     db Character.id.DRAGONKING
     db Character.id.EBI
-    db Character.id.PIANO
+    db Character.id.EBI
     db Character.id.BOSS
     OS.align(4)
 
@@ -1488,4 +1488,5 @@ scope Gallery {
             OS.patch_end()
         }
     }
+
 } // __GALLERY__
